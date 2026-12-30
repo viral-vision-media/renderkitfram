@@ -12,11 +12,11 @@ from ..manifest import ProductionManifest
 from .adapters import adapter_status, dispatch_bgm
 from .bgm import MOODS, compose_bgm, resolve_mood
 from .mixer import measure_loudness, measure_silence, mix_stems, normalize_loudness
-from .narration import choose_provider, provider_availability, synthesize_narration
+from .narration import choose_provider, ensure_kokoro_model, provider_availability, synthesize_narration
 from .sfx import DEFAULT_DURATIONS, SFX_KINDS, resolve_kind, synthesize_sfx
 
 __all__ = [
-    "MOODS", "SFX_KINDS", "DEFAULT_DURATIONS", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt",
+    "MOODS", "SFX_KINDS", "DEFAULT_DURATIONS", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt", "ensure_kokoro_model",
     "mix_master_audio", "measure_loudness", "measure_silence", "adapter_status", "provider_availability",
 ]
 

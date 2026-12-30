@@ -1,0 +1,446 @@
+import type { JobRecord, JobStatus, ProductionManifest, VideoProject, WorkerInfo } from "@renderkitfram/core";
+import {
+  ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, GENRES, PALETTES, PLUGIN_CATEGORIES, PluginRegistry, RenderKitError, SCENE_KINDS, SFX_KINDS,
+  STANDARD_RENDER_PROFILES, VISUAL_SYSTEMS, createAgentSchema, createProductionManifest, createVideoProjectSchema, deleteReleaseSchema, exportFormatsSchema,
+  generateStoryboardSchema, jobIdSchema, listJobsSchema, listPluginsSchema, projectIdSchema, publishVideoSchema, registerWorkerSchema, renderPreviewSchema,
+  requiredCapabilitiesFor, submitVideoJobSchema, updateJobSchema, updateProjectSchema, verifyTimelineIntegrity
+} from "@renderkitfram/core";
+import type { ZodTypeAny } from "zod";
+import { z } from "zod";
+import { adminOnly, newAgentRecord, newKey, requireScope, workerKeyHash } from "./auth.ts";
+import { ControlPlaneDb, iso } from "./db.ts";
+import { GitHubClient, releaseTagForJob } from "./github.ts";
+import { Scheduler, gatewayBaseUrl, type InstaboxStatus } from "./scheduler.ts";
+import type { AuthContext, Env } from "./types.ts";
+import { zodToJsonSchema } from "./zod-json.ts";
+
+export interface ToolContext { env: Env; db: ControlPlaneDb; github: GitHubClient; scheduler: Scheduler; auth: AuthContext; requestId: string }
+export type ToolHandler = (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
+export interface ToolDef { name: string; description: string; inputSchema: ZodTypeAny; handler: ToolHandler; readOnly?: boolean }
+
+/** Define a tool; the zod schema is validated by the MCP server before the handler runs. */
+export function defineTool(name: string, description: string, inputSchema: ZodTypeAny, handler: ToolHandler, readOnly = false): ToolDef {
+  return { name, description, inputSchema, handler, readOnly };
+}
+
+// ---- shared helpers -----------------------------------------------------------------------
+export function estimateSeconds(m: ProductionManifest): number {
+  const perProfile = Math.ceil(m.totalFrames / 8) + 15; // ~8 fps 1080p render + audio/QC on 4 vCPU
+  return Math.min(7200, perProfile * Math.max(1, m.profiles.length));
+}
+
+export function jobSummary(job: JobRecord, opts: { includeManifest?: boolean; includeScenes?: boolean } = {}): Record<string, unknown> {
+  const videos = job.artifacts.filter((a) => a.kind === "video");
+  const out: Record<string, unknown> = {
+    jobId: job.jobId, projectId: job.projectId, title: job.title, status: job.status, stage: job.progress.stage, percent: Math.round(job.progress.percent * 10) / 10,
+    progress: { completedChunks: job.progress.completedChunks, totalChunks: job.progress.totalChunks, completedFormats: job.progress.completedFormats, message: job.progress.message },
+    fps: job.manifest.fps, totalFrames: job.manifest.totalFrames, durationSeconds: job.manifest.durationSeconds,
+    profiles: (job.manifest.profiles || []).map((p) => ({ id: p.id, width: p.width, height: p.height, aspectRatio: p.aspectRatio, bitrateKbps: p.bitrateKbps })),
+    executor: job.executor, worker: job.assignedWorkerId, attempts: job.attempts, retryCount: job.retryCount, cancelRequested: job.cancelRequested,
+    qc: Object.fromEntries(Object.entries(job.qcReports || {}).map(([k, v]) => [k, { passed: v.passed, score: v.score, hardFailures: v.hardFailures, warnings: v.warnings }])),
+    artifacts: job.artifacts.map((a) => ({ kind: a.kind, profileId: a.profileId, filename: a.filename, sizeBytes: a.sizeBytes, sha256: a.sha256, url: a.url })),
+    videos: videos.map((v) => ({ profileId: v.profileId, url: v.url, sizeBytes: v.sizeBytes, sha256: v.sha256, thumbnail: job.artifacts.find((a) => a.kind === "thumbnail" && a.profileId === v.profileId)?.url })),
+    publishingStatus: job.publishingStatus, releaseTag: job.releaseTag, releaseUrl: job.releaseUrl, galleryUrl: job.galleryUrl,
+    errorDetails: job.errorDetails, stageHistory: job.stageHistory, createdAt: job.createdAt, startedAt: job.startedAt, completedAt: job.completedAt, lastHeartbeatAt: job.lastHeartbeatAt
+  };
+  if (job.status === "COMPLETED" && !job.galleryPublished && job.manifest.output?.publishToGallery) out.nextActions = ["publish_video {jobId} to add it to the public gallery"];
+  if (job.status === "FAILED" && job.errorDetails?.retryable) out.nextActions = [`retry_job {jobId} (resumes from checkpoint frame ${((job.checkpoint as Record<string, unknown>)?.nextFrame as number) ?? 0})`];
+  if (["QUEUED", "RUNNING", "ASSEMBLING", "QC"].includes(job.status)) out.nextActions = ["get_job_status / get_job to poll", "get_render_logs for the live progress log", "cancel_job to stop"];
+  if (opts.includeManifest) out.manifest = job.manifest;
+  else if (opts.includeScenes) out.scenes = job.manifest.scenes;
+  return out;
+}
+
+async function loadJob(db: ControlPlaneDb, jobId: string, tenantId: string): Promise<JobRecord> {
+  const job = await db.getJob(jobId, tenantId);
+  if (!job) throw new RenderKitError("NOT_FOUND", `Job ${jobId} was not found in your tenant.`, { httpStatus: 404 });
+  return job;
+}
+
+async function loadProject(db: ControlPlaneDb, projectId: string, tenantId: string): Promise<VideoProject> {
+  const p = await db.getProject(projectId, tenantId);
+  if (!p) throw new RenderKitError("NOT_FOUND", `Project ${projectId} was not found in your tenant.`, { httpStatus: 404 });
+  return p;
+}
+
+function summaryOfManifest(m: ProductionManifest) {
+  return {
+    projectId: m.projectId, title: m.title, genre: m.genre, visualSystem: m.style.visualSystem, fps: m.fps, durationSeconds: m.durationSeconds, totalFrames: m.totalFrames, totalAudioSamples: m.totalAudioSamples,
+    profiles: m.profiles.map((p) => ({ id: p.id, aspectRatio: p.aspectRatio, width: p.width, height: p.height, layoutMode: p.layoutMode, bitrateKbps: p.bitrateKbps })),
+    sceneCount: m.scenes.length,
+    scenes: m.scenes.map((s) => ({ index: s.index, kind: s.kind, title: s.title, startFrame: s.startFrame, durationFrames: s.durationFrames, seconds: Math.round((s.durationFrames / m.fps) * 100) / 100, narration: s.narration ? `${s.narration.slice(0, 80)}${s.narration.length > 80 ? "…" : ""}` : undefined })),
+    audio: {
+      bgm: { enabled: m.audio.bgm.enabled, mood: m.audio.bgm.mood, bpm: m.audio.bgm.bpm, source: m.audio.bgm.source }, sfxCues: m.audio.sfx.length, sfxKinds: Array.from(new Set(m.audio.sfx.map((s) => s.kind))),
+      narration: { enabled: m.audio.narration.enabled, provider: m.audio.narration.provider, voice: m.audio.narration.voice, segments: m.audio.narration.segments.length, burnIn: m.audio.narration.burnIn },
+      master: m.audio.master, sampleRate: m.audio.sampleRate
+    },
+    palette: m.palette.name, typography: { display: m.typography.display, body: m.typography.body, mono: m.typography.mono },
+    timeline: verifyTimelineIntegrity(m.totalFrames, m.scenes, m.fps), estimatedRenderSeconds: estimateSeconds(m)
+  };
+}
+
+function newProjectFromManifest(m: ProductionManifest, tenantId: string): VideoProject {
+  const now = iso();
+  return { projectId: m.projectId, tenantId, title: m.title, brief: m.brief, genre: m.genre, style: m.style.visualSystem, durationSeconds: m.durationSeconds, fps: m.fps, profiles: m.profiles.map((p) => p.id), manifest: m, createdAt: now, updatedAt: now };
+}
+
+const EPOCH = "1970-01-01T00:00:00.000Z"; // registered workers are offline until their first heartbeat
+
+function randomId(prefix: string, bytes = 8): string {
+  return `${prefix}_${Array.from(crypto.getRandomValues(new Uint8Array(bytes))).map((b) => b.toString(36).padStart(2, "0")).join("")}`;
+}
+
+async function onlineExternalWorkers(db: ControlPlaneDb, tenantId: string): Promise<number> {
+  return (await db.listWorkers(tenantId)).filter((w) => w.kind === "external" && Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000).length;
+}
+
+async function runtimePlugins(db: ControlPlaneDb): Promise<Array<{ id: string; status: string; version: string | null; reason: string | null }>> {
+  const latest = (await db.listWorkers()).filter((w) => Date.now() - Date.parse(w.lastHeartbeatAt) < 600_000).sort((a, b) => b.lastHeartbeatAt.localeCompare(a.lastHeartbeatAt))[0];
+  const plugins = (latest?.engine?.plugins as Array<{ id: string; status: string; version?: string | null; reason?: string | null }> | undefined) || [];
+  return plugins.map((p) => ({ id: p.id, status: p.status, version: p.version ?? null, reason: p.reason ?? null }));
+}
+
+// ---- job creation -----------------------------------------------------------------------
+async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+  const input = submitVideoJobSchema.parse(rawArgs);
+  requireScope(ctx.auth, "jobs:write");
+  if (input.idempotencyKey) {
+    const existing = await ctx.db.getJobByIdempotency(ctx.auth.tenantId, input.idempotencyKey);
+    if (existing) return { ...jobSummary(existing), idempotentReplay: true, message: "An identical request (same idempotencyKey) already created this job; nothing new was submitted." };
+  }
+  const active = await ctx.db.countActive(ctx.auth.tenantId, ctx.auth.agentId);
+  if (active >= ctx.auth.maxConcurrentJobs) {
+    throw new RenderKitError("RATE_LIMITED", `Concurrency limit reached: ${active} active job(s) (max ${ctx.auth.maxConcurrentJobs} for agent "${ctx.auth.name}"). Wait for completion or cancel a job.`, { httpStatus: 429, retryable: true, details: { activeJobs: active, maxConcurrentJobs: ctx.auth.maxConcurrentJobs } });
+  }
+  const now = iso();
+  const jobId = randomId("job");
+  let project: VideoProject | null = null;
+  if (input.projectId) project = await loadProject(ctx.db, input.projectId, ctx.auth.tenantId);
+  const plannerInput: Record<string, unknown> = {
+    ...input,
+    title: input.title || project?.title || input.brief.slice(0, 80),
+    style: rawArgs.style !== undefined ? input.style : project?.style,
+    durationSeconds: rawArgs.durationSeconds !== undefined ? input.durationSeconds : project?.durationSeconds ?? input.durationSeconds,
+    aspectRatios: rawArgs.aspectRatios !== undefined ? input.aspectRatios : project?.profiles?.length ? project.profiles : input.aspectRatios
+  };
+  const projectId = project?.projectId || `prj_${jobId.slice(4)}`;
+  const manifest = createProductionManifest(plannerInput as Parameters<typeof createProductionManifest>[0], projectId);
+  const timeline = verifyTimelineIntegrity(manifest.totalFrames, manifest.scenes, manifest.fps);
+  if (!timeline.valid) throw new RenderKitError("VALIDATION_ERROR", `Timeline integrity failed: ${timeline.errors.join("; ")}`, { httpStatus: 400 });
+  const requiredCapabilities = requiredCapabilitiesFor({ voiceoverEnabled: Boolean(input.voiceoverEnabled), bgmSource: input.bgmSource });
+  if (!project) {
+    project = newProjectFromManifest(manifest, ctx.auth.tenantId);
+    await ctx.db.insertProject(project);
+  } else if (project.title !== manifest.title || project.durationSeconds !== manifest.durationSeconds) {
+    project.manifest = manifest; project.updatedAt = now;
+    await ctx.db.updateProject(project);
+  }
+  const status: JobStatus = input.autoExecute ? "QUEUED" : "CREATED";
+  const job: JobRecord = {
+    jobId, projectId, tenantId: ctx.auth.tenantId, agentId: ctx.auth.agentId, title: manifest.title, status,
+    priority: input.priority, progress: { stage: "planning", percent: 0, completedChunks: 0, totalChunks: 0, completedFormats: [], message: "Production manifest planned" },
+    manifest, requiredCapabilities, assignedWorkers: [], artifacts: [], qcReports: {}, retryCount: 0, maxRetries: 3, attempts: 0,
+    publishingStatus: manifest.output.publishToGithubRelease ? "pending" : "skipped", galleryPublished: false, idempotencyKey: input.idempotencyKey, cancelRequested: false,
+    stageHistory: [{ status, at: now, by: ctx.auth.agentId }], createdAt: now, updatedAt: now
+  };
+  await ctx.db.insertJob(job);
+  await ctx.db.db.prepare("UPDATE jobs SET queue_deadline_at = ? WHERE job_id = ?").bind(new Date(Date.now() + (await ctx.scheduler.queueTimeoutSeconds()) * 1000).toISOString(), jobId).run();
+  await ctx.db.audit(jobId, "job.created", ctx.auth.agentId, `${job.title} (${manifest.totalFrames} frames @ ${manifest.fps} fps, ${manifest.profiles.length} profile(s))`, { requiredCapabilities });
+  if (input.autoExecute) await ctx.scheduler.enqueue(job);
+  const instabox = await ctx.scheduler.instaboxStatus().catch(() => null);
+  const selfHosted = await onlineExternalWorkers(ctx.db, ctx.auth.tenantId);
+  const instaboxOutlook = instabox
+    ? { configured: instabox.configured, blocked: instabox.blocked, cardRequired: instabox.cardRequired, actionUrl: instabox.actionUrl, message: instabox.message }
+    : { configured: false };
+  const note = instaboxOutlook.configured && !instaboxOutlook.blocked
+    ? "Instabox sandboxes will execute this job."
+    : selfHosted > 0
+      ? "A self-hosted production worker is online and will claim this job."
+      : "No executor is currently available: add an Instabox verification card (https://dashboard.instabox.sh/card) or attach a worker with register_worker.";
+  return {
+    ...jobSummary(job), accepted: true, autoExecute: input.autoExecute, estimatedSeconds: estimateSeconds(manifest), requiredCapabilities,
+    executorOutlook: { instabox: instaboxOutlook, selfHostedWorkersOnline: selfHosted, note }, storyboard: summaryOfManifest(manifest),
+    nextActions: input.autoExecute
+      ? [`get_job_status {jobId:"${jobId}"} to poll`, "get_render_logs for progress", "get_artifacts / get_video once COMPLETED"]
+      : ["call create_video with autoExecute:true (or update_job) to queue it", `cancel_job {jobId:"${jobId}"}`]
+  };
+}
+
+async function publishToGallery(ctx: ToolContext, job: JobRecord, releaseUrl?: string): Promise<string | undefined> {
+  return ctx.scheduler.publishToGallery(job, job.artifacts, job.qcReports, releaseUrl);
+}
+
+function releaseBody(job: JobRecord): string {
+  return `# ${job.title}\n\n${job.manifest.brief}\n\nGenerated by renderkitfram at ${job.manifest.fps} FPS CFR, 48 kHz audio.\n\n- Job: \`${job.jobId}\`\n- Project: \`${job.projectId}\`\n- Profiles: ${job.manifest.profiles.map((p) => `${p.width}×${p.height} (${p.aspectRatio})`).join(", ")}\n- Executor: ${job.executor}`;
+}
+
+// ---- tool catalogue -----------------------------------------------------------------------
+const noArgs = z.object({});
+const jobViewSchema = jobIdSchema.extend({ includeManifest: z.boolean().default(false), includeScenes: z.boolean().default(false), includeLogs: z.boolean().default(false) });
+const workerIdOnly = z.object({ workerId: z.string().min(3).max(80) });
+const agentIdOnly = z.object({ agentId: z.string().min(3).max(80) });
+const fpsOnly = z.object({ fps: z.union([z.literal(24), z.literal(25), z.literal(30), z.literal(50), z.literal(60)]).default(60) });
+const listPage = z.object({ limit: z.number().int().min(1).max(100).default(20), offset: z.number().int().min(0).default(0) });
+const listReleasesSchema = z.object({ limit: z.number().int().min(1).max(50).default(20), live: z.boolean().default(false) });
+const projectViewSchema = projectIdSchema.extend({ includeManifest: z.boolean().default(false) });
+
+const listCapabilities: ToolHandler = async (_a, ctx) => ({
+  scenes: SCENE_KINDS, visualSystems: VISUAL_SYSTEMS, genres: GENRES, bgmMoods: BGM_MOODS, sfxKinds: SFX_KINDS,
+  narration: { providers: ["kokoro", "espeak-ng", "piper"], defaultVoice: "af_heart", subtitles: ["srt", "vtt"], burnIn: true },
+  aspectProfiles: Object.values(STANDARD_RENDER_PROFILES).map((p) => ({ id: p.id, width: p.width, height: p.height, aspectRatio: p.aspectRatio, layoutMode: p.layoutMode, bitrateKbps: p.bitrateKbps })),
+  customAspect: { minWidth: 256, maxWidth: 3840, maxHeight: 3840 },
+  fps: { platform: 60, allowed: [...ALLOWED_FPS], policy: "Strict CFR. 60 FPS unless a request explicitly names another allowed rate." },
+  audio: { sampleRate: 48000, samplesPerFrame: 800, stems: ["bgm", "sfx", "narration"], ducking: true, loudnessTarget: -14, truePeakDb: -1.5 },
+  plugins: await runtimePlugins(ctx.db), pluginCategories: PLUGIN_CATEGORIES, palettes: Object.keys(PALETTES), storage: { primary: "github_release", gallery: "github_pages" }
+});
+
+export const TOOLS: ToolDef[] = [
+  // discovery
+  defineTool("health_check", "Gateway health: service status, executor mode, Instabox availability (including the card-required block with its dashboard URL), online workers and platform standards (60 FPS CFR, 48 kHz).", noArgs, async (_a, ctx) => {
+    const [instabox, workers, jobs] = await Promise.all([ctx.scheduler.instaboxStatus().catch((): InstaboxStatus => ({ configured: false, blocked: false, cardRequired: null, message: "unavailable" })), ctx.db.listWorkers(), ctx.db.listJobs(ctx.auth.tenantId, { limit: 200 })]);
+    const online = workers.filter((w) => Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000);
+    return {
+      ok: true, service: "renderkitfram-gateway", version: "2.0.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
+      standards: { fps: 60, allowedFps: [...ALLOWED_FPS], constantFrameRate: true, sampleRate: 48000, samplesPerFrameAt60: 800, codec: "h264 yuv420p BT.709", audioCodec: "aac 48 kHz stereo" },
+      instabox: { configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null },
+      storage: { githubReleases: ctx.github.configured, githubRepo: `${ctx.env.GITHUB_OWNER}/${ctx.env.GITHUB_REPO}`, galleryUrl: ctx.env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/" },
+      workers: { total: workers.length, online: online.length, instabox: workers.filter((w) => w.kind === "instabox").length, selfHosted: workers.filter((w) => w.kind === "external").length },
+      jobs: { inTenant: jobs.length, byStatus: jobs.reduce<Record<string, number>>((acc, j) => { acc[j.status] = (acc[j.status] || 0) + 1; return acc; }, {}) },
+      mcp: { transport: "streamable-http", endpoint: `${gatewayBaseUrl(ctx.env)}/mcp` }
+    };
+  }, true),
+  defineTool("list_capabilities", "Everything the platform can do: scene components, visual systems, genres, BGM moods, SFX kinds, narration providers, aspect profiles, FPS policy and storage.", noArgs, listCapabilities, true),
+  defineTool("get_capabilities", "Alias of list_capabilities.", noArgs, listCapabilities, true),
+  defineTool("list_video_capabilities", "Video pipeline capabilities: deterministic Chromium frame rendering, strict CFR, aspect profiles, scene library, visual systems, transitions, QC checks.", noArgs, async (_a, ctx) => ({
+    renderer: "Chromium + Playwright, frame-by-frame deterministic seek(frame), JPEG pipe → FFmpeg", codec: "h264 yuv420p limited-range BT.709, CRF 20 + bitrate cap, GOP 2 s",
+    aspectProfiles: Object.values(STANDARD_RENDER_PROFILES).map((p) => ({ id: p.id, width: p.width, height: p.height, aspectRatio: p.aspectRatio })), fps: { platform: 60, allowed: [...ALLOWED_FPS] },
+    scenes: SCENE_KINDS, visualSystems: VISUAL_SYSTEMS, transitions: ["fade", "wipe_left", "wipe_right", "wipe_up", "zoom_through", "morph_glow", "cut", "slide_push", "iris"],
+    longForm: { chunkSeconds: 5, checkpointResume: true, contentAddressedChunkCache: true },
+    qc: (CORE_PLUGIN_CATALOGUE.find((p) => p.id === "qa.ffprobe-strict")?.capabilities ?? []),
+  }), true),
+  defineTool("list_audio_capabilities", "Audio engine capabilities: BGM moods and sources (procedural, SuperCollider, Csound, FAUST), 18 SFX kinds, narration providers and mastering.", noArgs, async (_a, ctx) => ({
+    sampleRate: 48000, channels: 2, bgmMoods: BGM_MOODS, bgmSources: ["procedural", "supercollider", "csound", "faust", "external_url"], sfxKinds: SFX_KINDS,
+    narration: { providers: ["kokoro", "espeak-ng", "piper"], defaultVoice: "af_heart" }, mastering: { targetLufs: -14, truePeakDb: -1.5, duckingDb: -9, normalize: true, stems: ["bgm", "sfx", "narration"] },
+    plugins: (await runtimePlugins(ctx.db)).map((p) => ({ id: p.id, status: p.status }))
+  }), true),
+  defineTool("list_plugins", "Plugin catalogue across the 10 categories with runtime status from the latest worker heartbeat.", listPluginsSchema, async (a, ctx) => {
+    const { category } = listPluginsSchema.parse(a);
+    return { plugins: new PluginRegistry().statusView(await runtimePlugins(ctx.db)).filter((p) => !category || p.category === category), categories: PLUGIN_CATEGORIES };
+  }, true),
+  defineTool("get_render_profiles", "Standard aspect-ratio render profiles (16:9, 9:16, 1:1, 4:5, 16:9 4K) with resolution, layout mode, bitrate and samples-per-frame math.", fpsOnly, async (a) => {
+    const { fps } = fpsOnly.parse(a);
+    return { profiles: Object.values(STANDARD_RENDER_PROFILES).map((p) => ({ ...p, fps, samplesPerFrame: 48000 / fps })), custom: { min: "256×256", max: "3840×3840" } };
+  }, true),
+  defineTool("list_visual_systems", "The nine visual systems with their palettes and the bundled OFL fonts.", noArgs, async () => ({
+    visualSystems: VISUAL_SYSTEMS, palettes: Object.entries(PALETTES).map(([k, v]) => ({ key: k, name: v.name, background: v.background, primary: v.primary, accent: v.accent })), bundledFonts: ["Inter", "JetBrains Mono", "Playfair Display", "Bebas Neue"]
+  }), true),
+
+  // projects
+  defineTool("create_video_project", "Create a video project and its ProductionManifest (scenes with exact frame timings on the 60 FPS grid, narration, SFX cues, BGM mood) without rendering. Render later with create_video.", createVideoProjectSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "projects:write");
+    const input = createVideoProjectSchema.parse(a);
+    const projectId = randomId("prj");
+    const manifest = createProductionManifest(input as Parameters<typeof createProductionManifest>[0], projectId);
+    const project = newProjectFromManifest(manifest, ctx.auth.tenantId);
+    await ctx.db.insertProject(project);
+    await ctx.db.audit(null, "project.created", ctx.auth.agentId, project.title);
+    return { projectId, title: project.title, storyboard: summaryOfManifest(manifest), nextActions: [`create_video {projectId:"${projectId}", aspectRatios:[…], priority} to render`] };
+  }),
+  defineTool("get_project", "Get a project and its storyboard (optionally the full manifest).", projectViewSchema, async (a, ctx) => {
+    const { projectId, includeManifest } = projectViewSchema.parse(a);
+    const p = await loadProject(ctx.db, projectId, ctx.auth.tenantId);
+    return { projectId: p.projectId, title: p.title, brief: p.brief, genre: p.genre, style: p.style, durationSeconds: p.durationSeconds, fps: p.fps, profiles: p.profiles, storyboard: summaryOfManifest(p.manifest), createdAt: p.createdAt, updatedAt: p.updatedAt, ...(includeManifest ? { manifest: p.manifest } : {}) };
+  }, true),
+  defineTool("update_project", "Update a project's title, brief or style (re-plans the manifest when brief/title/style change).", updateProjectSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "projects:write");
+    const input = updateProjectSchema.parse(a);
+    const p = await loadProject(ctx.db, input.projectId, ctx.auth.tenantId);
+    p.title = input.title ?? p.title; p.brief = input.brief ?? p.brief;
+    if (input.brief || input.title || input.style) {
+      p.manifest = createProductionManifest({ ...p.manifest, title: p.title, brief: p.brief, style: input.style ?? p.style, durationSeconds: p.durationSeconds, fps: p.fps as 60, aspectRatios: p.profiles } as unknown as Parameters<typeof createProductionManifest>[0], p.projectId);
+      p.style = p.manifest.style.visualSystem; p.genre = p.manifest.genre;
+    }
+    p.updatedAt = iso();
+    await ctx.db.updateProject(p);
+    return { projectId: p.projectId, title: p.title, storyboard: summaryOfManifest(p.manifest) };
+  }),
+  defineTool("list_projects", "List video projects (newest first).", listPage, async (a, ctx) => {
+    const { limit, offset } = listPage.parse(a);
+    return { projects: (await ctx.db.listProjects(ctx.auth.tenantId, limit, offset)).map((p) => ({ projectId: p.projectId, title: p.title, genre: p.genre, durationSeconds: p.durationSeconds, fps: p.fps, profiles: p.profiles, updatedAt: p.updatedAt })) };
+  }, true),
+  defineTool("generate_storyboard", "Plan a storyboard (scenes, exact frame timings, narration, SFX cues, BGM mood) without persisting anything.", generateStoryboardSchema, async (a) => {
+    const input = generateStoryboardSchema.parse(a);
+    return { storyboard: summaryOfManifest(createProductionManifest(input as Parameters<typeof createProductionManifest>[0], input.projectId || "prj_preview")) };
+  }, true),
+
+  // jobs
+  defineTool("create_video", "Plan and submit a video job. Pure-generative scenes (HTML/CSS/SVG/Canvas) rendered frame-by-frame by Chromium, procedural BGM/SFX, optional neural narration. Strict CFR: 60 FPS unless fps names another allowed rate. Multi-format from one brief via aspectRatios (responsive re-layout, no stretching/cropping). Videos land in a GitHub Release; poll with get_job_status, fetch with get_video/get_artifacts.", submitVideoJobSchema, createJobFromInput),
+  defineTool("submit_video_job", "Alias of create_video.", submitVideoJobSchema, createJobFromInput),
+  defineTool("render_video", "Alias of create_video.", submitVideoJobSchema, createJobFromInput),
+  defineTool("render_preview", "Submit a short (≤15 s) single-aspect preview render of a brief.", renderPreviewSchema, async (a, ctx) => {
+    const input = renderPreviewSchema.parse(a);
+    return createJobFromInput({ ...(input.projectId ? { projectId: input.projectId } : {}), title: input.title, brief: input.brief, durationSeconds: input.durationSeconds, aspectRatios: [input.aspectRatio], priority: "high", publishToGithubRelease: true, publishToGallery: false, generatePreview: false, voiceoverEnabled: false }, ctx);
+  }),
+  defineTool("export_video_formats", "Render additional aspect-ratio formats of an existing project from the same brief.", exportFormatsSchema, async (a, ctx) => {
+    const input = exportFormatsSchema.parse(a);
+    const p = await loadProject(ctx.db, input.projectId, ctx.auth.tenantId);
+    return createJobFromInput({ projectId: p.projectId, title: p.title, brief: p.brief, style: p.style, durationSeconds: p.durationSeconds, aspectRatios: input.aspectRatios, priority: input.priority }, ctx);
+  }),
+  defineTool("get_job", "Full job record: status, progress, QC per profile, artifact URLs, error details, stage history; optionally manifest, scenes and logs.", jobViewSchema, async (a, ctx) => {
+    const { jobId, includeManifest, includeScenes, includeLogs } = jobViewSchema.parse(a);
+    const job = await loadJob(ctx.db, jobId, ctx.auth.tenantId);
+    return { ...jobSummary(job, { includeManifest, includeScenes }), ...(includeLogs ? { logs: await ctx.db.listEvents(jobId, 100) } : {}) };
+  }, true),
+  defineTool("get_job_status", "Lightweight status and progress for polling, with suggested next actions.", jobIdSchema, async (a, ctx) => jobSummary(await loadJob(ctx.db, jobIdSchema.parse(a).jobId, ctx.auth.tenantId)), true),
+  defineTool("get_job_result", "Completed job result: videos per profile with QC, thumbnails, release and gallery URLs. Returns ready:false until finished.", jobIdSchema, async (a, ctx) => {
+    const job = await loadJob(ctx.db, jobIdSchema.parse(a).jobId, ctx.auth.tenantId);
+    return ["COMPLETED", "PARTIALLY_COMPLETED"].includes(job.status) ? { ready: true, ...jobSummary(job) } : { jobId: job.jobId, status: job.status, ready: false, progress: job.progress, errorDetails: job.errorDetails };
+  }, true),
+  defineTool("get_video", "Alias of get_job_result.", jobIdSchema, async (a, ctx) => TOOLS.find((t) => t.name === "get_job_result")!.handler(a, ctx), true),
+  defineTool("get_artifacts", "List artifacts (videos, thumbnails, previews, subtitles, audio master/stems, QC reports) with public download URLs and checksums.", jobIdSchema, async (a, ctx) => {
+    const job = await loadJob(ctx.db, jobIdSchema.parse(a).jobId, ctx.auth.tenantId);
+    return { jobId: job.jobId, status: job.status, artifacts: await ctx.db.listArtifacts(job.jobId), releaseUrl: job.releaseUrl };
+  }, true),
+  defineTool("get_render_logs", "Chronological render log (stage changes, progress, checkpoints, failures) from job_events.", jobViewSchema, async (a, ctx) => {
+    const { jobId } = jobViewSchema.parse(a);
+    await loadJob(ctx.db, jobId, ctx.auth.tenantId);
+    return { jobId, logs: await ctx.db.listEvents(jobId, 300) };
+  }, true),
+  defineTool("list_jobs", "List jobs (newest first), optionally by status or project.", listJobsSchema, async (a, ctx) => {
+    const { limit, status, projectId } = listJobsSchema.parse(a);
+    return { jobs: (await ctx.db.listJobs(ctx.auth.tenantId, { limit, ...(status ? { status: status.toUpperCase() as JobStatus } : {}), projectId })).map((j) => jobSummary(j)) };
+  }, true),
+  defineTool("cancel_job", "Cancel a job. Queued jobs are cancelled immediately; running jobs get a cancel flag the worker honours (and the sandbox is stopped when needed).", jobIdSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:cancel");
+    const job = await loadJob(ctx.db, jobIdSchema.parse(a).jobId, ctx.auth.tenantId);
+    return jobSummary(await ctx.scheduler.requestCancel(job, ctx.auth.agentId));
+  }),
+  defineTool("retry_job", "Requeue a failed, interrupted or cancelled job, resuming from its checkpoint (completed chunks are not re-rendered).", jobIdSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:retry");
+    const job = await loadJob(ctx.db, jobIdSchema.parse(a).jobId, ctx.auth.tenantId);
+    if (!["FAILED", "INTERRUPTED", "PARTIALLY_COMPLETED", "CANCELLED", "EXPIRED"].includes(job.status)) {
+      throw new RenderKitError("CONFLICT", `Job ${job.jobId} is ${job.status}; only failed/interrupted/cancelled jobs can be retried.`, { httpStatus: 409 });
+    }
+    const instabox = await ctx.scheduler.instaboxStatus();
+    if (job.errorDetails?.code === "INSTABOX_CARD_REQUIRED" && instabox.blocked) {
+      throw new RenderKitError("INSTABOX_CARD_REQUIRED", "Instabox still requires a verification card before sandboxes can be created: https://dashboard.instabox.sh/card (no charge). Attach a self-hosted worker meanwhile.", { httpStatus: 403, details: { docsUrl: "https://instabox.sh/docs/errors#card-required", actionUrl: "https://dashboard.instabox.sh/card" } });
+    }
+    await ctx.db.db.prepare("UPDATE jobs SET status = 'QUEUED', error_details_json = NULL, cancel_requested = 0, lease_until = NULL, assigned_worker_id = NULL, retry_count = retry_count + 1, attempts = 0, queue_deadline_at = ?, updated_at = ? WHERE job_id = ?")
+      .bind(new Date(Date.now() + (await ctx.scheduler.queueTimeoutSeconds()) * 1000).toISOString(), iso(), job.jobId).run();
+    await ctx.db.pushStage(job.jobId, "QUEUED", ctx.auth.agentId);
+    await ctx.db.appendEvent(job.jobId, job.tenantId, null, "job.retried", ctx.auth.agentId, `Retried by ${ctx.auth.name}; resumes from checkpoint when one exists`);
+    await ctx.scheduler.enqueue(job);
+    return { ...jobSummary((await ctx.db.getJob(job.jobId, ctx.auth.tenantId))!), resumedFromCheckpoint: Boolean(job.checkpoint) };
+  }),
+  defineTool("update_job", "Change a queued job's priority.", updateJobSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:write");
+    const { jobId, priority } = updateJobSchema.parse(a);
+    const job = await loadJob(ctx.db, jobId, ctx.auth.tenantId);
+    if (job.status !== "QUEUED" && job.status !== "CREATED") throw new RenderKitError("CONFLICT", `Job ${jobId} is ${job.status}; only queued jobs can be updated.`, { httpStatus: 409 });
+    await ctx.db.updateJob(jobId, { priority });
+    return jobSummary((await ctx.db.getJob(jobId, ctx.auth.tenantId))!);
+  }),
+
+  // publishing
+  defineTool("publish_video", "(Re)publish a completed job: publishes its GitHub Release (draft → public), refreshes the public download URLs and adds the video to the public gallery (apps/gallery/videos.json → GitHub Pages).", publishVideoSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "publish:write");
+    const { jobId, updateGallery } = publishVideoSchema.parse(a);
+    const job = await loadJob(ctx.db, jobId, ctx.auth.tenantId);
+    if (job.status !== "COMPLETED") throw new RenderKitError("CONFLICT", `Job ${jobId} is ${job.status}; only completed videos can be published.`, { httpStatus: 409 });
+    if (!(await ctx.db.listArtifacts(job.jobId)).some((x) => x.kind === "video")) throw new RenderKitError("CONFLICT", `Job ${jobId} has no video artifact to publish.`, { httpStatus: 409 });
+    await ctx.db.db.prepare("UPDATE jobs SET status = 'PUBLISHING', updated_at = ? WHERE job_id = ?").bind(iso(), jobId).run();
+    const result = await ctx.scheduler.finalizeCompleted(job, [], job.qcReports);
+    const refreshed = await loadJob(ctx.db, jobId, ctx.auth.tenantId);
+    let galleryUrl = result.galleryUrl ?? refreshed.galleryUrl;
+    if (updateGallery && !result.galleryUrl) {
+      galleryUrl = await publishToGallery(ctx, refreshed, refreshed.releaseUrl);
+      await ctx.db.updateJob(jobId, { galleryUrl, galleryPublished: true });
+    }
+    await ctx.db.audit(jobId, "job.published", ctx.auth.agentId, `published → ${refreshed.releaseUrl}`);
+    return { jobId, releaseTag: refreshed.releaseTag, releaseUrl: refreshed.releaseUrl, galleryUrl, artifacts: (await ctx.db.listArtifacts(jobId)).map((x) => ({ kind: x.kind, profileId: x.profileId, filename: x.filename, url: x.url, sizeBytes: x.sizeBytes, sha256: x.sha256 })) };
+  }),
+  defineTool("list_releases", "Video releases stored on GitHub (registry view; live:true queries GitHub directly).", listReleasesSchema, async (a, ctx) => {
+    const { limit, live } = listReleasesSchema.parse(a);
+    if (!live) return { releases: (await ctx.db.listReleases(ctx.auth.tenantId)).slice(0, limit) };
+    return { releases: (await ctx.github.listReleases(1, limit)).map((r) => ({ tag: r.tag, name: r.name, url: r.htmlUrl, assetCount: r.assets.length, sizeBytes: r.assets.reduce((n, x) => n + x.size, 0), assets: r.assets.map((x) => ({ name: x.name, size: x.size, url: x.downloadUrl, digest: x.digest })), createdAt: r.createdAt, draft: r.draft })) };
+  }, true),
+  defineTool("delete_release", "Delete a video release from GitHub (its videos are no longer downloadable). Irreversible.", deleteReleaseSchema, async (a, ctx) => {
+    requireScope(ctx.auth, "releases:write");
+    const { tag } = deleteReleaseSchema.parse(a);
+    if (!(await ctx.github.deleteRelease(tag))) throw new RenderKitError("NOT_FOUND", `Release ${tag} not found.`, { httpStatus: 404 });
+    await ctx.db.markReleaseDeleted(tag);
+    await ctx.db.audit(null, "release.deleted", ctx.auth.agentId, tag);
+    return { deleted: true, tag };
+  }),
+  defineTool("get_gallery_url", "Public gallery (GitHub Pages) URL and how many videos are published.", noArgs, async (_a, ctx) => {
+    const file = await ctx.github.getFile("apps/gallery/videos.json").catch(() => null);
+    const videos = file ? ((JSON.parse(file.content) as { videos?: unknown[] }).videos?.length ?? 0) : 0;
+    return { galleryUrl: ctx.env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/", repo: ctx.github.repoUrl(), publishedVideos: videos };
+  }, true),
+
+  // infrastructure / admin
+  defineTool("list_workers", "Production workers (Instabox sandboxes and self-hosted daemons) with capabilities and heartbeat.", noArgs, async (_a, ctx) => {
+    if (!ctx.auth.isAdmin && !ctx.auth.scopes.includes("workers:read")) throw new RenderKitError("FORBIDDEN", "workers:read scope required.", { httpStatus: 403 });
+    const ws = await ctx.db.listWorkers(ctx.auth.isAdmin ? undefined : ctx.auth.tenantId);
+    return { workers: ws.map((w) => ({ ...w, online: Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000 })) };
+  }, true),
+  defineTool("register_worker", "Admin: register a self-hosted production worker. Returns its key ONCE plus the exact command to run the worker daemon.", registerWorkerSchema, async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const input = registerWorkerSchema.parse(a);
+    const workerId = input.workerId || `worker-${randomId("").slice(1, 7)}`;
+    if (await ctx.db.getWorker(workerId, true)) throw new RenderKitError("CONFLICT", `Worker ${workerId} already exists.`, { httpStatus: 409 });
+    const key = newKey("worker", workerId);
+    const w: WorkerInfo & { tenantId: string; keyHash: string; keyPrefix: string } = {
+      workerId, tenantId: ctx.auth.tenantId, name: input.name, kind: input.kind, role: "general", state: "offline", capabilities: input.capabilities, maxConcurrency: input.maxConcurrency, activeJobs: 0,
+      vcpus: 0, memMiB: 0, diskGiB: 0, lastHeartbeatAt: EPOCH, provider: "external", keyHash: await workerKeyHash(key), keyPrefix: key.slice(0, 16) + "…"
+    };
+    await ctx.db.upsertWorker(w);
+    await ctx.db.audit(null, "worker.registered", ctx.auth.agentId, `${workerId} (${input.kind})`);
+    const base = gatewayBaseUrl(ctx.env);
+    return { workerId, key, warning: "Store this key now; it is not retrievable again. It can only claim jobs, report progress and upload artifacts.", gatewayUrl: base, capabilities: input.capabilities,
+      command: `RKF_WORKER_KEY=<key> PYTHONPATH=engines python3 -m renderkitfram_engine.cli worker --gateway ${base} --worker-id ${workerId} --jobs-dir ./jobs --cache-dir ./cache` };
+  }),
+  defineTool("revoke_worker", "Admin: revoke a worker key. Running jobs of that worker are requeued from their checkpoint.", workerIdOnly, async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const { workerId } = workerIdOnly.parse(a);
+    if (!(await ctx.db.getWorker(workerId, true))) throw new RenderKitError("NOT_FOUND", `Worker ${workerId} not found.`, { httpStatus: 404 });
+    await ctx.db.revokeWorker(workerId);
+    await ctx.db.audit(null, "worker.revoked", ctx.auth.agentId, workerId);
+    return { revoked: true, workerId };
+  }),
+  defineTool("admin_create_agent", "Admin: create an API agent (key returned once). Scopes: projects:write/read, jobs:write/read/cancel/retry, publish:write, releases:write, workers:read/write, admin.", createAgentSchema, async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const input = createAgentSchema.parse(a);
+    const { agent, key } = await newAgentRecord({ name: input.name, tenantId: input.tenantId || ctx.auth.tenantId, scopes: input.scopes, isAdmin: input.isAdmin, createdBy: ctx.auth.agentId, maxConcurrentJobs: input.maxConcurrentJobs, ratePerMinute: input.ratePerMinute });
+    await ctx.db.createAgent(agent);
+    await ctx.db.audit(null, "agent.created", ctx.auth.agentId, `${agent.name} (${agent.scopes.join(",")})`);
+    return { agentId: agent.agentId, name: agent.name, key, keyPrefix: agent.keyPrefix, scopes: agent.scopes, isAdmin: agent.isAdmin, tenantId: agent.tenantId, warning: "Store the key now; only its hash is kept.", usage: `Authorization: Bearer <key> → POST ${gatewayBaseUrl(ctx.env)}/mcp` };
+  }),
+  defineTool("admin_list_agents", "Admin: list agents (key prefixes only, no secrets).", noArgs, async (_a, ctx) => {
+    adminOnly(ctx.auth);
+    return { agents: (await ctx.db.listAgents(ctx.auth.tenantId)).map(({ keyHash: _h, ...a }) => a) };
+  }, true),
+  defineTool("admin_revoke_agent", "Admin: revoke an agent key immediately.", agentIdOnly, async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const { agentId } = agentIdOnly.parse(a);
+    if (!(await ctx.db.getAgent(agentId))) throw new RenderKitError("NOT_FOUND", `Agent ${agentId} not found.`, { httpStatus: 404 });
+    await ctx.db.revokeAgent(agentId);
+    await ctx.db.audit(null, "agent.revoked", ctx.auth.agentId, agentId);
+    return { revoked: true, agentId };
+  }),
+  defineTool("get_usage", "Live Instabox workspace usage and limits plus control-plane usage (jobs by status, frames rendered, release storage).", noArgs, async (_a, ctx) => {
+    if (!ctx.auth.isAdmin && !ctx.auth.scopes.includes("workers:read")) throw new RenderKitError("FORBIDDEN", "workers:read scope required.", { httpStatus: 403 });
+    let instabox: unknown = null;
+    if (ctx.env.INSTABOX_API_KEY) {
+      const { InstaboxClient } = await import("@renderkitfram/instabox");
+      instabox = await new InstaboxClient({ apiKey: ctx.env.INSTABOX_API_KEY, apiUrl: ctx.env.INSTABOX_API_URL }).getUsage().catch((e) => ({ error: e instanceof RenderKitError ? e.message : String(e) }));
+    }
+    const jobs = await ctx.db.listJobs(ctx.auth.tenantId, { limit: 500 });
+    const releases = await ctx.db.listReleases(ctx.auth.tenantId);
+    return { instabox, instaboxStatus: await ctx.scheduler.instaboxStatus().catch(() => null),
+      controlPlane: { jobs: jobs.length, jobsByStatus: jobs.reduce<Record<string, number>>((acc, j) => { acc[j.status] = (acc[j.status] || 0) + 1; return acc; }, {}), framesRendered: jobs.filter((j) => j.status === "COMPLETED").reduce((n, j) => n + j.manifest.totalFrames * j.manifest.profiles.length, 0), releases: releases.length, releaseBytes: releases.reduce((n, r) => n + r.sizeBytes, 0) },
+      agent: { name: ctx.auth.name, ratePerMinute: ctx.auth.ratePerMinute, maxConcurrentJobs: ctx.auth.maxConcurrentJobs } };
+  }, true)
+];
+
+export { zodToJsonSchema };

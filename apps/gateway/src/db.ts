@@ -1,283 +1,329 @@
-import type { ArtifactRecord, JobRecord, ProductionManifest, QcReport, VideoProject, WorkerInfo } from "@renderkitfram/core";
+import type { AgentRecord, ArtifactRecord, AuditLogEntry, JobProgress, JobRecord, JobStatus, ProductionManifest, QcReport, VideoProject, WorkerInfo } from "@renderkitfram/core";
+import type { DbAgentRow, DbArtifactRow, DbJobRow, DbProjectRow, DbWorkerRow } from "./types.ts";
 
-export interface AuditLogEntry {
-  id: number;
-  jobId: string | null;
-  eventType: string;
-  actor: string;
-  message: string;
-  metadata?: Record<string, unknown> | null;
-  createdAt: string;
-}
+export const parse = <T>(s: string | null | undefined, fallback: T): T => {
+  if (!s) return fallback;
+  try { return JSON.parse(s) as T; } catch { return fallback; }
+};
+export const iso = () => new Date().toISOString();
 
-function rowToJob(row: Record<string, unknown>): JobRecord {
+export const PRIORITY_ORDER = `CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END`;
+
+// ---- row mappers -------------------------------------------------------------------
+export function jobFromRow(r: DbJobRow): JobRecord {
   return {
-    jobId: String(row.job_id),
-    projectId: String(row.project_id),
-    tenantId: String(row.tenant_id),
-    agentId: String(row.agent_id),
-    title: String(row.title),
-    status: row.status as JobRecord["status"],
-    priority: row.priority as JobRecord["priority"],
-    progress: JSON.parse(String(row.progress_json)),
-    manifest: JSON.parse(String(row.manifest_json)) as ProductionManifest,
-    assignedWorkers: JSON.parse(String(row.assigned_workers_json || "[]")),
-    artifacts: JSON.parse(String(row.artifacts_json || "[]")) as ArtifactRecord[],
-    qcReport: row.qc_report_json ? (JSON.parse(String(row.qc_report_json)) as QcReport) : undefined,
-    errorDetails: row.error_details_json ? JSON.parse(String(row.error_details_json)) : undefined,
-    retryCount: Number(row.retry_count ?? 0),
-    maxRetries: Number(row.max_retries ?? 3),
-    publishingStatus: row.publishing_status as JobRecord["publishingStatus"],
-    releaseUrl: row.release_url ? String(row.release_url) : undefined,
-    galleryUrl: row.gallery_url ? String(row.gallery_url) : undefined,
-    idempotencyKey: row.idempotency_key ? String(row.idempotency_key) : undefined,
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
-    startedAt: row.started_at ? String(row.started_at) : undefined,
-    completedAt: row.completed_at ? String(row.completed_at) : undefined
+    jobId: r.job_id, projectId: r.project_id, tenantId: r.tenant_id, agentId: r.agent_id, title: r.title, status: r.status,
+    priority: r.priority as JobRecord["priority"], progress: parse<JobProgress>(r.progress_json, { stage: "created", percent: 0, completedChunks: 0, totalChunks: 0, completedFormats: [], message: "" }),
+    manifest: parse<ProductionManifest>(r.manifest_json, {} as ProductionManifest),
+    requiredCapabilities: parse<string[]>(r.required_capabilities_json, []), assignedWorkers: parse<string[]>(r.assigned_workers_json, []),
+    assignedWorkerId: r.assigned_worker_id || undefined, executor: (r.executor as "instabox" | "external") || "external",
+    artifacts: parse<ArtifactRecord[]>(r.artifacts_json, []), qcReports: parse<Record<string, QcReport>>(r.qc_reports_json, {}),
+    errorDetails: parse<JobRecord["errorDetails"]>(r.error_details_json, undefined), retryCount: r.retry_count, maxRetries: r.max_retries, attempts: r.attempts ?? 0,
+    publishingStatus: r.publishing_status as JobRecord["publishingStatus"], releaseUrl: r.release_url || undefined, releaseTag: r.release_tag || undefined,
+    galleryUrl: r.gallery_url || undefined, galleryPublished: Boolean(r.gallery_published), idempotencyKey: r.idempotency_key || undefined,
+    leaseUntil: r.lease_until || undefined, lastHeartbeatAt: r.last_heartbeat_at || undefined, cancelRequested: Boolean(r.cancel_requested),
+    checkpoint: parse<Record<string, unknown> | undefined>(r.checkpoint_json, undefined), resourceUsage: parse<JobRecord["resourceUsage"]>(r.resource_usage_json, undefined),
+    stageHistory: parse<JobRecord["stageHistory"]>(r.stage_history_json, []),
+    createdAt: r.created_at, updatedAt: r.updated_at, startedAt: r.started_at || undefined, completedAt: r.completed_at || undefined
   };
 }
 
-export class GatewayDb {
-  constructor(private readonly db: D1Database) {}
-
-  async saveProject(project: VideoProject): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT OR REPLACE INTO projects
-         (project_id, tenant_id, title, brief, style, duration_seconds, profiles_json, manifest_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        project.projectId,
-        project.tenantId,
-        project.title,
-        project.brief,
-        project.style,
-        project.durationSeconds,
-        JSON.stringify(project.profiles),
-        JSON.stringify(project.manifest),
-        project.createdAt,
-        project.updatedAt
-      )
-      .run();
-  }
-
-  async getProject(projectId: string): Promise<VideoProject | null> {
-    const row = await this.db
-      .prepare("SELECT * FROM projects WHERE project_id = ?")
-      .bind(projectId)
-      .first<Record<string, unknown>>();
-    if (!row) return null;
-    return {
-      projectId: String(row.project_id),
-      tenantId: String(row.tenant_id),
-      title: String(row.title),
-      brief: String(row.brief),
-      style: String(row.style),
-      durationSeconds: Number(row.duration_seconds),
-      profiles: JSON.parse(String(row.profiles_json)),
-      manifest: JSON.parse(String(row.manifest_json)),
-      createdAt: String(row.created_at),
-      updatedAt: String(row.updated_at)
-    };
-  }
-
-  async getJobByIdempotencyKey(key: string): Promise<JobRecord | null> {
-    const row = await this.db
-      .prepare("SELECT * FROM jobs WHERE idempotency_key = ?")
-      .bind(key)
-      .first<Record<string, unknown>>();
-    return row ? rowToJob(row) : null;
-  }
-
-  async createJob(job: JobRecord): Promise<void> {
-    await this.db
-      .prepare(
-        `INSERT INTO jobs (
-          job_id, project_id, tenant_id, agent_id, title, status, priority,
-          progress_json, manifest_json, assigned_workers_json, artifacts_json,
-          qc_report_json, error_details_json, retry_count, max_retries,
-          publishing_status, release_url, gallery_url, idempotency_key,
-          created_at, updated_at, started_at, completed_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        job.jobId,
-        job.projectId,
-        job.tenantId,
-        job.agentId,
-        job.title,
-        job.status,
-        job.priority,
-        JSON.stringify(job.progress),
-        JSON.stringify(job.manifest),
-        JSON.stringify(job.assignedWorkers),
-        JSON.stringify(job.artifacts),
-        job.qcReport ? JSON.stringify(job.qcReport) : null,
-        job.errorDetails ? JSON.stringify(job.errorDetails) : null,
-        job.retryCount,
-        job.maxRetries,
-        job.publishingStatus,
-        job.releaseUrl ?? null,
-        job.galleryUrl ?? null,
-        job.idempotencyKey ?? null,
-        job.createdAt,
-        job.updatedAt,
-        job.startedAt ?? null,
-        job.completedAt ?? null
-      )
-      .run();
-  }
-
-  async updateJob(job: JobRecord): Promise<void> {
-    job.updatedAt = new Date().toISOString();
-    await this.db
-      .prepare(
-        `UPDATE jobs SET
-          status = ?,
-          progress_json = ?,
-          assigned_workers_json = ?,
-          artifacts_json = ?,
-          qc_report_json = ?,
-          error_details_json = ?,
-          retry_count = ?,
-          publishing_status = ?,
-          release_url = ?,
-          gallery_url = ?,
-          updated_at = ?,
-          started_at = ?,
-          completed_at = ?
-         WHERE job_id = ?`
-      )
-      .bind(
-        job.status,
-        JSON.stringify(job.progress),
-        JSON.stringify(job.assignedWorkers),
-        JSON.stringify(job.artifacts),
-        job.qcReport ? JSON.stringify(job.qcReport) : null,
-        job.errorDetails ? JSON.stringify(job.errorDetails) : null,
-        job.retryCount,
-        job.publishingStatus,
-        job.releaseUrl ?? null,
-        job.galleryUrl ?? null,
-        job.updatedAt,
-        job.startedAt ?? null,
-        job.completedAt ?? null,
-        job.jobId
-      )
-      .run();
-  }
-
-  async getJob(jobId: string): Promise<JobRecord | null> {
-    const row = await this.db
-      .prepare("SELECT * FROM jobs WHERE job_id = ?")
-      .bind(jobId)
-      .first<Record<string, unknown>>();
-    return row ? rowToJob(row) : null;
-  }
-
-  async listJobs(limit = 20, status?: string): Promise<JobRecord[]> {
-    const safeLimit = Math.max(1, Math.min(100, limit));
-    const res = status
-      ? await this.db
-          .prepare("SELECT * FROM jobs WHERE status = ? ORDER BY created_at DESC LIMIT ?")
-          .bind(status.toUpperCase(), safeLimit)
-          .all<Record<string, unknown>>()
-      : await this.db
-          .prepare("SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?")
-          .bind(safeLimit)
-          .all<Record<string, unknown>>();
-    return (res.results || []).map(rowToJob);
-  }
-
-  async upsertWorkers(workers: WorkerInfo[]): Promise<void> {
-    for (const w of workers) {
-      await this.db
-        .prepare(
-          `INSERT OR REPLACE INTO workers
-           (worker_id, sandbox_id, name, role, state, vcpus, mem_mib, disk_gib, capabilities_json, current_job_id, last_heartbeat_at, provider)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          w.workerId,
-          w.sandboxId ?? null,
-          w.name,
-          w.role,
-          w.state,
-          w.vcpus,
-          w.memMiB,
-          w.diskGiB,
-          JSON.stringify(w.capabilities),
-          w.currentJobId ?? null,
-          w.lastHeartbeatAt,
-          w.provider
-        )
-        .run();
-    }
-  }
-
-  async listWorkers(): Promise<WorkerInfo[]> {
-    const res = await this.db.prepare("SELECT * FROM workers ORDER BY worker_id ASC").all<Record<string, unknown>>();
-    return (res.results || []).map((row) => ({
-      workerId: String(row.worker_id),
-      sandboxId: row.sandbox_id ? String(row.sandbox_id) : undefined,
-      name: String(row.name),
-      role: row.role as WorkerInfo["role"],
-      state: row.state as WorkerInfo["state"],
-      vcpus: Number(row.vcpus),
-      memMiB: Number(row.mem_mib),
-      diskGiB: Number(row.disk_gib),
-      capabilities: JSON.parse(String(row.capabilities_json || "[]")),
-      currentJobId: row.current_job_id ? String(row.current_job_id) : undefined,
-      lastHeartbeatAt: String(row.last_heartbeat_at),
-      provider: row.provider as WorkerInfo["provider"]
-    }));
-  }
-
-  async appendLog(
-    jobId: string | null,
-    eventType: string,
-    actor: string,
-    message: string,
-    metadata?: Record<string, unknown>
-  ): Promise<void> {
-    await this.db
-      .prepare(
-        "INSERT INTO audit_logs (job_id, event_type, actor, message, metadata_json, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-      )
-      .bind(jobId, eventType, actor, message, metadata ? JSON.stringify(metadata) : null, new Date().toISOString())
-      .run();
-  }
-
-  async getLogs(jobId?: string, limit = 50): Promise<AuditLogEntry[]> {
-    const safeLimit = Math.max(1, Math.min(200, limit));
-    const res = jobId
-      ? await this.db
-          .prepare("SELECT * FROM audit_logs WHERE job_id = ? ORDER BY id DESC LIMIT ?")
-          .bind(jobId, safeLimit)
-          .all<Record<string, unknown>>()
-      : await this.db
-          .prepare("SELECT * FROM audit_logs ORDER BY id DESC LIMIT ?")
-          .bind(safeLimit)
-          .all<Record<string, unknown>>();
-    return (res.results || []).map((r) => ({
-      id: Number(r.id),
-      jobId: r.job_id ? String(r.job_id) : null,
-      eventType: String(r.event_type),
-      actor: String(r.actor),
-      message: String(r.message),
-      metadata: r.metadata_json ? JSON.parse(String(r.metadata_json)) : null,
-      createdAt: String(r.created_at)
-    }));
-  }
-
-  async healthCheck(): Promise<{ ok: boolean; jobCount: number; message: string }> {
-    try {
-      const row = await this.db.prepare("SELECT COUNT(*) AS cnt FROM jobs").first<{ cnt: number }>();
-      return { ok: true, jobCount: Number(row?.cnt ?? 0), message: "D1 database healthy." };
-    } catch (err) {
-      return { ok: false, jobCount: 0, message: err instanceof Error ? err.message : "D1 unavailable" };
-    }
-  }
+export function workerFromRow(r: DbWorkerRow): WorkerInfo {
+  return {
+    workerId: r.worker_id, name: r.name, kind: r.kind as WorkerInfo["kind"], role: (r.role || "general") as WorkerInfo["role"], sandboxId: r.sandbox_id || undefined,
+    machineName: r.machine_name || undefined, state: (r.revoked_at ? "offline" : r.state) as WorkerInfo["state"], capabilities: parse<string[]>(r.capabilities_json, []),
+    maxConcurrency: r.max_concurrency, activeJobs: r.active_jobs, currentJobId: r.current_job_id || undefined, vcpus: r.vcpus, memMiB: r.mem_mib, diskGiB: r.disk_gib,
+    lastHeartbeatAt: r.last_heartbeat_at, engine: parse<Record<string, unknown>>(r.engine_json, {}), createdAt: r.created_at, provider: r.kind === "instabox" ? "instabox" : "external"
+  };
 }
+
+export function agentFromRow(r: DbAgentRow): AgentRecord {
+  return {
+    agentId: r.agent_id, tenantId: r.tenant_id, name: r.name, keyHash: r.key_hash, keyPrefix: r.key_prefix, scopes: parse<string[]>(r.scopes_json, []),
+    isAdmin: Boolean(r.is_admin), maxConcurrentJobs: r.max_concurrent_jobs, ratePerMinute: r.rate_per_minute, revokedAt: r.revoked_at || undefined,
+    createdAt: r.created_at, lastUsedAt: r.last_used_at || undefined, createdBy: r.created_by
+  };
+}
+
+export function projectFromRow(r: DbProjectRow): VideoProject {
+  return {
+    projectId: r.project_id, tenantId: r.tenant_id, title: r.title, brief: r.brief, genre: r.genre || "", style: r.style, durationSeconds: r.duration_seconds,
+    fps: r.fps || 60, profiles: parse<string[]>(r.profiles_json, []), manifest: parse<ProductionManifest>(r.manifest_json, {} as ProductionManifest), createdAt: r.created_at, updatedAt: r.updated_at
+  };
+}
+
+export function artifactFromRow(r: DbArtifactRow): ArtifactRecord {
+  return {
+    id: r.id, jobId: r.job_id, kind: r.kind as ArtifactRecord["kind"], profileId: r.profile_id || undefined, filename: r.filename, mimeType: r.mime_type,
+    sizeBytes: r.size_bytes, sha256: r.sha256 || "", url: r.url || undefined, storageBackend: r.storage_backend as ArtifactRecord["storageBackend"], createdAt: r.created_at
+  };
+}
+
+// ---- repository --------------------------------------------------------------------
+export class ControlPlaneDb {
+  constructor(readonly db: D1Database) {}
+
+  // projects
+  async getProject(id: string, tenantId: string): Promise<VideoProject | null> {
+    const r = await this.db.prepare("SELECT * FROM projects WHERE project_id = ? AND tenant_id = ?").bind(id, tenantId).first<DbProjectRow>();
+    return r ? projectFromRow(r) : null;
+  }
+  async getProjectByIdempotency(tenantId: string, key: string): Promise<VideoProject | null> {
+    const r = await this.db.prepare("SELECT * FROM projects WHERE tenant_id = ? AND idempotency_key = ?").bind(tenantId, key).first<DbProjectRow>();
+    return r ? projectFromRow(r) : null;
+  }
+  async insertProject(p: VideoProject, idempotencyKey?: string): Promise<void> {
+    await this.db.prepare(
+      "INSERT INTO projects (project_id, tenant_id, title, brief, style, genre, duration_seconds, fps, profiles_json, manifest_json, scenes_json, script_json, visual_system, palette_json, idempotency_key, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(p.projectId, p.tenantId, p.title, p.brief, p.style, p.genre, p.durationSeconds, p.fps, JSON.stringify(p.profiles), JSON.stringify(p.manifest), null, null, null, null, idempotencyKey ?? null, p.createdAt, p.updatedAt).run();
+  }
+  async updateProject(p: VideoProject, extra?: { scenes?: unknown; script?: unknown; visualSystem?: string; palette?: unknown }): Promise<void> {
+    await this.db.prepare(
+      "UPDATE projects SET title=?, brief=?, style=?, genre=?, duration_seconds=?, fps=?, profiles_json=?, manifest_json=?, scenes_json=?, script_json=?, visual_system=?, palette_json=?, updated_at=? WHERE project_id=?"
+    ).bind(p.title, p.brief, p.style, p.genre, p.durationSeconds, p.fps, JSON.stringify(p.profiles), JSON.stringify(p.manifest),
+      extra?.scenes ? JSON.stringify(extra.scenes) : null, extra?.script ? JSON.stringify(extra.script) : null, extra?.visualSystem ?? null, extra?.palette ? JSON.stringify(extra.palette) : null, p.updatedAt, p.projectId).run();
+  }
+  async listProjects(tenantId: string, limit = 50, offset = 0): Promise<VideoProject[]> {
+    const { results } = await this.db.prepare("SELECT * FROM projects WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(tenantId, limit, offset).all<DbProjectRow>();
+    return (results || []).map(projectFromRow);
+  }
+
+  // jobs
+  async insertJob(j: JobRecord): Promise<void> {
+    await this.db.prepare(
+      `INSERT INTO jobs (job_id, project_id, tenant_id, agent_id, title, status, priority, progress_json, manifest_json, required_capabilities_json, assigned_workers_json, executor,
+        publishing_status, idempotency_key, max_retries, stage_history_json, queue_deadline_at, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).bind(j.jobId, j.projectId, j.tenantId, j.agentId, j.title, j.status, j.priority, JSON.stringify(j.progress), JSON.stringify(j.manifest), JSON.stringify(j.requiredCapabilities),
+      JSON.stringify([]), j.executor || "external", j.publishingStatus, j.idempotencyKey ?? null, j.maxRetries, JSON.stringify(j.stageHistory), null, j.createdAt, j.updatedAt).run();
+  }
+  async getJob(id: string, tenantId?: string): Promise<JobRecord | null> {
+    const r = tenantId
+      ? await this.db.prepare("SELECT * FROM jobs WHERE job_id = ? AND tenant_id = ?").bind(id, tenantId).first<DbJobRow>()
+      : await this.db.prepare("SELECT * FROM jobs WHERE job_id = ?").bind(id).first<DbJobRow>();
+    return r ? jobFromRow(r) : null;
+  }
+  async getJobByIdempotency(tenantId: string, key: string): Promise<JobRecord | null> {
+    const r = await this.db.prepare("SELECT * FROM jobs WHERE tenant_id = ? AND idempotency_key = ?").bind(tenantId, key).first<DbJobRow>();
+    return r ? jobFromRow(r) : null;
+  }
+  async listJobs(tenantId: string, opts: { status?: JobStatus | JobStatus[]; projectId?: string; limit?: number; offset?: number } = {}): Promise<JobRecord[]> {
+    const where = ["tenant_id = ?"]; const params: unknown[] = [tenantId];
+    if (opts.status) { const list = Array.isArray(opts.status) ? opts.status : [opts.status]; where.push(`status IN (${list.map(() => "?").join(",")})`); params.push(...list); }
+    if (opts.projectId) { where.push("project_id = ?"); params.push(opts.projectId); }
+    params.push(opts.limit ?? 50, opts.offset ?? 0);
+    const { results } = await this.db.prepare(`SELECT * FROM jobs WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT ? OFFSET ?`).bind(...params).all<DbJobRow>();
+    return (results || []).map(jobFromRow);
+  }
+  async countActive(tenantId: string, agentId?: string): Promise<number> {
+    const active = ["CREATED", "VALIDATING", "PLANNING", "QUEUED", "RUNNING", "ASSEMBLING", "QC", "PUBLISHING", "INTERRUPTED"];
+    const q = agentId
+      ? this.db.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE tenant_id = ? AND agent_id = ? AND status IN (${active.map(() => "?").join(",")})`).bind(tenantId, agentId, ...active)
+      : this.db.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE tenant_id = ? AND status IN (${active.map(() => "?").join(",")})`).bind(tenantId, ...active);
+    const r = await q.first<{ n: number }>();
+    return r?.n ?? 0;
+  }
+  /** Authoritative load of a worker = number of jobs still assigned to it in an active state (self-heals counter drift). */
+  async syncWorkerLoad(workerId: string): Promise<number> {
+    const r = await this.db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE assigned_worker_id = ? AND status IN ('RUNNING','ASSEMBLING','QC','PUBLISHING')").bind(workerId).first<{ n: number }>();
+    const n = r?.n ?? 0;
+    await this.db.prepare("UPDATE workers SET active_jobs = ? WHERE worker_id = ?").bind(n, workerId).run();
+    return n;
+  }
+  /** Atomic claim: succeeds only when the job is still QUEUED and unleased (or lease expired). */
+  async claimJob(jobId: string, workerId: string, leaseUntil: string, now: string): Promise<boolean> {
+    const res = await this.db.prepare(
+      "UPDATE jobs SET status = 'RUNNING', assigned_worker_id = ?, lease_until = ?, last_heartbeat_at = ?, started_at = COALESCE(started_at, ?), updated_at = ? WHERE job_id = ? AND status = 'QUEUED' AND (lease_until IS NULL OR lease_until < ?)"
+    ).bind(workerId, leaseUntil, now, now, now, jobId, now).run();
+    return (res.meta.changes ?? 0) > 0;
+  }
+  async renewLease(jobId: string, workerId: string, leaseUntil: string, now: string): Promise<boolean> {
+    const res = await this.db.prepare("UPDATE jobs SET lease_until = ?, last_heartbeat_at = ?, updated_at = ? WHERE job_id = ? AND assigned_worker_id = ? AND status IN ('RUNNING','ASSEMBLING','QC','PUBLISHING')").bind(leaseUntil, now, now, jobId, workerId).run();
+    return (res.meta.changes ?? 0) > 0;
+  }
+  async claimableJobs(capabilities: string[], tenantId: string, limit = 10): Promise<JobRecord[]> {
+    const { results } = await this.db.prepare(
+      `SELECT * FROM jobs WHERE status = 'QUEUED' AND tenant_id = ? AND (lease_until IS NULL OR lease_until < ?) ORDER BY ${PRIORITY_ORDER}, created_at ASC LIMIT ?`
+    ).bind(tenantId, iso(), limit).all<DbJobRow>();
+    const caps = new Set(capabilities);
+    return (results || []).map(jobFromRow).filter((j) => j.requiredCapabilities.every((c) => caps.has(c)));
+  }
+  async setJobStatus(jobId: string, status: JobStatus, extra: Partial<{ startedAt: string; completedAt: string; errorDetails: JobRecord["errorDetails"]; attemptInc: boolean; clearLease: boolean }> = {}): Promise<void> {
+    const now = iso();
+    const sets = ["status = ?", "updated_at = ?"]; const params: unknown[] = [status, now];
+    if (extra.startedAt) { sets.push("started_at = ?"); params.push(extra.startedAt); }
+    if (extra.completedAt) { sets.push("completed_at = ?"); params.push(extra.completedAt); }
+    if (extra.errorDetails) { sets.push("error_details_json = ?"); params.push(JSON.stringify(extra.errorDetails)); }
+    if (extra.attemptInc) sets.push("attempts = attempts + 1");
+    if (extra.clearLease) sets.push("lease_until = NULL, assigned_worker_id = NULL");
+    params.push(jobId);
+    await this.db.prepare(`UPDATE jobs SET ${sets.join(", ")} WHERE job_id = ?`).bind(...params).run();
+  }
+  async pushStage(jobId: string, status: JobStatus, by?: string): Promise<void> {
+    const job = await this.getJob(jobId);
+    if (!job) return;
+    await this.db.prepare("UPDATE jobs SET stage_history_json = ? WHERE job_id = ?").bind(JSON.stringify([...job.stageHistory, { status, at: iso(), by }]), jobId).run();
+  }
+  async updateJob(jobId: string, patch: Partial<JobRecord>): Promise<void> {
+    const sets: string[] = []; const params: unknown[] = [];
+    const map: Record<string, [string, (v: unknown) => unknown]> = {
+      progress: ["progress_json", JSON.stringify], qcReport: ["qc_reports_json", JSON.stringify], qcReports: ["qc_reports_json", JSON.stringify], publishingStatus: ["publishing_status", (v) => v],
+      releaseUrl: ["release_url", (v) => v], releaseTag: ["release_tag", (v) => v], galleryUrl: ["gallery_url", (v) => v], galleryPublished: ["gallery_published", (v) => (v ? 1 : 0)],
+      priority: ["priority", (v) => v], checkpoint: ["checkpoint_json", JSON.stringify], resourceUsage: ["resource_usage_json", JSON.stringify], cancelRequested: ["cancel_requested", (v) => (v ? 1 : 0)],
+      lastHeartbeatAt: ["last_heartbeat_at", (v) => v], leaseUntil: ["lease_until", (v) => v], assignedWorkerId: ["assigned_worker_id", (v) => v], executor: ["executor", (v) => v]
+    };
+    for (const [k, v] of Object.entries(patch)) { const m = map[k]; if (m && v !== undefined) { sets.push(`${m[0]} = ?`); params.push(m[1](v)); } }
+    if (!sets.length) return;
+    sets.push("updated_at = ?"); params.push(iso()); params.push(jobId);
+    await this.db.prepare(`UPDATE jobs SET ${sets.join(", ")} WHERE job_id = ?`).bind(...params).run();
+  }
+  async setError(jobId: string, status: "FAILED" | "INTERRUPTED" | "CANCELLED", errorDetails: JobRecord["errorDetails"], clearWorker = true): Promise<void> {
+    const now = iso();
+    await this.db.prepare("UPDATE jobs SET status = ?, error_details_json = ?, updated_at = ?, completed_at = ?, lease_until = NULL, assigned_worker_id = CASE WHEN ? THEN NULL ELSE assigned_worker_id END WHERE job_id = ?")
+      .bind(status, errorDetails ? JSON.stringify(errorDetails) : null, now, status === "INTERRUPTED" ? null : now, clearWorker ? 1 : 0, jobId).run();
+  }
+  async requeueJob(jobId: string, reason: string, queueDeadline: string | null, retryable: boolean): Promise<void> {
+    if (!retryable) {
+      await this.setError(jobId, "FAILED", { code: "JOB_INTERRUPTED", message: reason, retryable: false });
+      return;
+    }
+    await this.db.prepare("UPDATE jobs SET status = 'QUEUED', lease_until = NULL, assigned_worker_id = NULL, error_details_json = NULL, queue_deadline_at = ?, updated_at = ? WHERE job_id = ?").bind(queueDeadline, iso(), jobId).run();
+  }
+  async staleRunningJobs(staleBefore: string, limit = 50): Promise<JobRecord[]> {
+    const { results } = await this.db.prepare("SELECT * FROM jobs WHERE status IN ('RUNNING','ASSEMBLING','QC','PUBLISHING') AND (last_heartbeat_at IS NULL OR last_heartbeat_at < ?) LIMIT ?").bind(staleBefore, limit).all<DbJobRow>();
+    return (results || []).map(jobFromRow);
+  }
+  async expiredQueuedJobs(deadlineBefore: string, limit = 50): Promise<JobRecord[]> {
+    const { results } = await this.db.prepare("SELECT * FROM jobs WHERE status = 'QUEUED' AND queue_deadline_at IS NOT NULL AND queue_deadline_at < ? LIMIT ?").bind(deadlineBefore, limit).all<DbJobRow>();
+    return (results || []).map(jobFromRow);
+  }
+  async pendingCancellations(limit = 100): Promise<JobRecord[]> {
+    const { results } = await this.db.prepare("SELECT * FROM jobs WHERE cancel_requested = 1 AND status IN ('CREATED','VALIDATING','PLANNING','QUEUED','RUNNING','ASSEMBLING','QC') LIMIT ?").bind(limit).all<DbJobRow>();
+    return (results || []).map(jobFromRow);
+  }
+
+  // artifacts
+  async replaceArtifacts(jobId: string, artifacts: ArtifactRecord[], tenantId = ""): Promise<void> {
+    await this.db.prepare("DELETE FROM artifacts WHERE job_id = ?").bind(jobId).run();
+    if (!artifacts.length) return;
+    const stmts = artifacts.map((a) => this.db.prepare(
+      "INSERT INTO artifacts (id, job_id, tenant_id, profile_id, kind, filename, mime_type, size_bytes, sha256, url, storage_backend, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(a.id, a.jobId, tenantId, a.profileId ?? null, a.kind, a.filename, a.mimeType, a.sizeBytes, a.sha256 ?? null, a.url ?? null, a.storageBackend, a.createdAt));
+    await this.db.batch(stmts);
+    await this.syncJobArtifacts(jobId);
+  }
+  async listArtifacts(jobId: string): Promise<ArtifactRecord[]> {
+    const { results } = await this.db.prepare("SELECT * FROM artifacts WHERE job_id = ? ORDER BY created_at").bind(jobId).all<DbArtifactRow>();
+    return (results || []).map(artifactFromRow);
+  }
+  async updateArtifactUrl(id: string, url: string, backend?: string): Promise<void> {
+    const row = await this.db.prepare("UPDATE artifacts SET url = ?, storage_backend = COALESCE(?, storage_backend) WHERE id = ? RETURNING job_id").bind(url, backend ?? null, id).first<{ job_id: string }>();
+    if (row?.job_id) await this.syncJobArtifacts(row.job_id);
+  }
+  /** Keep the job's denormalised artifact list in step with the artifacts table. */
+  async syncJobArtifacts(jobId: string): Promise<void> {
+    const { results } = await this.db.prepare("SELECT * FROM artifacts WHERE job_id = ? ORDER BY created_at").bind(jobId).all<DbArtifactRow>();
+    const list = (results || []).map(artifactFromRow);
+    await this.db.prepare("UPDATE jobs SET artifacts_json = ? WHERE job_id = ?").bind(JSON.stringify(list), jobId).run();
+  }
+
+  // events
+  async appendEvent(jobId: string, tenantId: string, workerId: string | null, eventType: string, stage: string | null, message: string, metadata?: Record<string, unknown>): Promise<number> {
+    const r = await this.db.prepare("INSERT INTO job_events (job_id, tenant_id, worker_id, event_type, stage, message, metadata_json, created_at) VALUES (?,?,?,?,?,?,?,?)")
+      .bind(jobId, tenantId, workerId, eventType, stage, String(message).slice(0, 1000), metadata ? JSON.stringify(metadata) : null, iso()).run();
+    return Number(r.meta.last_row_id ?? 0);
+  }
+  async listEvents(jobId: string, limit = 200): Promise<JobEventLike[]> {
+    const { results } = await this.db.prepare("SELECT * FROM job_events WHERE job_id = ? ORDER BY id DESC LIMIT ?").bind(jobId, limit).all<JobEventLike>();
+    return (results || []).reverse();
+  }
+  async audit(jobId: string | null, eventType: string, actor: string, message: string, metadata?: Record<string, unknown>): Promise<void> {
+    await this.db.prepare("INSERT INTO audit_logs (job_id, event_type, actor, message, metadata_json, created_at) VALUES (?,?,?,?,?,?)").bind(jobId, eventType, actor, message, metadata ? JSON.stringify(metadata) : null, iso()).run().catch(() => undefined);
+  }
+
+  // workers
+  async upsertWorker(w: WorkerInfo & { tenantId?: string; keyHash?: string; keyPrefix?: string }): Promise<void> {
+    const now = iso();
+    await this.db.prepare(
+      `INSERT INTO workers (worker_id, tenant_id, kind, name, role, state, capabilities_json, max_concurrency, active_jobs, sandbox_id, machine_name, vcpus, mem_mib, disk_gib, key_hash, key_prefix, engine_json, last_heartbeat_at, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(worker_id) DO UPDATE SET kind=excluded.kind, name=excluded.name, role=excluded.role, capabilities_json=excluded.capabilities_json, max_concurrency=excluded.max_concurrency,
+         sandbox_id=COALESCE(excluded.sandbox_id, workers.sandbox_id), machine_name=COALESCE(excluded.machine_name, workers.machine_name), engine_json=excluded.engine_json, last_heartbeat_at=excluded.last_heartbeat_at`
+    ).bind(w.workerId, w.tenantId ?? "default", w.kind, w.name, w.role, w.state, JSON.stringify(w.capabilities), w.maxConcurrency, w.activeJobs, w.sandboxId ?? null, w.machineName ?? null,
+      w.vcpus, w.memMiB, w.diskGiB, w.keyHash ?? null, w.keyPrefix ?? null, JSON.stringify(w.engine || {}), w.lastHeartbeatAt || now, now).run();
+  }
+  async getWorker(workerId: string, includeRevoked = false): Promise<(WorkerInfo & { tenantId: string; keyHash?: string }) | null> {
+    const r = await this.db.prepare(`SELECT * FROM workers WHERE worker_id = ? ${includeRevoked ? "" : "AND revoked_at IS NULL"}`).bind(workerId).first<DbWorkerRow & { tenant_id: string }>();
+    return r ? { ...workerFromRow(r), tenantId: r.tenant_id, keyHash: r.key_hash || undefined } : null;
+  }
+  async listWorkers(tenantId?: string): Promise<WorkerInfo[]> {
+    const { results } = tenantId
+      ? await this.db.prepare("SELECT * FROM workers WHERE tenant_id = ? AND revoked_at IS NULL ORDER BY created_at").bind(tenantId).all<DbWorkerRow>()
+      : await this.db.prepare("SELECT * FROM workers WHERE revoked_at IS NULL ORDER BY created_at").all<DbWorkerRow>();
+    return (results || []).map(workerFromRow);
+  }
+  async updateWorkerState(workerId: string, state: WorkerInfo["state"], activeJobs: number, currentJobId?: string): Promise<void> {
+    await this.db.prepare("UPDATE workers SET state = ?, active_jobs = ?, current_job_id = ?, last_heartbeat_at = ? WHERE worker_id = ?").bind(state, activeJobs, currentJobId ?? null, iso(), workerId).run();
+  }
+  async revokeWorker(workerId: string): Promise<void> {
+    await this.db.prepare("UPDATE workers SET revoked_at = ?, state = 'offline' WHERE worker_id = ?").bind(iso(), workerId).run();
+  }
+  /** Workers whose leases must be treated as lost: no heartbeat within the stale window while busy. */
+  async staleWorkers(staleBefore: string): Promise<WorkerInfo[]> {
+    const { results } = await this.db.prepare("SELECT * FROM workers WHERE revoked_at IS NULL AND last_heartbeat_at < ? AND state IN ('busy','idle','starting')").bind(staleBefore).all<DbWorkerRow>();
+    return (results || []).map(workerFromRow);
+  }
+
+  // agents
+  async createAgent(a: AgentRecord): Promise<void> {
+    await this.db.prepare(
+      "INSERT INTO agents (agent_id, tenant_id, name, key_hash, key_prefix, scopes_json, is_admin, max_concurrent_jobs, rate_per_minute, created_at, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(a.agentId, a.tenantId, a.name, a.keyHash, a.keyPrefix, JSON.stringify(a.scopes), a.isAdmin ? 1 : 0, a.maxConcurrentJobs, a.ratePerMinute, a.createdAt, a.createdBy).run();
+  }
+  async getAgentByKeyHash(hash: string): Promise<AgentRecord | null> {
+    const r = await this.db.prepare("SELECT * FROM agents WHERE key_hash = ?").bind(hash).first<DbAgentRow>();
+    return r ? agentFromRow(r) : null;
+  }
+  async getAgent(agentId: string): Promise<AgentRecord | null> {
+    const r = await this.db.prepare("SELECT * FROM agents WHERE agent_id = ?").bind(agentId).first<DbAgentRow>();
+    return r ? agentFromRow(r) : null;
+  }
+  async listAgents(tenantId: string): Promise<AgentRecord[]> {
+    const { results } = await this.db.prepare("SELECT * FROM agents WHERE tenant_id = ? ORDER BY created_at").bind(tenantId).all<DbAgentRow>();
+    return (results || []).map(agentFromRow);
+  }
+  async touchAgent(agentId: string): Promise<void> { await this.db.prepare("UPDATE agents SET last_used_at = ? WHERE agent_id = ?").bind(iso(), agentId).run(); }
+  async revokeAgent(agentId: string): Promise<void> { await this.db.prepare("UPDATE agents SET revoked_at = ? WHERE agent_id = ?").bind(iso(), agentId).run(); }
+
+  // releases
+  async upsertRelease(tag: string, jobId: string, tenantId: string, name: string, url: string, assetCount: number, sizeBytes: number, draft = false): Promise<void> {
+    await this.db.prepare(
+      `INSERT INTO releases (tag, job_id, tenant_id, name, url, asset_count, size_bytes, draft, created_at) VALUES (?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(tag) DO UPDATE SET url=excluded.url, asset_count=excluded.asset_count, size_bytes=excluded.size_bytes, draft=excluded.draft`
+    ).bind(tag, jobId, tenantId, name, url, assetCount, sizeBytes, draft ? 1 : 0, iso()).run();
+  }
+  async listReleases(tenantId: string, includeDeleted = false): Promise<Array<{ tag: string; jobId: string | null; name: string; url: string | null; assetCount: number; sizeBytes: number; draft: boolean; createdAt: string; deletedAt: string | null }>> {
+    const { results } = await this.db.prepare(`SELECT * FROM releases WHERE tenant_id = ? ${includeDeleted ? "" : "AND deleted_at IS NULL"} ORDER BY created_at DESC`).bind(tenantId).all<Record<string, unknown>>();
+    return (results || []).map((r) => ({
+      tag: r.tag as string, jobId: (r.job_id as string) ?? null, name: r.name as string, url: (r.url as string) ?? null, assetCount: Number(r.asset_count ?? 0), sizeBytes: Number(r.size_bytes ?? 0),
+      draft: Boolean(r.draft), createdAt: r.created_at as string, deletedAt: (r.deleted_at as string) ?? null
+    }));
+  }
+  async markReleaseDeleted(tag: string): Promise<void> { await this.db.prepare("UPDATE releases SET deleted_at = ? WHERE tag = ?").bind(iso(), tag).run(); }
+
+  // settings + usage
+  async getSetting(key: string): Promise<string | null> { const r = await this.db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first<{ value: string }>(); return r?.value ?? null; }
+  async setSetting(key: string, value: string): Promise<void> {
+    await this.db.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at").bind(key, value, iso()).run();
+  }
+  async countRequests(tenantId: string, agentId: string, minute: string): Promise<number> {
+    const r = await this.db.prepare("SELECT requests FROM usage WHERE tenant_id = ? AND agent_id = ? AND minute = ?").bind(tenantId, agentId, minute).first<{ requests: number }>();
+    return r?.requests ?? 0;
+  }
+  async incrementRequests(tenantId: string, agentId: string, minute: string): Promise<void> {
+    await this.db.prepare("INSERT INTO usage (tenant_id, agent_id, minute, requests) VALUES (?,?,?,1) ON CONFLICT(tenant_id, agent_id, minute) DO UPDATE SET requests = requests + 1").bind(tenantId, agentId, minute).run();
+  }
+  async purgeUsage(olderThanMinute: string): Promise<void> { await this.db.prepare("DELETE FROM usage WHERE minute < ?").bind(olderThanMinute).run(); }
+}
+
+export interface JobEventLike { id: number; job_id: string; worker_id?: string | null; event_type: string; stage?: string | null; percent?: number | null; message: string; metadata_json?: string | null; created_at: string }

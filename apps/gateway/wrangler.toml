@@ -4,15 +4,21 @@ main = "src/index.ts"
 compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Public [vars] only. Secrets are set with `wrangler secret put` (INSTABOX_API_KEY, GITHUB_TOKEN,
+# WORKER_CALLBACK_SECRET, AGENT_TOKEN) and never live in this file or in git.
 [vars]
 PROJECT_NAME = "renderkitfram"
 ENVIRONMENT = "production"
+BASE_URL = "https://renderkitfram-gateway.renderkitfram.workers.dev"
 INSTABOX_API_URL = "https://api.instabox.sh"
 GITHUB_OWNER = "viral-vision-media"
 GITHUB_REPO = "renderkitfram"
 GALLERY_URL = "https://viral-vision-media.github.io/renderkitfram/"
 DEFAULT_POOL_SIZE = "5"
 LOCKED_FPS = "60"
+EXECUTOR_MODE = "auto"
+QUEUE_TIMEOUT_SECONDS = "1800"
+STALE_HEARTBEAT_SECONDS = "120"
 
 [[d1_databases]]
 binding = "DB"
@@ -25,10 +31,14 @@ binding = "JOB_QUEUE"
 queue = "renderkitfram-jobs"
 
 [[queues.consumers]]
+binding = "JOB_QUEUE"
 queue = "renderkitfram-jobs"
 max_batch_size = 5
 max_batch_timeout = 5
 max_retries = 3
+
+[triggers]
+crons = ["* * * * *"]
 
 [observability]
 enabled = true

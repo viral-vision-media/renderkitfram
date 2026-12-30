@@ -29,8 +29,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --no-frozen-lockfile
+      - run: node scripts/sync-bootstrap-script.mjs && git diff --exit-code apps/gateway/src/bootstrap-script.ts
       - run: pnpm typecheck
       - run: pnpm test
+      - run: node scripts/secret-scan.mjs
 
   verify-python:
     name: Python Production Engine Tests
@@ -41,8 +43,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng libsndfile1
-      - run: pip install pydantic numpy scipy soundfile Pillow playwright pytest
-      - run: pytest tests/python -v
+      - run: pip install -r engines/renderkitfram_engine/requirements.txt pytest
+      - run: python3 -m playwright install --with-deps chromium
+      - run: PYTHONPATH=engines python3 -m renderkitfram_engine.cli health
+      - run: pytest tests/python -v --junitxml=pytest-report.xml
 
   deploy-gallery:
     name: Deploy GitHub Pages Gallery

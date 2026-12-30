@@ -1,38 +1,81 @@
 #!/usr/bin/env bash
+# renderkitfram worker bootstrap — idempotent. Turns a fresh Instabox sandbox (agent-browser template)
+# into a pre-optimized production worker: FFmpeg, eSpeak-NG, Python engine + Chromium for Playwright,
+# optional Csound/SuperCollider/FAUST, optional Kokoro-82M neural narration.
+#
+# Invoked by the Instabox pool (infrastructure/instabox/src/pool.ts) in the background with:
+#   RKF_GATEWAY_URL   gateway base URL the worker daemon polls (public URL, no secret)
+#   RKF_WORKER_KEY    scoped worker key (claim/report/upload only — never a gateway/admin secret)
+#   RKF_ENGINE_VERSION  engine version tag used for the bootstrap marker / snapshot name
+#   RKF_REPO_URL      git clone URL (default: the public renderkitfram repository)
+#   RKF_KOKORO        "1" (default) installs the neural narration model, "0" skips it
+#   RKF_MARKER        marker file written only after every step verified OK
+# The script is re-runnable: finished steps are skipped, failed steps abort with "BOOTSTRAP FAILED".
 set -euo pipefail
 
-# Pre-optimize an Instabox sandbox (agent-browser template) as a renderkitfram 60 FPS worker.
-# Run once per sandbox or before taking a reusable Instabox snapshot!
-
-REPO_URL="${RENDERKITFRAM_REPO_URL:-https://github.com/viral-vision-media/renderkitfram.git}"
+REPO_URL="${RKF_REPO_URL:-https://github.com/viral-vision-media/renderkitfram.git}"
 BASE_DIR="/data/home/renderkitfram"
-mkdir -p "$BASE_DIR/jobs" "$BASE_DIR/cache"
+ENGINE_VERSION="${RKF_ENGINE_VERSION:-2.0.0}"
+MARKER="${RKF_MARKER:-$BASE_DIR/.bootstrap-ok}"
+KOKORO="${RKF_KOKORO:-1}"
+export KOKORO_MODEL_DIR="${KOKORO_MODEL_DIR:-$BASE_DIR/models/kokoro}"
+export DEBIAN_FRONTEND=noninteractive PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
 
-echo "[renderkitfram] Installing FFmpeg, FFprobe, audio tools, and libs..."
-sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-  ffmpeg espeak-ng libsndfile1 git curl fonts-inter fonts-dejavu-core
+log() { echo "[renderkitfram $(date -u +%H:%M:%S)] $*"; }
+on_error() { echo "BOOTSTRAP FAILED at line $1: $2 (see above)"; exit 1; }
+trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 
-# Optional locked audio engines (SuperCollider, Csound, FAUST) — install gracefully if available
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq csound faust || true
+mkdir -p "$BASE_DIR/jobs" "$BASE_DIR/cache" "$BASE_DIR/models"
+[ -f "$MARKER" ] && grep -q "engine=$ENGINE_VERSION" "$MARKER" && { log "already bootstrapped ($MARKER)"; exit 0; }
 
-echo "[renderkitfram] Cloning/updating renderkitfram repository..."
+log "system packages: ffmpeg espeak-ng fonts + audio engines"
+if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || ! command -v espeak-ng >/dev/null; then
+  SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
+  $SUDO apt-get update -qq
+  $SUDO apt-get install -y -qq ffmpeg espeak-ng libsndfile1 git curl fonts-inter fonts-dejavu-core \
+    libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 \
+    libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 libx11-xcb1 \
+    libxcb1 libxext6 libxi6 libxtst6 libglib2.0-0 libdbus-1-3 2>&1 | tail -3
+fi
+# Optional offline synthesis engines (plugin adapters degrade gracefully when absent).
+for pkg in csound supercollider faust; do
+  command -v csound >/dev/null 2>&1 || command -v sclang >/dev/null 2>&1 || command -v faust >/dev/null 2>&1 || \
+    $SUDO apt-get install -y -qq "$pkg" 2>/dev/null | tail -1 || log "optional engine $pkg unavailable on this image (adapter stays optional)"
+  SUDO="${SUDO:-}"
+done
+export PATH="$HOME/.local/bin:$PATH"
+
+log "cloning engine repository"
 if [ -d "$BASE_DIR/repo/.git" ]; then
-  git -C "$BASE_DIR/repo" pull --ff-only
+  git -C "$BASE_DIR/repo" fetch --depth 1 origin main -q && git -C "$BASE_DIR/repo" reset --hard origin/main -q
 else
-  git clone --depth 1 "$REPO_URL" "$BASE_DIR/repo"
+  git clone --depth 1 "$REPO_URL" "$BASE_DIR/repo" -q
 fi
 
-echo "[renderkitfram] Installing Python production engine dependencies..."
-python3 -m pip install --upgrade pip -q
-python3 -m pip install -q pydantic numpy scipy soundfile Pillow playwright
+log "python engine dependencies"
+python3 -m pip install -q --upgrade pip >/dev/null 2>&1 || true
+python3 -m pip install -q -r "$BASE_DIR/repo/engines/renderkitfram_engine/requirements.txt" 2>&1 | tail -2
 
-# Reuse preinstalled Chromium in agent-browser template; install Playwright fallback if missing
-if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null && ! command -v google-chrome >/dev/null; then
-  python3 -m playwright install chromium
+log "chromium for playwright"
+PYTHONPATH="$BASE_DIR/repo/engines" python3 -m playwright install chromium 2>&1 | tail -2
+# Best effort: system libs the bundled Chromium needs (no-op when already present).
+python3 -m playwright install-deps chromium >/dev/null 2>&1 || log "playwright install-deps skipped (libraries already present or not needed)"
+
+if [ "$KOKORO" = "1" ]; then
+  log "kokoro-82M narration model (one-time download)"
+  if [ ! -f "$BASE_DIR/models/kokoro-v1.0.onnx" ]; then
+    PYTHONPATH="$BASE_DIR/repo/engines" python3 - <<'PY' 2>&1 | tail -2
+from renderkitfram_engine.audio import ensure_kokoro_model, provider_availability
+ready = bool(ensure_kokoro_model())
+print("kokoro model ready:", ready, provider_availability()["kokoro"]["engine"] or "unavailable")
+PY
+  fi
 fi
 
-echo "[renderkitfram] Verifying runtime plugin availability..."
+log "verifying engine health"
 cd "$BASE_DIR/repo"
 PYTHONPATH=engines python3 -m renderkitfram_engine.cli health
-echo "[renderkitfram] Instabox worker bootstrap complete!"
+PYTHONPATH=engines python3 -m renderkitfram_engine.cli plugins
+
+echo "engine=$ENGINE_VERSION bootstrap=$(date -u +%Y-%m-%dT%H:%M:%SZ) host=$(hostname)" > "$MARKER"
+log "BOOTSTRAP OK"

@@ -209,8 +209,8 @@ class WorkerDaemon:
                         artifacts.append({**body, "kind": kind, "profileId": pid, "filename": p.name, "sizeBytes": p.stat().st_size})
                     else:
                         errors.append(f"upload failed for {p.name}: HTTP {st} {body}")
-            captions = Path(report.get("captionsPath") or "")
-            if captions.exists() and not any(a["kind"] == "subtitles" for a in artifacts):
+            captions = Path(report["captionsPath"]) if report.get("captionsPath") else None  # Path("") would be "." — never upload a directory
+            if captions and captions.is_file() and not any(a["kind"] == "subtitles" for a in artifacts):
                 st, body = self.client.upload_artifact(job_id, captions, kind="subtitles", profile=None, mime="text/plain")
                 if st == 200 and body and body.get("url"):
                     artifacts.append({**body, "kind": "subtitles", "profileId": None, "filename": captions.name, "sizeBytes": captions.stat().st_size})

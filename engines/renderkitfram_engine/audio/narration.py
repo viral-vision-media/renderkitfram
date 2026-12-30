@@ -14,6 +14,7 @@ and the job's QC flags narration as *missing* so the agent is informed.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -25,6 +26,8 @@ import soundfile as sf
 
 from .. import SAMPLE_RATE as SR
 from ..manifest import NarrationConfig, NarrationSegment, ProductionManifest, format_srt_timestamp
+
+log = logging.getLogger("renderkitfram.audio.narration")
 
 KOKORO_DIR = Path(os.environ.get("KOKORO_MODEL_DIR", Path.home() / ".cache" / "renderkitfram" / "kokoro"))
 KOKORO_MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
@@ -87,6 +90,42 @@ _PIPE_CACHE: dict[str, object] = {}
 def _kokoro_model_files() -> tuple[Path, Path, Path]:
     d = Path(os.environ.get("KOKORO_MODEL_DIR", KOKORO_DIR))
     return d / "kokoro-v1.0.onnx", d / "voices-v1.0.bin", d / "config.json"
+
+
+# Minimum sizes that distinguish real model files from truncated/HTML error responses.
+_KOKORO_MIN_BYTES = {"kokoro-v1.0.onnx": 80_000_000, "voices-v1.0.bin": 20_000_000, "config.json": 100}
+
+
+def ensure_kokoro_model(model_dir: Path | str | None = None, timeout: int = 600) -> Path | None:
+    """Idempotently download the Kokoro-82M ONNX model, voices and config into ``model_dir``.
+
+    Returns the directory when every file is present (and at least as large as expected), else ``None``.
+    Downloads stream to a ``.part`` file and are renamed on success, so an interrupted run never leaves
+    a half model that later looks complete.
+    """
+    d = Path(model_dir) if model_dir else Path(os.environ.get("KOKORO_MODEL_DIR", KOKORO_DIR))
+    wanted = (("kokoro-v1.0.onnx", KOKORO_MODEL_URL), ("voices-v1.0.bin", KOKORO_VOICES_URL), ("config.json", KOKORO_CONFIG_URL))
+    try:
+        import urllib.request
+
+        d.mkdir(parents=True, exist_ok=True)
+        for name, url in wanted:
+            target = d / name
+            if target.exists() and target.stat().st_size >= _KOKORO_MIN_BYTES[name]:
+                continue
+            part = target.with_suffix(target.suffix + ".part")
+            log.info("downloading %s", url)
+            with urllib.request.urlopen(url, timeout=timeout) as resp, open(part, "wb") as fh:  # noqa: S310 (fixed https release URL)
+                shutil.copyfileobj(resp, fh)
+            if part.stat().st_size < _KOKORO_MIN_BYTES[name]:
+                part.unlink(missing_ok=True)
+                log.warning("kokoro download of %s too small (%d bytes); ignored", name, part.stat().st_size)
+                return None
+            part.replace(target)
+        return d
+    except Exception as exc:  # network failure must never break a render: narration falls back to espeak
+        log.warning("kokoro model download failed: %s", exc)
+        return None
 
 
 def _kokoro_engine() -> object:

@@ -1,149 +1,95 @@
-import { LOCKED_FPS, LOCKED_SAMPLE_RATE, PROJECT_NAME, RenderKitError, type ArtifactRecord, type QcReport } from "@renderkitfram/core";
-import { authenticateRequest, verifyCallbackSecret } from "./auth.ts";
-import { listGitHubReleases } from "./github-storage.ts";
-import { executeMcpTool, handleMcpJsonRpc, MCP_TOOLS } from "./mcp.ts";
-import { JobOrchestrator } from "./orchestrator.ts";
-import type { Env, QueueJobMessage } from "./types.ts";
+import { RenderKitError, redactSecrets } from "@renderkitfram/core";
+import { ControlPlaneDb } from "./db.ts";
+import { GitHubClient } from "./github.ts";
+import { errorResponse, handleMcp } from "./mcp-server.ts";
+import { Scheduler } from "./scheduler.ts";
+import type { Env, QueueMessage } from "./types.ts";
+import { WorkerApi } from "./worker-api.ts";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-API-Key, X-Agent-Id, X-Tenant-Id, Mcp-Session-Id"
-};
+export { RenderKitError };
 
-function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data, null, 2), {
-    status,
-    headers: { "Content-Type": "application/json", ...CORS_HEADERS }
-  });
+/** Minimal public health: no credentials, no internal topology. */
+function health(env: Env, executorMode: string): Response {
+  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "2.0.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+}
+function gatewayBase(env: Env): string { return (env.BASE_URL || "https://renderkitfram-gateway.renderkitfram.workers.dev").replace(/\/+$/, ""); }
+
+function securityHeaders(res: Response): Response {
+  res.headers.set("X-Content-Type-Options", "nosniff");
+  res.headers.set("Referrer-Policy", "no-referrer");
+  res.headers.set("Cache-Control", "no-store");
+  return res;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
-
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    const auth = authenticateRequest(request, env);
-
+    const path = url.pathname.replace(/\/+$/, "") || "/";
     try {
-      // Landing / Gateway metadata
-      if (url.pathname === "/" && request.method === "GET") {
-        return jsonResponse({
-          name: PROJECT_NAME,
-          version: "1.0.0",
-          description: "Zero-install, pure-generative, AI-agent-operated cloud video production studio.",
-          endpoints: {
-            mcp: `${url.origin}/mcp`,
-            health: `${url.origin}/health`,
-            tools: `${url.origin}/api/tools`,
-            releases: `${url.origin}/api/releases`,
-            gallery: env.GALLERY_URL
-          },
-          standards: { fps: LOCKED_FPS, frameRateMode: "CFR", sampleRate: LOCKED_SAMPLE_RATE },
-          toolCount: MCP_TOOLS.length
-        });
+      if (path === "/" && request.method === "GET") {
+        return securityHeaders(Response.json({
+          name: "renderkitfram", version: "2.0.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
+          mcp: { transport: "streamable-http", endpoint: `${gatewayBase(env)}/mcp`, auth: "Authorization: Bearer <rkf_agent_… key from admin_create_agent>" },
+          health: "/health", repository: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`, gallery: env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/",
+          standards: { fps: 60, allowedFps: [24, 25, 30, 50, 60], sampleRate: 48000, pixelFormat: "yuv420p", codec: "h264" }
+        }));
       }
-
-      // Live health probe
-      if (url.pathname === "/health" && request.method === "GET") {
-        const res = await executeMcpTool("health_check", {}, env, auth);
-        const parsed = JSON.parse(res.content[0].text);
-        return jsonResponse(parsed, parsed.status === "healthy" ? 200 : 200);
+      if (path === "/health") {
+        const db = new ControlPlaneDb(env.DB);
+        return securityHeaders(health(env, (await db.getSetting("executor.mode")) || env.EXECUTOR_MODE || "auto"));
       }
-
-      // Discoverable tools listing
-      if (url.pathname === "/api/tools" && request.method === "GET") {
-        return jsonResponse({ count: MCP_TOOLS.length, tools: MCP_TOOLS });
+      if (path === "/mcp") return securityHeaders(await handleMcp(request, env));
+      if (path === "/v1/workers/poll" && request.method === "POST") {
+        const db = new ControlPlaneDb(env.DB);
+        const services = build(env, db);
+        ctx.waitUntil(services.scheduler.reconcile().catch(() => undefined));
+        return securityHeaders(await services.workerApi.poll(request));
       }
-
-      // Public GitHub Releases video catalogue
-      if (url.pathname === "/api/releases" && request.method === "GET") {
-        const releases = await listGitHubReleases(env, 20);
-        return jsonResponse({ count: releases.length, releases });
+      const jobMatch = path.match(/^\/v1\/jobs\/([A-Za-z0-9_-]+)\/(events|artifacts|done|manifest)$/);
+      if (jobMatch) {
+        const db = new ControlPlaneDb(env.DB);
+        const services = build(env, db);
+        const [, jobId, action] = jobMatch;
+        if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+        const res = action === "events" ? await services.workerApi.event(jobId, request) : action === "artifacts" ? await services.workerApi.artifact(jobId, request) : await services.workerApi.done(jobId, request);
+        return securityHeaders(res);
       }
-
-      // Primary universal MCP Streamable HTTP endpoint
-      if (url.pathname === "/mcp") {
-        if (request.method === "GET") {
-          return jsonResponse({
-            name: PROJECT_NAME,
-            protocol: "MCP JSON-RPC 2.0 Streamable HTTP",
-            status: "ready",
-            toolCount: MCP_TOOLS.length,
-            usage: "Send POST JSON-RPC 2.0 requests (initialize, tools/list, tools/call) to /mcp."
-          });
-        }
-        if (request.method === "POST") {
-          const body = await request.json();
-          if (Array.isArray(body)) {
-            const responses = await Promise.all(body.map((item) => handleMcpJsonRpc(item, env, auth)));
-            return jsonResponse(responses);
-          }
-          const result = await handleMcpJsonRpc(body, env, auth);
-          return jsonResponse(result);
-        }
-      }
-
-      // Protected internal callback endpoint for Instabox sandbox workers to report results
-      const reportMatch = url.pathname.match(/^\/api\/internal\/jobs\/([^/]+)\/report$/);
-      if (reportMatch && request.method === "POST") {
-        verifyCallbackSecret(request, env);
-        const jobId = decodeURIComponent(reportMatch[1]);
-        const payload = (await request.json()) as {
-          status?: string;
-          progress?: Record<string, unknown>;
-          artifacts?: ArtifactRecord[];
-          qcReport?: QcReport;
-          releaseUrl?: string;
-          publishingStatus?: "pending" | "published" | "skipped" | "failed";
-          errorDetails?: { code: string; message: string; retryable: boolean; stage?: string };
-        };
-
-        const orch = new JobOrchestrator(env);
-        const job = await orch.db.getJob(jobId);
-        if (!job) return jsonResponse({ error: "Job not found" }, 404);
-
-        if (payload.status) job.status = payload.status as typeof job.status;
-        if (payload.progress) job.progress = { ...job.progress, ...payload.progress } as typeof job.progress;
-        if (payload.artifacts) job.artifacts = payload.artifacts;
-        if (payload.qcReport) job.qcReport = payload.qcReport;
-        if (payload.releaseUrl) job.releaseUrl = payload.releaseUrl;
-        if (payload.publishingStatus) job.publishingStatus = payload.publishingStatus;
-        if (payload.errorDetails) job.errorDetails = payload.errorDetails;
-        if (job.status === "COMPLETED" || job.status === "FAILED") {
-          job.completedAt = new Date().toISOString();
-        }
-        await orch.db.updateJob(job);
-        await orch.db.appendLog(jobId, "WORKER_REPORT", "instabox-worker", `Reported status ${job.status}`, {
-          percent: job.progress.percent
-        });
-        return jsonResponse({ ok: true, jobId: job.jobId, status: job.status });
-      }
-
-      return jsonResponse({ error: "Not found", path: url.pathname }, 404);
+      return securityHeaders(Response.json({ error: { code: "NOT_FOUND", message: `No route for ${request.method} ${path}` } }, { status: 404 }));
     } catch (err) {
-      if (err instanceof RenderKitError) {
-        return jsonResponse({ error: err.toJSON() }, err.httpStatus);
-      }
-      return jsonResponse(
-        { error: { code: "INTERNAL_ERROR", message: err instanceof Error ? err.message : "Unexpected error" } },
-        500
-      );
+      const e = err instanceof RenderKitError ? err : new RenderKitError("INTERNAL_ERROR", "Gateway internal error.", { retryable: true });
+      if (!(err instanceof RenderKitError)) console.error("gateway error", request.method, path, err instanceof Error ? err.message : String(err));
+      if (e.code !== "AUTH_REQUIRED" && e.code !== "FORBIDDEN") console.log(JSON.stringify(redactSecrets({ level: "error", path, code: e.code, message: e.message })));
+      return securityHeaders(errorResponse(e));
     }
   },
 
-  async queue(batch: MessageBatch<QueueJobMessage>, env: Env): Promise<void> {
-    const orch = new JobOrchestrator(env);
-    for (const msg of batch.messages) {
+  async queue(batch: MessageBatch<QueueMessage>, env: Env, _ctx: ExecutionContext): Promise<void> {
+    const db = new ControlPlaneDb(env.DB);
+    const services = build(env, db);
+    for (const message of batch.messages) {
       try {
-        await orch.dispatchToInstabox(msg.body.jobId);
-        msg.ack();
+        await services.scheduler.onQueueMessage(message.body);
+        message.ack();
       } catch (err) {
-        console.error("Queue dispatch error:", msg.body.jobId, err);
-        msg.retry();
+        const e = err instanceof RenderKitError ? err : new RenderKitError("INTERNAL_ERROR", err instanceof Error ? err.message : String(err), { retryable: true });
+        console.error(JSON.stringify(redactSecrets({ level: "error", msg: "queue message failed", jobId: message.body.jobId, code: e.code, message: e.message })));
+        if (e.retryable && message.attempts < 3) message.retry({ delaySeconds: 15 * message.attempts });
+        else message.ack();
       }
     }
+  },
+
+  /** Cron (every minute): stale-heartbeat interruption + checkpoint resume, queue deadlines, cancellations, rate-limit table pruning. */
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const db = new ControlPlaneDb(env.DB);
+    const services = build(env, db);
+    ctx.waitUntil(services.scheduler.reconcile().then((r) => console.log(JSON.stringify({ msg: "reconcile", ...r }))).catch((e) => console.error("reconcile failed", e instanceof Error ? e.message : String(e))));
+    ctx.waitUntil(db.purgeUsage(new Date(Date.now() - 10 * 60_000).toISOString().slice(0, 16)).catch(() => undefined));
   }
 };
+
+function build(env: Env, db: ControlPlaneDb) {
+  const github = new GitHubClient(env.GITHUB_TOKEN || "", env.GITHUB_OWNER || "viral-vision-media", env.GITHUB_REPO || "renderkitfram");
+  const scheduler = new Scheduler(env, db, github, (m) => console.log(m));
+  return { github, scheduler, workerApi: new WorkerApi(env, db, github, scheduler) };
+}
