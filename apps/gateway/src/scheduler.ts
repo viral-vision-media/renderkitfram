@@ -6,7 +6,7 @@ import { newKey, sha256Hex, workerKeyHash } from "./auth.ts";
 import { ControlPlaneDb, iso, jobFromRow, parse } from "./db.ts";
 import type { DbJobRow } from "./types.ts";
 import { BOOTSTRAP_SCRIPT } from "./bootstrap-script.ts";
-import { GitHubClient, releaseTagForJob } from "./github.ts";
+import { GitHubClient, releaseTagForJob, type ReleaseInfo } from "./github.ts";
 import type { Env, QueueMessage } from "./types.ts";
 
 export interface InstaboxStatus {
@@ -178,6 +178,33 @@ export class Scheduler {
     return BOOTSTRAP_SCRIPT;
   }
 
+  /** Exactly one GitHub release per job: D1-remembered id → tag lookup (incl. drafts) → create. */
+  async ensureJobRelease(job: JobRecord, draft: boolean): Promise<ReleaseInfo> {
+    const tag = releaseTagForJob(job.jobId);
+    const body = releaseBody(job, job.qcReports);
+    const remembered = await this.db.getReleaseId(tag);
+    if (remembered) {
+      const existing = await this.github.getReleaseById(remembered).catch(() => null);
+      if (existing) return existing;
+    }
+    const found = await this.github.findReleaseIncludingDrafts(tag).catch(() => null);
+    if (found) {
+      await this.db.rememberReleaseId(tag, found.id);
+      return found;
+    }
+    const created = await this.github.ensureRelease(tag, `renderkitfram video ${job.jobId}`, body, draft);
+    await this.db.rememberReleaseId(tag, created.id);
+    return created;
+  }
+  /** Delete race-created duplicate releases with the same tag (keep the one that carries the assets). */
+  async dedupeReleases(tag: string, keep: ReleaseInfo): Promise<void> {
+    const all = await this.github.findAllByTag(tag).catch(() => []);
+    for (const r of all) {
+      if (r.id === keep.id || r.assets.length > 0) continue;
+      await this.github.deleteReleaseById(r.id).catch(() => undefined);
+    }
+  }
+
   // ---- finalization (idempotent; used by worker `done`, publish_video and the reconciler) ----
   async finalizeCompleted(job: JobRecord, uploaded: Array<{ kind: string; profileId?: string; filename: string; url?: string; qc?: Record<string, unknown> }> = [], qcReportsIn: Record<string, QcReport> = {}): Promise<{ releaseUrl?: string; galleryUrl?: string; artifacts: number }> {
     const qcReports: Record<string, QcReport> = { ...(job.qcReports || {}), ...qcReportsIn };
@@ -190,8 +217,9 @@ export class Scheduler {
     let releaseUrl: string | undefined; let galleryUrl: string | undefined;
     try {
       // Publish the draft first: asset download URLs only carry the real tag once the release is public.
-      const release = await this.github.ensureRelease(tag, `renderkitfram video ${job.jobId}`, releaseBody(job, qcReports), false);
+      const release = await this.ensureJobRelease(job, false);
       await this.github.finalizeRelease(release.id, releaseBody(job, qcReports));
+      await this.dedupeReleases(tag, release);
       const published = (await this.github.findReleaseIncludingDrafts(tag)) || release;
       for (const record of artifacts) {
         const asset = published.assets.find((x) => x.name === `${assetProfile(record.profileId)}__${record.filename}`) || published.assets.find((x) => x.name.endsWith(record.filename));

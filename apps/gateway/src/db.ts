@@ -296,6 +296,15 @@ export class ControlPlaneDb {
   async revokeAgent(agentId: string): Promise<void> { await this.db.prepare("UPDATE agents SET revoked_at = ? WHERE agent_id = ?").bind(iso(), agentId).run(); }
 
   // releases
+  async getReleaseId(tag: string): Promise<number | null> {
+    const r = await this.db.prepare("SELECT release_id FROM releases WHERE tag = ? AND deleted_at IS NULL").bind(tag).first<{ release_id: number | null }>();
+    return r?.release_id ?? null;
+  }
+  async rememberReleaseId(tag: string, releaseId: number): Promise<void> {
+    await this.db.prepare("UPDATE releases SET release_id = ? WHERE tag = ?").bind(releaseId, tag).run().catch(async () => {
+      await this.db.prepare("INSERT INTO releases (tag, tenant_id, name, release_id, created_at) VALUES (?,?,?,?,?) ON CONFLICT(tag) DO UPDATE SET release_id=excluded.release_id").bind(tag, "default", tag, releaseId, iso()).run();
+    });
+  }
   async upsertRelease(tag: string, jobId: string, tenantId: string, name: string, url: string, assetCount: number, sizeBytes: number, draft = false): Promise<void> {
     await this.db.prepare(
       `INSERT INTO releases (tag, job_id, tenant_id, name, url, asset_count, size_bytes, draft, created_at) VALUES (?,?,?,?,?,?,?,?,?)

@@ -100,6 +100,16 @@ async function runtimePlugins(db: ControlPlaneDb): Promise<Array<{ id: string; s
   return plugins.map((p) => ({ id: p.id, status: p.status, version: p.version ?? null, reason: p.reason ?? null }));
 }
 
+/** Plan a manifest, surfacing planner errors as VALIDATION_ERROR with the planner's own message. */
+function plan(input: unknown, projectId: string): ProductionManifest {
+  try {
+    return createProductionManifest(input as Parameters<typeof createProductionManifest>[0], projectId);
+  } catch (err) {
+    if (err instanceof RenderKitError) throw err;
+    throw new RenderKitError("VALIDATION_ERROR", err instanceof Error ? err.message : String(err), { httpStatus: 400 });
+  }
+}
+
 // ---- job creation -----------------------------------------------------------------------
 async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
   const input = submitVideoJobSchema.parse(rawArgs);
@@ -124,7 +134,7 @@ async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolCon
     aspectRatios: rawArgs.aspectRatios !== undefined ? input.aspectRatios : project?.profiles?.length ? project.profiles : input.aspectRatios
   };
   const projectId = project?.projectId || `prj_${jobId.slice(4)}`;
-  const manifest = createProductionManifest(plannerInput as Parameters<typeof createProductionManifest>[0], projectId);
+  const manifest = plan(plannerInput, projectId);
   const timeline = verifyTimelineIntegrity(manifest.totalFrames, manifest.scenes, manifest.fps);
   if (!timeline.valid) throw new RenderKitError("VALIDATION_ERROR", `Timeline integrity failed: ${timeline.errors.join("; ")}`, { httpStatus: 400 });
   const requiredCapabilities = requiredCapabilitiesFor({ voiceoverEnabled: Boolean(input.voiceoverEnabled), bgmSource: input.bgmSource });
@@ -240,7 +250,7 @@ export const TOOLS: ToolDef[] = [
     requireScope(ctx.auth, "projects:write");
     const input = createVideoProjectSchema.parse(a);
     const projectId = randomId("prj");
-    const manifest = createProductionManifest(input as Parameters<typeof createProductionManifest>[0], projectId);
+    const manifest = plan(input, projectId);
     const project = newProjectFromManifest(manifest, ctx.auth.tenantId);
     await ctx.db.insertProject(project);
     await ctx.db.audit(null, "project.created", ctx.auth.agentId, project.title);
@@ -257,7 +267,7 @@ export const TOOLS: ToolDef[] = [
     const p = await loadProject(ctx.db, input.projectId, ctx.auth.tenantId);
     p.title = input.title ?? p.title; p.brief = input.brief ?? p.brief;
     if (input.brief || input.title || input.style) {
-      p.manifest = createProductionManifest({ ...p.manifest, title: p.title, brief: p.brief, style: input.style ?? p.style, durationSeconds: p.durationSeconds, fps: p.fps as 60, aspectRatios: p.profiles } as unknown as Parameters<typeof createProductionManifest>[0], p.projectId);
+      p.manifest = plan({ ...p.manifest, title: p.title, brief: p.brief, style: input.style ?? p.style, durationSeconds: p.durationSeconds, fps: p.fps as 60, aspectRatios: p.manifest.profiles.map(({ width, height, bitrateKbps }) => ({ width, height, bitrateKbps })) }, p.projectId);
       p.style = p.manifest.style.visualSystem; p.genre = p.manifest.genre;
     }
     p.updatedAt = iso();
@@ -270,7 +280,7 @@ export const TOOLS: ToolDef[] = [
   }, true),
   defineTool("generate_storyboard", "Plan a storyboard (scenes, exact frame timings, narration, SFX cues, BGM mood) without persisting anything.", generateStoryboardSchema, async (a) => {
     const input = generateStoryboardSchema.parse(a);
-    return { storyboard: summaryOfManifest(createProductionManifest(input as Parameters<typeof createProductionManifest>[0], input.projectId || "prj_preview")) };
+    return { storyboard: summaryOfManifest(plan(input, input.projectId || "prj_preview")) };
   }, true),
 
   // jobs

@@ -118,7 +118,7 @@ export class WorkerApi {
     if (!request.body || !length) throw new RenderKitError("VALIDATION_ERROR", "Artifact upload requires a body and a known length (?size= or Content-Length).", { httpStatus: 411 });
     if (!allowedKinds.has(kind)) throw new RenderKitError("VALIDATION_ERROR", `Unsupported artifact kind "${kind}".`, { httpStatus: 400 });
     const tag = releaseTagForJob(job.jobId);
-    const release = await this.github.ensureRelease(tag, `renderkitfram video ${job.jobId}`, releaseBody(job), true);
+    const release = await this.scheduler.ensureJobRelease(job, true); // draft until the job is finalized; exactly one release per job
     const assetName = `${safeName(profile || "master")}__${filename}`;
     const asset = await this.github.uploadAsset(release, assetName, request.body, length, mime);
     const record: ArtifactRecord = {

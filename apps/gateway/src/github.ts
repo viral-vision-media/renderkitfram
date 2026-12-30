@@ -51,6 +51,21 @@ export class GitHubClient {
     const r = await this.req<Record<string, unknown>[]>("GET", `/repos/${this.owner}/${this.repo}/releases?per_page=${perPage}&page=${page}`);
     return (r || []).map(mapRelease);
   }
+  async getReleaseById(id: number): Promise<ReleaseInfo | null> {
+    const r = await this.req<Record<string, unknown>>("GET", `/repos/${this.owner}/${this.repo}/releases/${id}`, undefined, true);
+    return r ? mapRelease(r) : null;
+  }
+  /** Every release with this tag (duplicates can exist as drafts); used to clean up race-created copies. */
+  async findAllByTag(tag: string): Promise<ReleaseInfo[]> {
+    const out: ReleaseInfo[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const list = await this.req<Record<string, unknown>[]>("GET", `/repos/${this.owner}/${this.repo}/releases?per_page=100&page=${page}`);
+      if (!list || !list.length) break;
+      out.push(...list.filter((r) => r.tag_name === tag).map(mapRelease));
+      if (list.length < 100) break;
+    }
+    return out;
+  }
   /** Find a release by tag INCLUDING drafts (the by-tag route only returns published releases). */
   async findReleaseIncludingDrafts(tag: string): Promise<ReleaseInfo | null> {
     for (let page = 1; page <= 3; page++) {
@@ -86,6 +101,7 @@ export class GitHubClient {
     const r = await this.req<Record<string, unknown>>("PATCH", `/repos/${this.owner}/${this.repo}/releases/${id}`, { draft: false, make_latest: "false", body });
     return mapRelease(r as Record<string, unknown>);
   }
+  async deleteReleaseById(id: number): Promise<void> { await this.req("DELETE", `/repos/${this.owner}/${this.repo}/releases/${id}`); }
   async deleteRelease(tag: string): Promise<boolean> {
     const rel = await this.findReleaseIncludingDrafts(tag);
     if (!rel) return false;
