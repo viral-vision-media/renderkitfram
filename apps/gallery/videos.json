@@ -1,7 +1,44 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2026-12-30T08:24:21.038Z",
+  "updatedAt": "2026-12-30T08:51:22.399Z",
   "videos": [
+    {
+      "jobId": "job_4y6h582d3a0a2i2d",
+      "title": "Acceptance G — MCP end-to-end",
+      "brief": "Rendered through the MCP server from a single brief.",
+      "topic": "Acceptance G — MCP end-to-end",
+      "genre": "explainer",
+      "visualSystem": "cinema",
+      "durationSeconds": 2,
+      "fps": 60,
+      "executor": "external",
+      "createdAt": "2026-12-30T08:51:22.399Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4y6h582d3a0a2i2d/landscape_1080p60__prj_4y6h582d3a0a2i2d_landscape_1080p60.mp4",
+          "sizeBytes": 1119699,
+          "sha256": "e37a7c94ebe8b0186101d32c3bf9be1631f197871a2bab1266f012f5e56ea454",
+          "qcScore": 100
+        },
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4y6h582d3a0a2i2d/portrait_1080p60__prj_4y6h582d3a0a2i2d_portrait_1080p60.mp4",
+          "sizeBytes": 1305320,
+          "sha256": "e118468d31598e33a6e501002e0fd69a1f378a69f778e271dbd4cf0ca5a084cd",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4y6h582d3a0a2i2d/landscape_1080p60__prj_4y6h582d3a0a2i2d_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_4y6h582d3a0a2i2d",
+      "galleryPublishedAt": "2026-12-30T08:51:22.399Z"
+    },
     {
       "jobId": "job_1k0j2f49515t583d",
       "title": "Smoke: instabox 60fps",
