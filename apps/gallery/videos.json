@@ -1,7 +1,44 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2026-12-30T09:06:02.644Z",
+  "updatedAt": "2026-12-30T11:57:16.944Z",
   "videos": [
+    {
+      "jobId": "job_375l1t3628101w53",
+      "title": "Acceptance G — MCP end-to-end",
+      "brief": "Rendered through the MCP server from a single brief.",
+      "topic": "Acceptance G — MCP end-to-end",
+      "genre": "explainer",
+      "visualSystem": "cinema",
+      "durationSeconds": 2,
+      "fps": 60,
+      "executor": "external",
+      "createdAt": "2026-12-30T11:57:16.944Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_375l1t3628101w53/landscape_1080p60__prj_375l1t3628101w53_landscape_1080p60.mp4",
+          "sizeBytes": 1177193,
+          "sha256": "fb4a14ae50cb1e029e730e5b05056c2d52182e2c86987d7c220438c58bfdfe91",
+          "qcScore": 100
+        },
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_375l1t3628101w53/portrait_1080p60__prj_375l1t3628101w53_portrait_1080p60.mp4",
+          "sizeBytes": 1268076,
+          "sha256": "edc9ed74ee51e4d3b6aabf2e2e66a1a2121abc498c038790606af24e3f5e2e87",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_375l1t3628101w53/landscape_1080p60__prj_375l1t3628101w53_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_375l1t3628101w53",
+      "galleryPublishedAt": "2026-12-30T11:57:16.944Z"
+    },
     {
       "jobId": "job_4y6h582d3a0a2i2d",
       "title": "Acceptance G — MCP end-to-end",
