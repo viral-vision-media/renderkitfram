@@ -1,0 +1,57 @@
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+.dev.vars
+*.pem
+*.key
+*.secret
+
+# Node / pnpm
+node_modules/
+dist/
+build/
+.turbo/
+.wrangler/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Render outputs & temporary media (large videos go to GitHub Releases / R2)
+tmp/
+temp/
+renders/
+artifacts/
+checkpoints/
+cache/
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.wav
+*.flac
+*.ogg
+*.mp3
+*.png
+*.jpg
+*.jpeg
+!apps/gallery/public/**/*.png
+!apps/gallery/public/**/*.jpg
+!docs/assets/**/*.png
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+pnpm-debug.log*

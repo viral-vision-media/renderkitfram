@@ -1,0 +1,9 @@
+packages:
+  - "core"
+  - "infrastructure/*"
+  - "apps/gateway"
+
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - workerd

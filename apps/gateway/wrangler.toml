@@ -1,0 +1,34 @@
+name = "renderkitfram-gateway"
+account_id = "4ade3d04cabac172a25dc6e829969bf0"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+PROJECT_NAME = "renderkitfram"
+ENVIRONMENT = "production"
+INSTABOX_API_URL = "https://api.instabox.sh"
+GITHUB_OWNER = "viral-vision-media"
+GITHUB_REPO = "renderkitfram"
+GALLERY_URL = "https://viral-vision-media.github.io/renderkitfram/"
+DEFAULT_POOL_SIZE = "5"
+LOCKED_FPS = "60"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "renderkitfram-db"
+database_id = "ddba34b6-0b50-46c3-830d-b3218ae7df1e"
+migrations_dir = "migrations"
+
+[[queues.producers]]
+binding = "JOB_QUEUE"
+queue = "renderkitfram-jobs"
+
+[[queues.consumers]]
+queue = "renderkitfram-jobs"
+max_batch_size = 5
+max_batch_timeout = 5
+max_retries = 3
+
+[observability]
+enabled = true

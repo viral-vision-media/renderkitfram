@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>renderkitfram — Cloud 60 FPS Video Production Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="badge">● MCP · CLOUDFLARE WORKERS · INSTABOX · 60 FPS CFR</div>
+      <h1>renderkitfram</h1>
+      <p class="subtitle">
+        Zero-install, pure-generative, AI-agent-operated cloud video production studio.
+        One MCP connection turns creative instructions into verified 60 FPS MP4 videos across
+        16:9, 9:16, 1:1, and 4:5 — stored in GitHub Releases and showcased here.
+      </p>
+      <div class="endpoint-box">
+        <span class="label">MCP ENDPOINT</span>
+        <code id="mcp-url">https://renderkitfram-gateway.renderkitfram.workers.dev/mcp</code>
+        <button id="copy-btn" type="button">Copy</button>
+      </div>
+      <div class="metrics">
+        <div class="stat"><strong>60 FPS</strong><span>Locked CFR</span></div>
+        <div class="stat"><strong>48 kHz</strong><span>Stereo Audio</span></div>
+        <div class="stat"><strong>5×</strong><span>Instabox Pool</span></div>
+        <div class="stat"><strong>23</strong><span>MCP Tools</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="section">
+      <div class="section-head">
+        <h2>Published Productions</h2>
+        <span class="pill" id="video-count">Loading…</span>
+      </div>
+      <div id="gallery-grid" class="grid"></div>
+    </section>
+
+    <section class="section">
+      <h2>Production Pipeline</h2>
+      <div class="pipeline">
+        <div class="step"><span>01</span><h3>MCP Request</h3><p>External AI agent invokes <code>submit_video_job</code> on the Cloudflare Worker gateway.</p></div>
+        <div class="step"><span>02</span><h3>Pure Generation</h3><p>Planner synthesizes a multi-scene HTML/CSS/SVG/Canvas manifest with responsive layouts.</p></div>
+        <div class="step"><span>03</span><h3>Chromium + Audio</h3><p>Playwright renders deterministic 60 FPS frames while BGM, SFX, and narration master at 48 kHz.</p></div>
+        <div class="step"><span>04</span><h3>FFprobe QC &amp; Release</h3><p>Strict verification enforces CFR 60 FPS, resolution, and sync before publishing to GitHub Releases.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <p>Official project: <strong>renderkitfram</strong> · Source on <a href="https://github.com/viral-vision-media/renderkitfram">GitHub</a> · Gateway on Cloudflare Workers</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
