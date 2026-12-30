@@ -1,5 +1,32 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2026-12-30T00:00:00Z",
-  "videos": []
+  "updatedAt": "2026-12-30T08:24:21.038Z",
+  "videos": [
+    {
+      "jobId": "job_1k0j2f49515t583d",
+      "title": "Smoke: instabox 60fps",
+      "brief": "A short visual explainer that proves deterministic 60 FPS rendering with procedural audio.",
+      "topic": "Smoke: instabox 60fps",
+      "genre": "social_clip",
+      "visualSystem": "cinema",
+      "durationSeconds": 3,
+      "fps": 60,
+      "executor": "external",
+      "createdAt": "2026-12-30T08:24:21.038Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/untagged-07a88c91bccfd191c6db/landscape_1080p60__prj_1k0j2f49515t583d_landscape_1080p60.mp4",
+          "sizeBytes": 1526814,
+          "sha256": "8aa0c085311842ac703295b6ed0e0a8459ecf7e22402f2ace387472fc70999da"
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/untagged-07a88c91bccfd191c6db/landscape_1080p60__prj_1k0j2f49515t583d_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_1k0j2f49515t583d",
+      "galleryPublishedAt": "2026-12-30T08:24:21.038Z"
+    }
+  ]
 }
