@@ -129,6 +129,13 @@ wrangler deploy
 
 See [docs/deployment.md](docs/deployment.md) and [docs/operations.md](docs/operations.md).
 
+## What was verified
+
+A–F acceptance tests locally and A, B, C, E, G against the live deployment, every artifact FFprobe-verified from
+public GitHub downloads (e.g. 1920×1080 h264 `yuv420p` BT.709, `60/1`, 120 decoded frames, AAC 48 kHz, QC 100).
+Details, evidence and the honest list of what was **not** executed (Instabox sandbox creation is blocked by the
+free plan's card requirement; Csound/SuperCollider/FAUST native renders): [docs/completion-report.md](docs/completion-report.md).
+
 ## Honest status
 
 - **Instabox**: the REST integration is real and tested up to the API's own rejection — this workspace's free plan

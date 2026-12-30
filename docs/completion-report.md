@@ -65,6 +65,14 @@ Date: 2026-12-30 · Project: **renderkitfram** (official name) · Repository: ht
 - What ran instead: the **same worker daemon/protocol on a self-hosted machine**, recorded honestly as
   `executor: "external"` on each job. Once a card is added, jobs run in Instabox without code changes.
 
+## Continuous integration & delivery
+
+- `.github/workflows/ci.yml` (push/PR, ignoring gallery-manifest commits): pnpm typecheck, bootstrap-script sync
+  check, Vitest, secret scan (tree + history), pytest with real Chromium on the runner, `rkf health`.
+- `.github/workflows/pages.yml` (push to `apps/gallery/**`): deploys the gallery — so every `publish_video`
+  updates the public site automatically.
+- Latest runs: CI `071ccb1` **success** · Gallery Pages `1c8b45b` **success** (3 published videos listed live).
+
 ## Other limitations
 
 - **R2** is not enabled on the Cloudflare account → GitHub Releases is the storage backend.
