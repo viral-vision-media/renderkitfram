@@ -1,19 +1,14 @@
-name: CI & Gallery Pages
+name: CI
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["apps/gallery/videos.json"] # gallery publishes deploy through pages.yml only
   pull_request:
     branches: [main]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   verify-ts:
@@ -47,20 +42,3 @@ jobs:
       - run: python3 -m playwright install --with-deps chromium
       - run: PYTHONPATH=engines python3 -m renderkitfram_engine.cli health
       - run: pytest tests/python -v --junitxml=pytest-report.xml
-
-  deploy-gallery:
-    name: Deploy GitHub Pages Gallery
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [verify-ts, verify-python]
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: apps/gallery
-      - id: deployment
-        uses: actions/deploy-pages@v4

@@ -257,7 +257,7 @@ export class Scheduler {
       durationSeconds: job.manifest.durationSeconds, fps: job.manifest.fps, executor: job.executor, createdAt: iso(), profiles: videoRows,
       thumbnail: thumbnails[0]?.url, releaseUrl, galleryPublishedAt: iso()
     });
-    await this.github.putFile(path, JSON.stringify({ project: "renderkitfram", updatedAt: iso(), videos: others.slice(0, 200) }, null, 2), `gallery: publish video ${job.jobId} [skip ci]`);
+    await this.github.putFile(path, JSON.stringify({ project: "renderkitfram", updatedAt: iso(), videos: others.slice(0, 200) }, null, 2), `gallery: publish video ${job.jobId}`); // .github/workflows/pages.yml deploys the site
     return this.env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/";
   }
 

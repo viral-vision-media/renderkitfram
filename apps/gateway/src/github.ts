@@ -115,7 +115,9 @@ export class GitHubClient {
     const r = await this.req<Record<string, unknown>>("GET", `/repos/${this.owner}/${this.repo}/contents/${path.replace(/^\/+/, "")}?ref=${ref}`, undefined, true);
     if (!r) return null;
     const content = String(r.content || "").replace(/\s/g, "");
-    return { sha: String(r.sha), content: atob(content) };
+    // atob yields raw bytes as Latin-1 code points; decode them as UTF-8 so non-ASCII text survives a round trip.
+    const bytes = Uint8Array.from(atob(content), (ch) => ch.charCodeAt(0));
+    return { sha: String(r.sha), content: new TextDecoder().decode(bytes) };
   }
   async putFile(path: string, content: string, message: string, ref = "main"): Promise<{ sha: string }> {
     const existing = await this.getFile(path, ref);
