@@ -1,0 +1,107 @@
+"""renderkitfram audio studio: BGM composer, SFX library, narration providers, mixer/mastering and
+the SuperCollider / Csound / FAUST adapters. Public helpers mirror the pipeline's needs."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+from .. import SAMPLE_RATE as SR
+from ..manifest import ProductionManifest
+from .adapters import adapter_status, dispatch_bgm
+from .bgm import MOODS, compose_bgm, resolve_mood
+from .mixer import measure_loudness, measure_silence, mix_stems, normalize_loudness
+from .narration import choose_provider, provider_availability, synthesize_narration
+from .sfx import DEFAULT_DURATIONS, SFX_KINDS, resolve_kind, synthesize_sfx
+
+__all__ = [
+    "MOODS", "SFX_KINDS", "DEFAULT_DURATIONS", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt",
+    "mix_master_audio", "measure_loudness", "measure_silence", "adapter_status", "provider_availability",
+]
+
+
+def _download_audio(url: str, out_wav: Path, seconds: float) -> None:
+    import subprocess
+
+    tmp = out_wav.with_suffix(".src")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", url, "-t", f"{seconds + 0.5:.3f}", "-c", "copy", str(tmp)], check=True, capture_output=True, timeout=600)
+    # loop if shorter than the timeline, then trim exactly
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", str(tmp), "-t", f"{seconds:.6f}", "-ar", str(SR), "-ac", "2", "-c:a", "pcm_f32le", str(out_wav)], check=True, capture_output=True, timeout=600)
+    tmp.unlink(missing_ok=True)
+
+
+def synthesize_bgm_stem(manifest: ProductionManifest, out_wav: Path, work_dir: Path | None = None) -> dict:
+    """Original BGM: external engine when requested & installed, licensed external audio when given,
+    otherwise the procedural composer. Exactly totalAudioSamples long."""
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    bgm = manifest.audio.bgm
+    n = manifest.totalFrames * manifest.samples_per_frame
+    if not bgm.enabled:
+        sf.write(str(out_wav), np.zeros((n, 2), dtype=np.float32), SR)
+        return {"enabled": False, "source": "none"}
+    info: dict = {}
+    if bgm.source == "external_url":
+        if not bgm.externalUrl:
+            raise ValueError("bgm.source=external_url requires bgm.externalUrl")
+        _download_audio(bgm.externalUrl, out_wav, manifest.seconds)
+        info = {"enabled": True, "source": "external_url", "url": bgm.externalUrl}
+    else:
+        from pathlib import Path as _P
+
+        work = work_dir or out_wav.parent / "bgm_work"
+        dispatch = dispatch_bgm(manifest, out_wav, _P(work))
+        if dispatch["source"] == "procedural" or not dispatch["available"]:
+            info = compose_bgm(manifest, out_wav)
+            if not dispatch["available"]:
+                info["fallbackReason"] = dispatch["reason"]
+        else:
+            info = dispatch
+    # loudness sanity for external material, then exact length (defensive)
+    data, sr = sf.read(str(out_wav), always_2d=True, dtype="float32")
+    if len(data) != n:
+        data = np.pad(data, ((0, max(0, n - len(data))), (0, 0)))[:n]
+        sf.write(str(out_wav), data.astype(np.float32), SR)
+    return info
+
+
+def synthesize_sfx_stem(manifest: ProductionManifest, out_wav: Path) -> dict:
+    """Layer every frame-synced SFX cue onto a stereo 48 kHz stem."""
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    n = manifest.totalFrames * manifest.samples_per_frame
+    spf = manifest.samples_per_frame
+    bus = np.zeros((n, 2), dtype=np.float64)
+    rendered: list[dict] = []
+    for idx, cue in enumerate(manifest.audio.sfx):
+        start = int(cue.frame) * spf
+        if start >= n:
+            continue
+        kind = resolve_kind(cue.kind)
+        clip = synthesize_sfx(kind, cue.durationSeconds, seed=int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17, pan=cue.pan)
+        clip *= 10 ** (cue.volumeDb / 20)
+        end = min(n, start + len(clip))
+        bus[start:end] += clip[: end - start]
+        rendered.append({"id": cue.id, "kind": kind, "frame": cue.frame, "reason": cue.reason})
+    peak = float(np.max(np.abs(bus))) if n else 0.0
+    if peak > 0.92:
+        bus = bus / peak * 0.92
+    sf.write(str(out_wav), bus.astype(np.float32), SR)
+    return {"cues": len(rendered), "kinds": sorted({r["kind"] for r in rendered}), "items": rendered[:40]}
+
+
+def synthesize_narration_and_srt(manifest: ProductionManifest, out_wav: Path, out_srt: Path, tmp_dir: Path | None = None):
+    report = synthesize_narration(manifest, out_wav, out_srt, tmp_dir)
+    srt_path = Path(out_srt) if report.get("captionFiles") else None
+    return out_wav, srt_path, report
+
+
+def mix_master_audio(manifest: ProductionManifest, bgm_wav: Path, sfx_wav: Path, nar_wav: Path, out_wav: Path) -> dict:
+    stats = mix_stems(manifest, bgm_wav, sfx_wav, nar_wav, out_wav)
+    norm = normalize_loudness(manifest, out_wav, out_wav.with_suffix(".norm.wav"))
+    norm_path = out_wav.with_suffix(".norm.wav")
+    if norm.get("normalized") and norm_path.exists():
+        norm_path.replace(out_wav)
+    elif norm_path.exists():
+        norm_path.unlink()
+    stats.update({"normalization": norm, "loudness": norm.get("after", {}), "silence": measure_silence(out_wav, noise_db=-60, min_seconds=max(3.0, manifest.seconds * 0.25))})
+    return stats

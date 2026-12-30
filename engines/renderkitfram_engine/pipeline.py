@@ -1,23 +1,91 @@
+"""End-to-end production pipeline (the production plane's unit of work).
+
+Stages: validate → audio (BGM + SFX + narration in parallel) → mix/master → visual rendering per
+aspect-ratio profile (resumable chunks, one process per profile when parallelism is enabled) →
+FFmpeg assembly → FFprobe QC → derivatives (thumbnail, preview, QA frames, captions) → report.
+
+Long jobs call `on_event` with stage/progress/heartbeat events so a worker can report to the control
+plane; `cancel_event` stops between frames; every stage is checkpointed so an interrupted job resumes
+without re-rendering finished chunks."""
 from __future__ import annotations
 
 import json
+import os
+import resource
 import time
-from concurrent.futures import ThreadPoolExecutor
+import traceback
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from .audio_engine import (
+from .audio import (
+    measure_loudness,
     mix_master_audio,
     synthesize_bgm_stem,
     synthesize_narration_and_srt,
     synthesize_sfx_stem,
 )
-from .browser_renderer import render_profile_chunks
-from .cache import sha256_file
+from .browser_renderer import JobCancelled, render_profile_chunks
+from .cache import ContentCache, sha256_file
+from . import ENGINE_VERSION
 from .checkpoint import CheckpointStore
-from .manifest import ProductionManifest
-from .media_engine import concat_and_mux_master, extract_thumbnail, generate_preview_clip
+from .manifest import AspectRatioProfile, ProductionManifest, build_timeline_chunks
+from .media_engine import concat_and_mux_master, extract_qa_frames, contact_sheet, extract_thumbnail, generate_preview_clip
 from .qc_engine import run_strict_qc
+
+STAGE_PERCENT = {"validate": 2, "audio": 10, "mix": 18, "render": 80, "assemble": 88, "qc": 95, "derive": 100}
+
+
+class Reporter:
+    """Fan-out for pipeline events: callback + progress.json + heartbeat file."""
+
+    def __init__(self, job_dir: Path, on_event: Callable[[dict[str, Any]], None] | None = None, heartbeat: Callable[[], None] | None = None):
+        self.job_dir = job_dir
+        self.on_event = on_event
+        self.heartbeat_fn = heartbeat
+        self.last_emit = 0.0
+
+    def emit(self, type_: str, stage: str, message: str = "", percent: float | None = None, **extra: Any) -> None:
+        ev = {"type": type_, "stage": stage, "message": message, "percent": percent, "ts": time.time(), **extra}
+        if percent is not None:
+            tmp = self.job_dir / "progress.json.tmp"
+            tmp.write_text(json.dumps(ev, indent=1), encoding="utf-8")
+            tmp.replace(self.job_dir / "progress.json")
+        if self.on_event:
+            try:
+                self.on_event(ev)
+            except Exception:
+                pass
+
+    def heartbeat(self) -> None:
+        now = time.time()
+        if self.heartbeat_fn:
+            self.heartbeat_fn()
+        if now - self.last_emit > 2.0:
+            self.last_emit = now
+            (self.job_dir / "heartbeat").write_text(str(now), encoding="utf-8")
+
+
+def _render_profile_worker(args: tuple[dict[str, Any], str]) -> dict[str, Any]:
+    """Runs in a child process: render one profile's chunks; progress is shared through a json file."""
+    payload, progress_path = args
+    manifest = ProductionManifest.model_validate(payload["manifest"])
+    profile = AspectRatioProfile.model_validate(payload["profile"])
+    job_dir = Path(payload["job_dir"])
+    checkpoint = CheckpointStore(job_dir)
+    cache = ContentCache(Path(payload["cache_dir"])) if payload.get("cache_dir") else None
+    cancel_path = job_dir / "CANCEL"
+
+    def on_progress(info: dict[str, Any]) -> None:
+        Path(progress_path).write_text(json.dumps({**info, "ts": time.time()}), encoding="utf-8")
+        if cancel_path.exists():
+            raise JobCancelled("cancel requested")
+
+    paths, stats = render_profile_chunks(
+        manifest, profile, job_dir, checkpoint, stop_after_chunks=payload.get("stop_after_chunks"), cache=cache,
+        on_progress=on_progress, heartbeat=lambda: None,
+    )
+    return {"profile": profile.id, "chunks": [str(p) for p in paths], "stats": stats.as_dict()}
 
 
 def run_production_pipeline(
@@ -25,152 +93,194 @@ def run_production_pipeline(
     output_dir: Path,
     *,
     stop_after_chunks: int | None = None,
-    jpeg_quality: int = 92,
+    jpeg_quality: int | None = None,
+    on_event: Callable[[dict[str, Any]], None] | None = None,
+    heartbeat: Callable[[], None] | None = None,
+    cancel_event: Any | None = None,
+    cache_dir: Path | None = None,
+    skip_render: bool = False,
 ) -> dict[str, Any]:
-    """
-    Execute the complete end-to-end 60 FPS video production pipeline:
-    1. Validate strict locked 60 FPS + 48 kHz integer clock
-    2. Synthesize BGM + >=3 timed SFX cues + optional narration (with SRT captions) in parallel
-    3. Mix stereo 48 kHz master audio with sidechain ducking & soft limiting
-    4. Render each requested aspect ratio profile in resumable checkpoints via Chromium + Playwright
-    5. Concatenate chunks & mux final H.264/AAC MP4 via FFmpeg
-    6. Generate thumbnail & preview clip
-    7. Run strict FFprobe QC verification (hard-fail on non-60 FPS or sync violation!)
-    """
     started = time.time()
-    manifest.validate_locked_60fps()
+    cpu0 = resource.getrusage(resource.RUSAGE_SELF)
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint = CheckpointStore(output_dir)
+    rep = Reporter(output_dir, on_event, heartbeat)
+    cache = ContentCache(cache_dir) if cache_dir else None
 
-    # Save manifest snapshot
-    manifest_path = output_dir / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest.model_dump(), indent=2), encoding="utf-8")
+    def cancelled() -> bool:
+        return bool(cancel_event is not None and cancel_event.is_set()) or (output_dir / "CANCEL").exists()
 
-    # Stage 1: Audio Production (BGM + SFX + Narration)
-    audio_dir = output_dir / "audio"
-    audio_dir.mkdir(parents=True, exist_ok=True)
-    bgm_wav = audio_dir / "bgm.wav"
-    sfx_wav = audio_dir / "sfx.wav"
-    nar_wav = audio_dir / "narration.wav"
-    srt_path = audio_dir / "captions.srt"
-    master_wav = audio_dir / "master_48k.wav"
+    def wait_workers(futs: list[Any], payloads: list[tuple[dict[str, Any], str]], total_units: int, base_pct: float, span_pct: float) -> dict[str, dict[str, Any]]:
+        """Collect child processes while relaying their per-profile progress to the reporter."""
+        results: dict[str, dict[str, Any]] = {}
+        done_units = 0
+        progress_files = {pl[0]["profile"]["id"]: Path(pl[1]) for pl in payloads}
+        units_by_id = {pl[0]["profile"]["id"]: pl[0]["chunks_total"] for pl in payloads}
+        fut_by_id = {pl[0]["profile"]["id"]: f for pl, f in zip(payloads, futs)}
+        pending = set(futs)
+        while pending:
+            just = [f for f in pending if f.done()]
+            for f in just:
+                pid = next(k for k, ff in fut_by_id.items() if ff is f)
+                results[pid] = f.result()
+                done_units += units_by_id[pid]
+                pending.discard(f)
+            units_done = done_units
+            for pid, p in progress_files.items():
+                try:
+                    info = json.loads(p.read_text(encoding="utf-8"))
+                    if pid not in results:
+                        units_done += info.get("completedChunks", 0)
+                except Exception:
+                    pass
+            if cancelled():
+                for f in pending:
+                    f.cancel()
+                raise JobCancelled("cancel requested")
+            rep.emit("progress", "render", f"Rendering {len(pending)} profile(s)", base_pct + span_pct * units_done / max(total_units, 1))
+            rep.heartbeat()
+            if not just:
+                time.sleep(1.0)
+        return results
 
-    nar_provider = "none"
-    srt_out: Path | None = None
-    audio_stats: dict[str, Any] = {}
-
-    if not checkpoint.get_audio("master"):
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            f_bgm = pool.submit(synthesize_bgm_stem, manifest, bgm_wav)
-            f_sfx = pool.submit(synthesize_sfx_stem, manifest, sfx_wav)
-            f_nar = pool.submit(synthesize_narration_and_srt, manifest, nar_wav, srt_path)
-            f_bgm.result()
-            f_sfx.result()
-            _, srt_out, nar_provider = f_nar.result()
-
-        audio_stats = mix_master_audio(manifest, bgm_wav, sfx_wav, nar_wav, master_wav)
-        audio_stats["narrationProvider"] = nar_provider
-        checkpoint.set_audio("bgm", bgm_wav)
-        checkpoint.set_audio("sfx", sfx_wav)
-        checkpoint.set_audio("narration", nar_wav)
-        checkpoint.set_audio("master", master_wav)
-        if srt_out:
-            checkpoint.set_audio("srt", srt_out)
-        checkpoint.state["metadata"]["audioStats"] = audio_stats
+    try:
+        # ---------------- 1. validate
+        rep.emit("stage", "validate", f"Validating {manifest.fps} FPS / 48 kHz integer timeline ({manifest.totalFrames} frames)", STAGE_PERCENT["validate"])
+        (output_dir / "manifest.json").write_text(json.dumps(manifest.model_dump(mode="json"), indent=2), encoding="utf-8")
+        if stop_after_chunks is not None:
+            checkpoint.state["metadata"]["testStopAfterChunks"] = stop_after_chunks
         checkpoint.save()
-    else:
-        master_wav = checkpoint.get_audio("master") or master_wav
-        srt_out = checkpoint.get_audio("srt")
-        audio_stats = checkpoint.state.get("metadata", {}).get("audioStats", {})
 
-    # Stage 2: Visual Rendering + Muxing + Strict FFprobe QC per Aspect-Ratio Profile
-    formats_out: dict[str, Any] = {}
-    all_passed = True
-    interrupted = False
+        # ---------------- 2. audio
+        audio_dir = output_dir / "audio"
+        audio_dir.mkdir(parents=True, exist_ok=True)
+        bgm_wav, sfx_wav, nar_wav = audio_dir / "bgm.wav", audio_dir / "sfx.wav", audio_dir / "narration.wav"
+        srt_path = audio_dir / "captions.srt"
+        master_wav = audio_dir / "master_48k.wav"
+        bgm_info: dict[str, Any] = {}
+        sfx_info: dict[str, Any] = {}
+        nar_report: dict[str, Any] = {}
+        audio_stats: dict[str, Any] = {}
 
-    for profile in manifest.profiles:
-        chunk_paths, chunk_stats = render_profile_chunks(
-            manifest,
-            profile,
-            output_dir,
-            checkpoint,
-            stop_after_chunks=stop_after_chunks,
-            jpeg_quality=jpeg_quality,
-        )
+        if checkpoint.get_audio("master"):
+            master_wav = checkpoint.get_audio("master") or master_wav
+            srt_path = checkpoint.get_audio("srt") or srt_path
+            audio_stats = checkpoint.state.get("metadata", {}).get("audioStats", {})
+            bgm_info = checkpoint.state.get("metadata", {}).get("bgm", {})
+            sfx_info = checkpoint.state.get("metadata", {}).get("sfx", {})
+            nar_report = checkpoint.state.get("metadata", {}).get("narration", {})
+            rep.emit("stage", "audio", "Audio already produced (checkpoint) — skipping synthesis", STAGE_PERCENT["mix"])
+        else:
+            rep.emit("stage", "audio", "Synthesizing BGM, SFX cues and narration", STAGE_PERCENT["audio"])
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                f_bgm = pool.submit(synthesize_bgm_stem, manifest, bgm_wav, audio_dir / "work")
+                f_sfx = pool.submit(synthesize_sfx_stem, manifest, sfx_wav)
+                f_nar = pool.submit(synthesize_narration_and_srt, manifest, nar_wav, srt_path)
+                bgm_info = f_bgm.result()
+                sfx_info = f_sfx.result()
+                _, srt_out, nar_report = f_nar.result()
+                srt_path = srt_out or srt_path
+            rep.emit("stage", "mix", f"Mixing and normalizing to {manifest.audio.master.targetLufs} LUFS", STAGE_PERCENT["mix"])
+            audio_stats = mix_master_audio(manifest, bgm_wav, sfx_wav, nar_wav, master_wav)
+            audio_stats.update({
+                "narrationSegments": sum(1 for s in nar_report.get("segments", []) if s.get("status") == "ok"),
+                "narrationProvider": nar_report.get("provider", "none"),
+                "sfxCueCount": sfx_info.get("cues", 0), "targetLufs": manifest.audio.master.targetLufs,
+            })
+            checkpoint.set_audio("bgm", bgm_wav)
+            checkpoint.set_audio("sfx", sfx_wav)
+            checkpoint.set_audio("narration", nar_wav)
+            checkpoint.set_audio("master", master_wav)
+            if srt_path and srt_path.exists():
+                checkpoint.set_audio("srt", srt_path)
+            checkpoint.state["metadata"].update({"audioStats": audio_stats, "bgm": bgm_info, "sfx": sfx_info, "narration": nar_report})
+            checkpoint.save()
 
-        if chunk_stats["completedChunks"] < chunk_stats["totalChunks"]:
-            interrupted = True
-            formats_out[profile.id] = {
-                "profileId": profile.id,
-                "aspectRatio": profile.aspectRatio,
-                "status": "PARTIAL_CHECKPOINT",
-                "chunkStats": chunk_stats,
-            }
-            continue
+        # ---------------- 3. visual rendering per profile
+        formats_out: dict[str, Any] = {}
+        profiles = manifest.profiles
+        if skip_render:
+            for profile in profiles:
+                entry = checkpoint.state.get("completedFormats", {}).get(profile.id)
+                if entry:
+                    formats_out[profile.id] = entry
+        else:
+            n_chunks = len(build_timeline_chunks(manifest.totalFrames, manifest.render.chunkDurationSeconds, manifest.fps))
+            chunks_total = len(profiles) * n_chunks
+            pending_profiles = [p for p in profiles if not checkpoint.format_done(p.id)]
+            if pending_profiles:
+                rep.emit("stage", "render", f"Rendering {len(pending_profiles)} aspect-ratio profile(s) with Chromium/Playwright at {manifest.fps} FPS", STAGE_PERCENT["mix"])
+                payloads = []
+                for profile in pending_profiles:
+                    prog = output_dir / profile.id / "profile_progress.json"
+                    payloads.append(({"manifest": manifest.model_dump(mode="json"), "profile": profile.model_dump(mode="json"), "job_dir": str(output_dir),
+                                      "cache_dir": str(cache_dir) if cache_dir else None, "stop_after_chunks": stop_after_chunks,
+                                      "chunks_total": n_chunks}, str(prog)))
+                import multiprocessing
+                from concurrent.futures import ProcessPoolExecutor
 
-        profile_dir = output_dir / profile.id
-        final_mp4 = profile_dir / f"{manifest.projectId}_{profile.id}.mp4"
-        concat_and_mux_master(
-            chunk_paths,
-            master_wav,
-            final_mp4,
-            profile,
-            expected_duration_seconds=manifest.durationSeconds,
-            srt_path=srt_out if srt_out and srt_out.exists() else None,
-        )
+                workers = min(manifest.render.maxParallelBrowsers, len(payloads))
+                with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as ex:
+                    render_results = wait_workers([ex.submit(_render_profile_worker, a) for a in payloads], payloads, chunks_total, STAGE_PERCENT["mix"], STAGE_PERCENT["render"] - STAGE_PERCENT["mix"])
+            else:
+                render_results = {}
+            rep.emit("stage", "assemble", "Assembling final masters with FFmpeg", STAGE_PERCENT["assemble"])
 
-        thumb_path: Path | None = None
-        if manifest.output.generateThumbnail:
-            thumb_path = extract_thumbnail(
-                final_mp4,
-                profile_dir / f"{manifest.projectId}_{profile.id}_thumb.jpg",
-                at_seconds=min(1.0, manifest.durationSeconds * 0.3),
-            )
+            for profile in profiles:
+                entry = checkpoint.format_done(profile.id)
+                if entry:
+                    formats_out[profile.id] = entry
+                    continue
+                res = render_results.get(profile.id) or {}
+                chunk_paths = [Path(p) for p in res.get("chunks", [])] or [Path(e["path"]) for e in checkpoint.valid_chunks(profile.id)]
+                total_chunks = n_chunks
+                if len(chunk_paths) < total_chunks:
+                    formats_out[profile.id] = {"profileId": profile.id, "aspectRatio": profile.aspectRatio, "status": "PARTIAL_CHECKPOINT",
+                                              "completedChunks": len(chunk_paths), "totalChunks": total_chunks, "chunkStats": res.get("stats")}
+                    continue
+                profile_dir = output_dir / profile.id
+                final_mp4 = profile_dir / f"{manifest.projectId}_{profile.id}.mp4"
+                assembly = concat_and_mux_master(chunk_paths, master_wav, final_mp4, profile, fps=manifest.fps, total_frames=manifest.totalFrames, srt_path=srt_path if srt_path.exists() else None)
+                audio_stats["expectedChunks"] = audio_stats["completedChunks"] = total_chunks  # all chunks verified present before assembly
+                rep.emit("stage", "qc", f"Running FFprobe QC on {profile.aspectRatio} master", STAGE_PERCENT["qc"])
+                qc = run_strict_qc(final_mp4, profile, manifest.totalFrames, manifest.fps, audio_stats=audio_stats,
+                                   narration_expected=manifest.audio.narration.enabled, render_errors=res.get("stats", {}).get("errors"),
+                                   srt_path=srt_path if srt_path.exists() else None, loudness_target=manifest.audio.master.targetLufs,
+                                   qa_dir=profile_dir / "qa" if manifest.output.generateQaFrames else None)
+                qc["assembly"] = assembly
+                (profile_dir / "qc_report.json").write_text(json.dumps(qc, indent=2), encoding="utf-8")
+                rep.emit("stage", "derive", f"Deriving thumbnail/preview for {profile.aspectRatio}", STAGE_PERCENT["qc"] + 3)
+                thumb = extract_thumbnail(final_mp4, profile_dir / f"{manifest.projectId}_{profile.id}_thumb.jpg", at_seconds=manifest.output.thumbnailSeconds if manifest.output.thumbnailSeconds is not None else min(1.0, manifest.seconds * 0.3)) if manifest.output.generateThumbnail else None
+                preview = generate_preview_clip(final_mp4, profile_dir / f"{manifest.projectId}_{profile.id}_preview.mp4", min(manifest.output.previewDurationSeconds, manifest.seconds), manifest.fps) if manifest.output.generatePreview else None
+                formats_out[profile.id] = {
+                    "profileId": profile.id, "aspectRatio": profile.aspectRatio, "resolution": profile.resolution, "layoutMode": profile.layoutMode,
+                    "status": "COMPLETED" if qc["passed"] else "QC_FAILED", "videoPath": str(final_mp4), "videoSha256": sha256_file(final_mp4),
+                    "videoSizeBytes": final_mp4.stat().st_size, "thumbnailPath": str(thumb) if thumb else None, "previewPath": str(preview) if preview else None,
+                    "qcReportPath": str(profile_dir / "qc_report.json"), "qc": qc, "chunkStats": res.get("stats"),
+                }
+                checkpoint.mark_format_done(profile.id, formats_out[profile.id])
 
-        preview_path: Path | None = None
-        if manifest.output.generatePreview:
-            preview_path = generate_preview_clip(
-                final_mp4,
-                profile_dir / f"{manifest.projectId}_{profile.id}_preview.mp4",
-                max_seconds=manifest.output.previewDurationSeconds,
-            )
-
-        qc = run_strict_qc(final_mp4, profile, manifest.durationSeconds, audio_stats=audio_stats)
-        if not qc["passed"]:
-            all_passed = False
-
-        qc_path = profile_dir / "qc_report.json"
-        qc_path.write_text(json.dumps(qc, indent=2), encoding="utf-8")
-
-        result_entry = {
-            "profileId": profile.id,
-            "aspectRatio": profile.aspectRatio,
-            "resolution": f"{profile.width}x{profile.height}",
-            "status": "COMPLETED" if qc["passed"] else "QC_FAILED",
-            "videoPath": str(final_mp4),
-            "videoSha256": sha256_file(final_mp4),
-            "videoSizeBytes": final_mp4.stat().st_size,
-            "thumbnailPath": str(thumb_path) if thumb_path else None,
-            "previewPath": str(preview_path) if preview_path else None,
-            "qcReportPath": str(qc_path),
-            "qc": qc,
-            "chunkStats": chunk_stats,
+        # ---------------- 4. report
+        all_passed = all(f.get("status") == "COMPLETED" for f in formats_out.values()) and len(formats_out) == len(profiles)
+        interrupted = any(f.get("status") == "PARTIAL_CHECKPOINT" for f in formats_out.values())
+        cpu1 = resource.getrusage(resource.RUSAGE_SELF)
+        usage = {
+            "elapsedSeconds": round(time.time() - started, 2), "cpuSecondsSelf": round((cpu1.ru_utime - cpu0.ru_utime) + (cpu1.ru_stime - cpu0.ru_stime), 2),
+            "peakRssMiBChildren": round(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024, 1), "peakRssMiBSelf": round(cpu1.ru_maxrss / 1024, 1),
         }
-        checkpoint.mark_format_done(profile.id, result_entry)
-        formats_out[profile.id] = result_entry
-
-    elapsed = round(time.time() - started, 2)
-    report = {
-        "projectId": manifest.projectId,
-        "title": manifest.title,
-        "status": "PARTIALLY_COMPLETED" if interrupted else ("COMPLETED" if all_passed else "QC_FAILED"),
-        "elapsedSeconds": elapsed,
-        "fpsLocked": manifest.fps,
-        "audioStats": audio_stats,
-        "audioMasterPath": str(master_wav),
-        "captionsPath": str(srt_out) if srt_out else None,
-        "formats": formats_out,
-    }
-    report_path = output_dir / "production_report.json"
-    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    return report
+        report = {
+            "projectId": manifest.projectId, "title": manifest.title, "fps": manifest.fps, "frames": manifest.totalFrames, "durationSeconds": round(manifest.seconds, 3),
+            "status": "CANCELLED" if cancelled() else "PARTIALLY_COMPLETED" if interrupted else "COMPLETED" if all_passed else "QC_FAILED",
+            "engineVersion": ENGINE_VERSION, "audioMasterPath": str(master_wav), "captionsPath": str(srt_path) if srt_path and srt_path.exists() else None,
+            "audio": {"stats": audio_stats, "bgm": bgm_info, "sfx": sfx_info, "narration": nar_report}, "formats": formats_out, "resourceUsage": usage,
+        }
+        (output_dir / "production_report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+        return report
+    except JobCancelled as err:
+        rep.emit("cancelled", "render", str(err))
+        return {"projectId": manifest.projectId, "title": manifest.title, "fps": manifest.fps, "status": "CANCELLED", "message": str(err), "formats": {}}
+    except Exception as err:
+        rep.emit("failed", "pipeline", f"{type(err).__name__}: {err}", error=traceback.format_exc()[-1500:])
+        raise
+    finally:
+        (output_dir / "heartbeat").unlink(missing_ok=True)

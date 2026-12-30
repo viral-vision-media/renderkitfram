@@ -1,11 +1,20 @@
+"""Plugin registry for the production plane — every capability is probed on the actual host, so
+`list_plugins`/`health` always report what this worker can really do (never what it "should").
+
+Ten categories: browser_renderer, visual_generation, asset_processing, tts, music_generation,
+sound_effects, subtitles, video_encoding, storage (reported by the control plane), quality_assurance."""
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from typing import Any
 
+from . import ENGINE_VERSION
+from .audio import MOODS, SFX_KINDS, adapter_status, provider_availability
 from .browser_renderer import detect_chromium_executable
+from .creative import ASSETS
+
+CATEGORIES: tuple[str, ...] = ("browser_renderer", "visual_generation", "asset_processing", "tts", "music_generation", "sound_effects", "subtitles", "video_encoding", "storage", "quality_assurance")
 
 
 def _cmd_version(binary: str | None) -> str | None:
@@ -13,7 +22,7 @@ def _cmd_version(binary: str | None) -> str | None:
         return None
     for flag in ("-version", "--version"):
         try:
-            proc = subprocess.run([binary, flag], capture_output=True, text=True, timeout=5)
+            proc = subprocess.run([binary, flag], capture_output=True, text=True, timeout=10)
             out = (proc.stdout or proc.stderr or "").strip().splitlines()
             if out:
                 return out[0][:120]
@@ -26,118 +35,65 @@ def _has_module(name: str) -> bool:
     try:
         __import__(name)
         return True
-    except ImportError:
+    except Exception:
         return False
 
 
 def discover_runtime_plugins() -> dict[str, Any]:
-    """Probe actual host/sandbox binaries and Python modules across all 10 plugin categories."""
     chromium = detect_chromium_executable()
     ffmpeg = shutil.which("ffmpeg")
     ffprobe = shutil.which("ffprobe")
-    sclang = shutil.which("sclang")
-    csound = shutil.which("csound")
-    faust = shutil.which("faust")
     espeak = shutil.which("espeak-ng") or shutil.which("espeak")
     imagemagick = shutil.which("convert") or shutil.which("magick")
-    has_playwright = _has_module("playwright")
-    has_kokoro = _has_module("kokoro")
-    has_numpy = _has_module("numpy")
-    has_scipy = _has_module("scipy")
-    has_soundfile = _has_module("soundfile")
-    has_pillow = _has_module("PIL")
-    has_gh_token = bool(os.environ.get("GITHUB_TOKEN"))
+    py = {"playwright": _has_module("playwright"), "numpy": _has_module("numpy"), "scipy": _has_module("scipy"), "soundfile": _has_module("soundfile"), "pillow": _has_module("PIL"), "pydantic": _has_module("pydantic")}
+    adapters = adapter_status()
+    narr = provider_availability()
+
+    def st(ok: bool) -> str:
+        return "available" if ok else "unavailable"
 
     plugins = [
-        {
-            "id": "browser.chromium-playwright",
-            "category": "browser_renderer",
-            "status": "available" if (chromium and has_playwright) else "unavailable",
-            "version": _cmd_version(chromium),
-            "binary": chromium,
-        },
-        {
-            "id": "visual.generative-html",
-            "category": "visual_generation",
-            "status": "available",
-            "version": "1.0.0",
-        },
-        {
-            "id": "assets.pillow-imagemagick",
-            "category": "asset_processing",
-            "status": "available" if (has_pillow or imagemagick) else "unavailable",
-            "version": _cmd_version(imagemagick) or ("pillow" if has_pillow else None),
-        },
-        {
-            "id": "tts.kokoro",
-            "category": "tts",
-            "status": "available" if has_kokoro else "unavailable",
-            "reason": None if has_kokoro else "Kokoro package/weights not preinstalled in this sandbox (espeak-ng fallback used).",
-        },
-        {
-            "id": "tts.espeak-ng",
-            "category": "tts",
-            "status": "available" if espeak else "unavailable",
-            "version": _cmd_version(espeak),
-        },
-        {
-            "id": "music.supercollider",
-            "category": "music_generation",
-            "status": "available" if sclang else "unavailable",
-            "version": _cmd_version(sclang),
-        },
-        {
-            "id": "music.csound",
-            "category": "music_generation",
-            "status": "available" if csound else "unavailable",
-            "version": _cmd_version(csound),
-        },
-        {
-            "id": "music.faust",
-            "category": "music_generation",
-            "status": "available" if faust else "unavailable",
-            "version": _cmd_version(faust),
-        },
-        {
-            "id": "music.procedural-dsp",
-            "category": "music_generation",
-            "status": "available" if (has_numpy and has_scipy and has_soundfile) else "unavailable",
-            "version": "1.0.0",
-        },
-        {
-            "id": "sfx.procedural-foley",
-            "category": "sound_effects",
-            "status": "available" if (has_numpy and has_scipy and has_soundfile) else "unavailable",
-            "version": "1.0.0",
-        },
-        {
-            "id": "subtitles.srt-generator",
-            "category": "subtitles",
-            "status": "available",
-            "version": "1.0.0",
-        },
-        {
-            "id": "encoding.ffmpeg-native",
-            "category": "video_encoding",
-            "status": "available" if ffmpeg else "unavailable",
-            "version": _cmd_version(ffmpeg),
-        },
-        {
-            "id": "storage.github-releases",
-            "category": "storage",
-            "status": "configured" if has_gh_token else "unavailable",
-            "reason": None if has_gh_token else "GITHUB_TOKEN not set in environment",
-        },
-        {
-            "id": "qa.ffprobe-strict",
-            "category": "quality_assurance",
-            "status": "available" if ffprobe else "unavailable",
-            "version": _cmd_version(ffprobe),
-        },
+        {"id": "browser.chromium-playwright", "category": "browser_renderer", "status": st(bool(chromium and py["playwright"])), "version": "chromium: " + str(chromium), "reason": None if chromium and py["playwright"] else "Chromium or the playwright package is missing"},
+        {"id": "visual.generative-html", "category": "visual_generation", "status": "available", "version": ENGINE_VERSION, "visualSystems": 9, "sceneKinds": 19, "fonts": len(list((ASSETS / "fonts").glob("*.woff2")))},
+        {"id": "assets.pillow-imagemagick", "category": "asset_processing", "status": st(bool(py["pillow"] or imagemagick)), "version": "pillow" if py["pillow"] else _cmd_version(imagemagick)},
+        {"id": "tts.kokoro", "category": "tts", "status": st(bool(narr["kokoro"]["ready"])), "engine": narr["kokoro"].get("engine"), "reason": None if narr["kokoro"]["ready"] else f"Kokoro model files not provisioned in {narr['kokoro']['modelDir']}"},
+        {"id": "tts.espeak-ng", "category": "tts", "status": st(bool(espeak)), "version": _cmd_version(espeak)},
+        {"id": "tts.piper", "category": "tts", "status": st(bool(narr["piper"]["available"])), "version": _cmd_version(narr["piper"].get("binary"))},
+        {"id": "music.supercollider", "category": "music_generation", "status": st(bool(adapters["supercollider"]["available"])), "version": _cmd_version(adapters["supercollider"].get("sclang"))},
+        {"id": "music.csound", "category": "music_generation", "status": st(bool(adapters["csound"]["available"])), "version": _cmd_version(adapters["csound"].get("binary"))},
+        {"id": "music.faust", "category": "music_generation", "status": st(bool(adapters["faust"]["available"])), "version": _cmd_version(adapters["faust"].get("binary"))},
+        {"id": "music.procedural-dsp", "category": "music_generation", "status": st(bool(py["numpy"] and py["scipy"] and py["soundfile"])), "version": ENGINE_VERSION, "moods": list(MOODS)},
+        {"id": "sfx.procedural-foley", "category": "sound_effects", "status": st(bool(py["numpy"] and py["scipy"] and py["soundfile"])), "version": ENGINE_VERSION, "kinds": list(SFX_KINDS)},
+        {"id": "subtitles.srt-generator", "category": "subtitles", "status": "available", "version": ENGINE_VERSION, "formats": ["srt", "vtt"]},
+        {"id": "encoding.ffmpeg-native", "category": "video_encoding", "status": st(bool(ffmpeg)), "version": _cmd_version(ffmpeg)},
+        {"id": "storage.gateway-managed", "category": "storage", "status": "available", "version": ENGINE_VERSION, "reason": "Artifacts are streamed through the gateway; the production plane holds no storage credentials"},
+        {"id": "qa.ffprobe-strict", "category": "quality_assurance", "status": st(bool(ffprobe)), "version": _cmd_version(ffprobe)},
     ]
+    available = sum(1 for p in plugins if p["status"] == "available")
+    by_cat: dict[str, int] = {}
+    for p in plugins:
+        by_cat[p["category"]] = by_cat.get(p["category"], 0) + (p["status"] == "available")
+    return {"engineVersion": ENGINE_VERSION, "total": len(plugins), "available": available, "unavailable": len(plugins) - available, "categories": by_cat, "plugins": plugins}
 
-    return {
-        "total": len(plugins),
-        "available": sum(1 for p in plugins if p["status"] in ("available", "configured")),
-        "plugins": plugins,
-    }
+
+def detect_capabilities() -> list[str]:
+    """Capability tokens advertised to the scheduler; jobs request the tokens they need."""
+    caps: list[str] = []
+    chromium = detect_chromium_executable()
+    if chromium and _has_module("playwright") and shutil.which("ffmpeg"):
+        caps.append("chromium")
+        caps.append("ffmpeg")
+    if _has_module("numpy") and _has_module("scipy") and _has_module("soundfile"):
+        caps.append("audio")
+    narr = provider_availability()
+    if narr["espeak-ng"]["available"] or narr["kokoro"]["ready"]:
+        caps.append("narration")
+    if narr["kokoro"]["ready"]:
+        caps.append("kokoro")
+    adapters = adapter_status()
+    for name in ("supercollider", "csound", "faust"):
+        if adapters[name]["available"]:
+            caps.append(name)
+    if shutil.which("ffprobe"):
+        caps.append("qc")
+    return caps
