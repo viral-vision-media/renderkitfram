@@ -1,6 +1,6 @@
 {
   "name": "renderkitfram",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Zero-install, pure-generative, AI-agent-operated cloud video production studio (MCP + Cloudflare Workers + Instabox + Chromium/Playwright + FFmpeg + 60 FPS).",
   "type": "module",
@@ -16,7 +16,7 @@
     "test:python": "pytest tests/python -v",
     "test:acceptance": "node scripts/acceptance.mjs",
     "secrets:scan": "node scripts/secret-scan.mjs",
-    "deploy:worker": "pnpm --filter @renderkitfram/gateway deploy",
+    "deploy:worker": "pnpm --filter @renderkitfram/gateway exec wrangler deploy",
     "dev:worker": "pnpm --filter @renderkitfram/gateway dev",
     "verify:live": "node scripts/verify-deployment.mjs"
   },

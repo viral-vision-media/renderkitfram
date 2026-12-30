@@ -1,0 +1,28 @@
+{
+  "name": "@renderkitfram/vendor-libs",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bundles the open-source JavaScript creative libraries the scene runtime can load (three.js, d3, ECharts, rough.js, Zdog, KaTeX, highlight.js, matter-js, chroma.js, simplex-noise) into self-contained IIFE scripts under assets/vendor.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "chroma-js": "3.3.2",
+    "d3": "7.9.2",
+    "d3-sankey": "0.12.3",
+    "echarts": "6.1.0",
+    "highlight.js": "11.13.0",
+    "katex": "0.19.5",
+    "matter-js": "0.20.0",
+    "roughjs": "4.6.6",
+    "simplex-noise": "4.0.3",
+    "three": "0.188.0",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2",
+    "zdog": "1.1.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

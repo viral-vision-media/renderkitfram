@@ -1,0 +1,31 @@
+{
+  "$doc": "Registry of Instabox REST v1 endpoints this integration knows about (verified against https://api.instabox.sh/v1/openapi.json and the live API). MCP: instabox_list_endpoints returns it; instabox_api (admin) calls any entry with method+path+body. Add new endpoints here — the client, docs and MCP pick them up without code changes.",
+  "apiUrl": "https://api.instabox.sh",
+  "endpoints": [
+    { "id": "me", "method": "GET", "path": "/v1/me", "purpose": "Identity and auth check for the API key", "adminOnly": true },
+    { "id": "orgs", "method": "GET", "path": "/v1/orgs", "purpose": "Organizations, tier, cardRequired and allowed machine specs", "adminOnly": true },
+    { "id": "usage", "method": "GET", "path": "/v1/usage", "purpose": "Live usage and plan limits (machines, snapshots)", "adminOnly": false },
+    { "id": "templates", "method": "GET", "path": "/v1/templates", "purpose": "Machine templates available to the org", "adminOnly": true },
+    { "id": "machines.list", "method": "GET", "path": "/v1/machines", "purpose": "List machines (paginated, cursor)", "adminOnly": true, "query": ["limit", "cursor"] },
+    { "id": "machines.create", "method": "POST", "path": "/v1/machines", "purpose": "Create a machine", "adminOnly": true, "idempotencyKey": true, "body": ["name", "templateId", "snapshotId", "metadata", "deleteAfterSeconds"] },
+    { "id": "machines.get", "method": "GET", "path": "/v1/machines/{id}", "purpose": "Machine state and status", "adminOnly": true },
+    { "id": "machines.patch", "method": "PATCH", "path": "/v1/machines/{id}", "purpose": "Update machine metadata/name", "adminOnly": true, "body": ["name", "metadata", "deleteAfterSeconds"] },
+    { "id": "machines.delete", "method": "DELETE", "path": "/v1/machines/{id}", "purpose": "Delete a machine (requires confirmation header)", "adminOnly": true, "idempotencyKey": true, "confirmDelete": true },
+    { "id": "machines.fork", "method": "POST", "path": "/v1/machines/{id}/fork", "purpose": "Fork a machine", "adminOnly": true, "idempotencyKey": true, "body": ["name", "metadata"] },
+    { "id": "machines.start", "method": "POST", "path": "/v1/machines/{id}/start", "purpose": "Start a stopped machine → 202 operation", "adminOnly": true, "idempotencyKey": true },
+    { "id": "machines.suspend", "method": "POST", "path": "/v1/machines/{id}/suspend", "purpose": "Suspend (pause) a running machine → 202 operation", "adminOnly": true, "idempotencyKey": true },
+    { "id": "machines.resume", "method": "POST", "path": "/v1/machines/{id}/resume", "purpose": "Resume a paused machine → 202 operation", "adminOnly": true, "idempotencyKey": true },
+    { "id": "machines.stop", "method": "POST", "path": "/v1/machines/{id}/stop", "purpose": "Stop a machine (with timeoutSeconds) → 202 operation", "adminOnly": true, "idempotencyKey": true, "body": ["timeoutSeconds"] },
+    { "id": "machines.logs", "method": "GET", "path": "/v1/machines/{id}/logs", "purpose": "Machine logs (tail)", "adminOnly": true, "query": ["tail"] },
+    { "id": "machines.exec", "method": "POST", "path": "/v1/machines/{id}/exec", "purpose": "Run a command (≤ 600 s)", "adminOnly": true, "idempotencyKey": true, "body": ["command", "timeoutSeconds", "cwd", "env"] },
+    { "id": "machines.files.get", "method": "GET", "path": "/v1/machines/{id}/files", "purpose": "File metadata / listing (path query)", "adminOnly": true, "query": ["path"] },
+    { "id": "machines.files.content", "method": "GET", "path": "/v1/machines/{id}/files/content", "purpose": "Download file content (path query)", "adminOnly": true, "query": ["path"] },
+    { "id": "machines.files.put", "method": "PUT", "path": "/v1/machines/{id}/files", "purpose": "Upload a file (path, mode query; octet-stream body)", "adminOnly": true, "query": ["path", "mode"] },
+    { "id": "machines.leases.put", "method": "PUT", "path": "/v1/machines/{id}/activity-leases/{taskId}", "purpose": "Keep a machine awake (ttl 30–3600 s)", "adminOnly": true, "body": ["ttlSeconds"] },
+    { "id": "machines.leases.delete", "method": "DELETE", "path": "/v1/machines/{id}/activity-leases/{taskId}", "purpose": "Release an activity lease", "adminOnly": true },
+    { "id": "machines.snapshots.create", "method": "POST", "path": "/v1/machines/{id}/snapshots", "purpose": "Snapshot a machine (bootstrap once, scale out)", "adminOnly": true, "idempotencyKey": true, "body": ["name"] },
+    { "id": "snapshots.list", "method": "GET", "path": "/v1/snapshots", "purpose": "List snapshots", "adminOnly": true },
+    { "id": "snapshots.delete", "method": "DELETE", "path": "/v1/snapshots/{id}", "purpose": "Delete a snapshot", "adminOnly": true, "idempotencyKey": true },
+    { "id": "operations.get", "method": "GET", "path": "/v1/operations/{id}", "purpose": "Operation status (long-poll with wait=25s)", "adminOnly": true, "query": ["wait"] }
+  ]
+}

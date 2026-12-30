@@ -10,6 +10,18 @@
   const PAL = M.palette || {};
   const STYLE = Object.assign({ visualSystem: "aurora", motionIntensity: 0.7, grain: true, vignette: true, letterbox: false }, M.style || {});
   const TYPO = Object.assign({ scale: 1, letterSpacingEm: -0.02 }, M.typography || {});
+  // Determinism: one seeded PRNG for everything that asks for randomness (libs included); Math.random is
+  // replaced for the lifetime of the page so a manifest + frame always yields identical pixels.
+  let _seed = (Array.isArray(M.scenes) && M.scenes[0] && M.scenes[0].seed) || 7;
+  Math.random = mulberry32(_seed);
+  // Audio features of the produced score (injected by the pipeline when render.audioReactive is on).
+  const AN = (M.audio && M.audio.analysis) || null;
+  function audioLevel(frame) { if (!AN || !AN.envelope || !AN.envelope.length) return 0; const e = AN.envelope[Math.max(0, Math.min(AN.envelope.length - 1, Math.round(frame * AN.envelope.length / TOTAL)))]; return Math.max(0, Math.min(1, Number(e) || 0)); }
+  function audioBand(frame, name) { const b = AN && AN.bands && AN.bands[name]; if (!b || !b.length) return 0; return Math.max(0, Math.min(1, Number(b[Math.max(0, Math.min(b.length - 1, Math.round(frame * b.length / TOTAL)))]) || 0)); }
+  function beatPulse(frame) { // 1 right on a beat, decaying to 0 over the following 8 frames
+    if (!AN || !AN.beats || !AN.beats.length) return 0; const t = frame / FPS; const next = AN.beats.findIndex((b) => b >= t); const prev = next < 0 ? AN.beats.length - 1 : next - 1; const d = t - (AN.beats[prev] || -1); return Math.max(0, 1 - d * FPS / 8); }
+  const AUDIO = { level: audioLevel, band: audioBand, beat: beatPulse, bpm: (AN && AN.bpm) || null, has: !!AN };
+  window.__RKF_AUDIO__ = AUDIO;
   const LAYOUT = P.layoutMode || "wide";
   const LIGHT = ["paper", "minimal"].includes(STYLE.visualSystem);
   window.__RKF_ERRORS__ = window.__RKF_ERRORS__ || [];
@@ -21,6 +33,7 @@
   const BG_SCALE = 0.5; // soft backgrounds render at half resolution (visually identical, 4x faster)
   bg.width = Math.round(W * BG_SCALE); bg.height = Math.round(H * BG_SCALE);
 
+  function libByName(name) { const lib = window["RKF_VENDOR_" + name]; if (!lib) window.__RKF_ERRORS__.push("library not loaded: " + name); return lib || null; }
   // ------------------------------------------------------------------ math
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -75,7 +88,8 @@
 
   // ================================================================ BACKGROUNDS
   function bgFill(color) { ctx.fillStyle = color || PAL.background; ctx.fillRect(0, 0, bg.width, bg.height); }
-  function glow(x, y, r, color, a) { const g = ctx.createRadialGradient(x * BG_SCALE, y * BG_SCALE, 0, x * BG_SCALE, y * BG_SCALE, r * BG_SCALE); g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, bg.width, bg.height); }
+  let AUDIO_PULSE = 0;
+  function glow(x, y, r, color, a) { const react = Number(STYLE.audioReactivity) || 0; if (react > 0 && AUDIO.has) a *= 1 + react * (0.7 * AUDIO_PULSE + 0.5 * audioLevel(Math.round(window.__RKF_FRAME__ || 0))); const g = ctx.createRadialGradient(x * BG_SCALE, y * BG_SCALE, 0, x * BG_SCALE, y * BG_SCALE, r * BG_SCALE); g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, bg.width, bg.height); }
   function wU() { return U * BG_SCALE; }
   function wW() { return W * BG_SCALE; } function wH() { return H * BG_SCALE; }
 
@@ -301,16 +315,72 @@
       const p = clamp(lp / COMMON_T); const cta = sc.visual.ctaText || sc.title; const pp = easeOutBack(clamp((lp - 0.3) / 0.25));
       return `<div class="stack" style="align-items:center;text-align:center"><div class="eyebrow" style="${fadeUp(clamp(p * 1.5))}"><span class="dot"></span>${esc(sc.subtitle || "THANK YOU")}</div><div class="h" style="font-size:${u(fs(6.6, 7.0, 6.2, 6.6))}">${kineticWords(highlightTitle(sc.body || sc.title, sc.visual.keywords), p, { rise: 2 })}</div><div class="cta" style="opacity:${clamp(pp)};transform:scale(${(0.7 + 0.3 * pp).toFixed(3)})">${esc(cta)}</div></div>`;
     },
-    custom(sc, lf, lp, en) { return `<div style="${fadeUp(en)}">${sc.customHtml || esc(sc.title)}</div>`; },
+    custom(sc, lf, lp, en) {
+      const html = customHtmlFor(sc);
+      return `<div class="custom-scene" data-rkf-lp="${lp.toFixed(4)}">${html || esc(sc.title)}</div>`;
+    },
   };
 
+  // ---- custom scenes: HTML with declarative animation attributes (data-rkf-anim / -delay / -duration / -stagger)
+  function customHtmlFor(sc) {
+    if (sc.__customHtmlCache != null) return sc.__customHtmlCache;
+    let html = String(sc.customHtml || "");
+    html = html.replace(/data-rkf-anim=(["'])typewriter\1([^>]*)>([^<]*)</g, (m, q, attrs, text) => `data-rkf-anim=${q}typewriter${q}${attrs} data-rkf-text="${esc(text)}">`).replace(/{{(\w+)}}/g, (m, key) => key === "title" ? esc(sc.title) : key === "subtitle" ? esc(sc.subtitle) : key === "body" ? esc(sc.body) : key === "index" ? String(sc.index + 1) : m);
+    sc.__customHtmlCache = html;
+    return html;
+  }
+  const ANIM_SETS = {
+    fade: (p) => `opacity:${p.toFixed(3)}`, "fade-up": (p) => `opacity:${p.toFixed(3)};transform:translate3d(0,${((1 - p) * U * 2.2).toFixed(2)}px,0)`, "fade-down": (p) => `opacity:${p.toFixed(3)};transform:translate3d(0,${((p - 1) * U * 2.2).toFixed(2)}px,0)`,
+    "slide-left": (p) => `opacity:${Math.min(1, p * 1.5).toFixed(3)};transform:translate3d(${((1 - p) * U * 6).toFixed(2)}px,0,0)`, "slide-right": (p) => `opacity:${Math.min(1, p * 1.5).toFixed(3)};transform:translate3d(${((p - 1) * U * 6).toFixed(2)}px,0,0)`,
+    "scale-in": (p) => `opacity:${Math.min(1, p * 1.5).toFixed(3)};transform:scale(${(0.6 + 0.4 * easeOutBack(p)).toFixed(4)})`, "zoom-out": (p) => `opacity:${p.toFixed(3)};transform:scale(${(1.6 - 0.6 * easeOutCubic(p)).toFixed(4)})`,
+    "blur-in": (p) => `opacity:${p.toFixed(3)};filter:blur(${((1 - p) * U * 0.8).toFixed(2)}px)`, "rotate-in": (p) => `opacity:${p.toFixed(3)};transform:rotate(${((1 - easeOutBack(p)) * -18).toFixed(2)}deg) scale(${(0.7 + 0.3 * p).toFixed(3)})`,
+    "flip-in": (p) => `opacity:${p.toFixed(3)};transform:perspective(${U * 100}px) rotateX(${((1 - p) * 80).toFixed(1)}deg)`, "bounce-in": (p) => `opacity:${Math.min(1, p * 2).toFixed(3)};transform:translate3d(0,${((1 - easeOutBack(p, 2.2)) * U * 3).toFixed(2)}px,0)`,
+    typewriter: (p) => `opacity:1`,
+  };
+  function applyDeclarative(root, lp) {
+    const els = root.querySelectorAll("[data-rkf-anim]");
+    els.forEach((el) => {
+      const anim = el.dataset.rkfAnim; const dur = parseFloat(el.dataset.rkfDuration || "0.4"); const stag = parseFloat(el.dataset.rkfStagger || "0");
+      const idx = stag > 0 && el.parentElement ? Array.from(el.parentElement.children).indexOf(el) : 0;
+      const delay = parseFloat(el.dataset.rkfDelay || "0") + idx * stag;
+      const p = easeOutCubic(clamp((lp - delay) / dur));
+      const fn = ANIM_SETS[anim] || ANIM_SETS.fade;
+      if (anim === "typewriter") { const txt = el.dataset.rkfText || ""; el.textContent = txt.slice(0, Math.round(p * txt.length)); if (p < 1) el.textContent += "▍"; return; }
+      // set only the animated properties (never overwrite the element's own inline styles)
+      for (const decl of fn(p).split(";")) { const k = decl.indexOf(":"); if (k > 0) el.style.setProperty(decl.slice(0, k).trim(), decl.slice(k + 1).trim()); }
+      if (p >= 1 && anim !== "typewriter") { el.style.opacity = ""; el.style.transform = ""; el.style.filter = ""; }
+    });
+  }
+
   // ================================================================ TRANSITIONS
+  function transitionSpec(sc) {
+    const t = sc.transition || null;
+    if (t && typeof t === "object") return Object.assign({ type: "fade", durationFrames: sc.transitionDurationFrames ?? 18 }, t);
+    if (typeof t === "string" && t) return { type: t, durationFrames: sc.transitionDurationFrames ?? 18 };
+    return { type: sc.transitionIn || "fade", durationFrames: sc.transitionDurationFrames ?? 18 };
+  }
   function applyTransition(sc, lf, isFirst) {
-    const T = Math.max(1, Math.min(sc.transitionDurationFrames || 0, Math.floor(sc.durationFrames / 2)));
+    const spec = transitionSpec(sc);
+    const T = Math.max(1, Math.min(spec.durationFrames || 0, Math.floor(sc.durationFrames / 2)));
     let style = "", curtainStyle = "opacity:0";
     if (!isFirst && T > 0 && lf < T) {
       const q = 1 - lf / T; // 1 -> 0 during transition-in
-      const tr = sc.transitionIn || "fade";
+      const tr = spec.type || "fade";
+      const dir = (spec.direction || "").toLowerCase(), col = spec.color || PAL.background, inten = clamp(spec.intensity == null ? 1 : spec.intensity, 0, 2);
+      const dx = dir === "left" ? -1 : dir === "right" ? 1 : 0, dy = dir === "up" ? -1 : dir === "down" ? 1 : 0;
+      if (tr === "dip_to_color") { style = `opacity:${1 - Math.sin(Math.PI * (lf / T)) * 0.85}`; curtainStyle = `opacity:${Math.sin(Math.PI * (lf / T))};background:${col}`; }
+      else if (tr === "wipe") { const qx = dx !== 0 ? q * dx : 0, qy = dy !== 0 ? q * dy : 0; style = qy > 0 ? `clip-path:inset(${q * 100}% 0 0 0)` : qy < 0 ? `clip-path:inset(0 0 ${q * 100}% 0)` : qx > 0 ? `clip-path:inset(0 0 0 ${q * 100}%)` : `clip-path:inset(0 ${q * 100}% 0 0)`; curtainStyle = `opacity:0.9;background:${col};transform:translate(${qx * -q * 100}%,${qy * -q * 100}%)`; }
+      else if (tr === "slide") { style = `transform:translate(${dx * easeOutCubic(q) * 60}%,${dy * easeOutCubic(q) * 60}%);opacity:${1 - q * 0.3}`; curtainStyle = `opacity:${q * 0.6};background:${col}`; }
+      else if (tr === "zoom") { const z = 1 + q * (spec.scale || 0.25) * (spec.direction === "out" ? -1 : 1); style = `transform:scale(${z.toFixed(4)});opacity:${1 - q * 0.5 * inten}`; }
+      else if (tr === "flip") { const ax = (spec.axis || "x") === "x"; style = `transform:perspective(${U * 120}px) rotate${ax ? "Y" : "X"}(${q * -85 * inten}deg);transform-origin:center;opacity:${1 - q * 0.4}`; curtainStyle = `opacity:${q * 0.4};background:${col}`; }
+      else if (tr === "whip") { style = `transform:translate(${dx * -q * 40}%,${dy * -q * 40}%) skewX(${dx * q * -12}deg);filter:blur(${(q * U * 0.5).toFixed(2)}px)`; curtainStyle = `opacity:${q * 0.5};background:${col}`; }
+      else if (tr === "blur") { style = `opacity:${1 - q * 0.6};filter:blur(${(q * (spec.amount || 3) * U).toFixed(2)}px)`; }
+      else if (tr === "flash") { style = `opacity:${0.6 + 0.4 * (1 - q)}`; curtainStyle = `opacity:${q * 0.95 * inten};background:${spec.color || "#ffffff"}`; }
+      else if (tr === "glitch") { const h = hashFrame(sc.startFrame + lf, 11); const ox = (h - 0.5) * U * 6 * q * inten, oy = (h > 0.5 ? 1 : -1) * U * 0.6 * q; style = `transform:translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px);opacity:${1 - q * 0.2};filter:saturate(${1 + q * 3 * inten}) contrast(${1 + q})`; }
+      else if (tr === "split") { style = `opacity:${1 - q * 0.3}`; curtainStyle = `opacity:${q * 0.6};background:${col};clip-path:polygon(0 0,100% 0,100% ${q * 50}%,0 ${q * 50}%),polygon(0 100%,100% 100%,100% ${100 - q * 50}%,0 ${100 - q * 50}%)`; }
+      else if (tr === "streaks") { style = `opacity:${1 - q * 0.4}`; curtainStyle = `opacity:${q * 0.8};background:repeating-linear-gradient(${dx !== 0 ? "90deg" : "0deg"},${col} 0 ${U * 0.6}px,transparent ${U * 0.6}px ${U * 1.8}px);transform:translate(${dx * q * 30}%,${dy * q * 30}%)`; }
+      else if (tr === "luma_fade") { style = `opacity:${1 - q * 0.8};filter:brightness(${1 + q * 2 * inten}) contrast(${1 + q})`; }
+      else if (tr === "clock_wipe") { const ang = q * 360; const a0 = ang, a1 = 360 - ang; style = `clip-path:polygon(50% 50%,${(50 + 50 * Math.cos((a0 - 90) * Math.PI / 180)).toFixed(1)}% ${(50 + 50 * Math.sin((a0 - 90) * Math.PI / 180)).toFixed(1)}%,100% 0,100% 100%,0 100%,0 0,${(50 + 50 * Math.cos((a1 - 90) * Math.PI / 180)).toFixed(1)}% ${(50 + 50 * Math.sin((a1 - 90) * Math.PI / 180)).toFixed(1)}%)`; }
       if (tr === "wipe_left") { style = `clip-path:inset(0 ${q * 100}% 0 0)`; curtainStyle = `opacity:0.9;background:${PAL.background};transform:translateX(${q * 100}%)`; }
       else if (tr === "wipe_right") { style = `clip-path:inset(0 0 0 ${q * 100}%)`; curtainStyle = `opacity:0.9;background:${PAL.background};transform:translateX(${-q * 100}%)`; }
       else if (tr === "wipe_up") { style = `clip-path:inset(${q * 100}% 0 0 0)`; curtainStyle = `opacity:0.9;background:${PAL.background};transform:translateY(${q * 100}%)`; }
@@ -347,6 +417,28 @@
   function fmtTC(frame) { const s = Math.floor(frame / FPS), f = frame % FPS; const pad = (n) => String(n).padStart(2, "0"); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}:${pad(f)}`; }
 
   // ================================================================ SEEK
+  const STATE = {}; let ACTIVE = null; let LAST_OVERLAY_KEY = null; let LAST_BRAND = undefined, LAST_HUD_ON = false;
+  const CUSTOM_JS = {};
+  const custom = $("custom"); const cc = document.createElement("canvas"); const cw = W, ch = H; cc.width = cw; cc.height = ch; cc.className = "custom-canvas"; custom.appendChild(cc); const cctx = cc.getContext("2d");
+  const customCanvas = cc;
+  // Per-scene customJs accepts `function (frame, ctx) {…}`, `(frame, ctx) => {…}`, `function draw(frame, ctx) {…}`
+  // or a bare body that draws with `ctx`. An expression form is probed once with an empty ctx (no side effects).
+  function compileCustomJs(code) {
+    let expr = null;
+    try { expr = new Function("frame", "ctx", "return (\n" + code + "\n);"); } catch (e) { expr = null; }
+    if (expr) { let out = null; try { out = expr(0, {}); } catch (e) { out = null; } if (typeof out === "function") return out; }
+    return new Function("frame", "ctx", '"use strict";\n' + code + "\n");
+  }
+  function customCtx(sc, lf, lp, st) {
+    // The 2D context's methods/properties are reachable directly on the ctx object (ctx.fillRect, ctx.fillStyle = …)
+    // and also as ctx.ctx / ctx.canvas; the reserved creative fields always win.
+    const base = { scene: sc, localFrame: lf, frame: Math.round(st.frameNow || 0), progress: lp, U, W, H, FPS, palette: PAL, canvas: cc, ctx: cctx, el: custom, rng: mulberry32((sc.seed || 1) + (lf + 1) * 7919), state: st, audio: AUDIO, ease: { outCubic: easeOutCubic, inOutQuad: easeInOutQuad, outExpo: easeOutExpo, outBack: easeOutBack, inOutCubic: easeInOutCubic }, lib: libByName, clamp, lerp, rgba, mix, esc };
+    const reserved = new Set(Object.keys(base));
+    return new Proxy(base, {
+      get(t, k) { if (k in t) return t[k]; const v = cctx[k]; return typeof v === "function" ? v.bind(cctx) : v; },
+      set(t, k, v) { if (reserved.has(k) || !(k in cctx)) { t[k] = v; return true; } cctx[k] = v; return true; }
+    });
+  }
   function seek(frame) {
     try {
       const f = Math.max(0, Math.min(TOTAL - 1, Math.round(frame)));
@@ -355,23 +447,36 @@
       const lf = f - sc.startFrame, n = sc.durationFrames, lp = n > 1 ? lf / (n - 1) : 1;
       const T = Math.max(6, Math.min(sc.transitionDurationFrames || 18, Math.floor(n / 3)));
       const motion = 0.55 + 0.6 * (STYLE.motionIntensity == null ? 0.7 : STYLE.motionIntensity);
+      AUDIO_PULSE = beatPulse(f);
+      if (ACTIVE !== sc.id) { const prev = ACTIVE ? STATE[ACTIVE] : null; if (prev && prev.dispose) { try { prev.dispose(); } catch (e) { window.__RKF_ERRORS__.push("scene dispose: " + (e && e.message)); } } if (ACTIVE) STATE[ACTIVE] = null; ACTIVE = sc.id; custom.innerHTML = ""; custom.appendChild(cc); }
+      const st = STATE[sc.id] || (STATE[sc.id] = { id: sc.id, scene: sc, lf: -1 });
       (BG[STYLE.visualSystem] || drawAurora)(f, sc, lp, motion);
       geoLayer(sc, f, lf, lp);
       const comp = COMPONENTS[sc.kind] || COMPONENTS.kinetic_title;
-      content.innerHTML = `<div class="scene">${comp(sc, lf, lp, easeOutCubic(lf / T))}</div>`;
+      const en = easeOutCubic(lf / T);
+      const live = comp.live !== false; // canvas/framework kinds register with { live: false } and mount once
+      if (live) { content.innerHTML = `<div class="scene">${comp(sc, lf, lp, en, st)}</div>`; if (sc.kind === "custom") applyDeclarative(content, lp); }
+      else if (!st.built) { content.innerHTML = `<div class="scene">${comp(sc, lf, lp, en, st)}</div>`; st.built = true; if (st.after) st.after(); }
+      st.frameNow = lf; st.lf = lf;
+      if (st.frame) st.frame(lf, lp, en);
       content.dataset.align = (sc.layout && sc.layout.align) || (["kinetic_title", "particle_cosmos", "editorial_quote", "wave_visualizer", "big_stat", "outro_cta", "chapter_card", "headline_statement"].includes(sc.kind) ? "center" : LAYOUT === "wide" ? "left" : "center");
       applyTransition(sc, lf, f < T + sc.startFrame && sc.index === 0 ? true : sc.index === 0);
-      // overlays
-      vignette.style.cssText = `pointer-events:none;background:${STYLE.vignette ? `radial-gradient(ellipse at 50% 45%, transparent ${LAYOUT === "vertical" ? 42 : 50}%, ${scrim()}0.42) 100%)` : "none"}`;
+      // overlays: static per style/layout — only touched when they change so the compositor caches the layers
       const bars = STYLE.letterbox && LAYOUT === "wide" ? 5.2 : 0;
-      letterbox.style.cssText = `pointer-events:none;background:linear-gradient(180deg, #000 ${bars}%, transparent ${bars}%, transparent ${100 - bars}%, #000 ${100 - bars}%);`;
-      grain.style.cssText = `pointer-events:none;background-image:url(${grainTileUrl()});opacity:${STYLE.grain ? (LIGHT ? 0.05 : 0.06) : 0};background-position:37px 91px`; // static: per-frame jitter defeats compression without a visible benefit
+      const ovKey = `${LIGHT}|${bars}|${STYLE.grain}|${LAYOUT}`;
+      if (ovKey !== LAST_OVERLAY_KEY) {
+        LAST_OVERLAY_KEY = ovKey;
+        vignette.style.cssText = `pointer-events:none;background:${STYLE.vignette ? `radial-gradient(ellipse at 50% 45%, transparent ${LAYOUT === "vertical" ? 42 : 50}%, ${scrim()}0.42) 100%)` : "none"}`;
+        letterbox.style.cssText = `pointer-events:none;background:linear-gradient(180deg, #000 ${bars}%, transparent ${bars}%, transparent ${100 - bars}%, #000 ${100 - bars}%);`;
+        grain.style.cssText = `pointer-events:none;background-image:url(${grainTileUrl()});background-repeat:repeat;opacity:${STYLE.grain ? (LIGHT ? 0.05 : 0.06) : 0};background-position:37px 91px`; // static: per-frame jitter defeats compression without a visible benefit
+      }
+      window.__RKF_FRAME__ = f; // glow() reads this for audio reactivity
       captions.innerHTML = captionsFor(f);
       const bt = sc.brandText != null ? sc.brandText : (M.ui && M.ui.watermark);
-      brand.className = bt ? "on" : ""; brand.textContent = bt || "";
-      updateHud(f, sc);
-      if (typeof window.__RKF_CUSTOM__ === "function") { try { window.__RKF_CUSTOM__(f, { scene: sc, localFrame: lf, progress: lp, U, W, H }); } catch (e) { window.__RKF_ERRORS__.push("custom scene script: " + (e && e.message)); } }
-      window.__RKF_FRAME__ = f;
+      if (bt !== LAST_BRAND) { LAST_BRAND = bt; brand.className = bt ? "on" : ""; brand.textContent = bt || ""; }
+      if (M.ui && M.ui.showHud) { LAST_HUD_ON = true; updateHud(f, sc); } else if (LAST_HUD_ON) { LAST_HUD_ON = false; hud.className = ""; }
+      const cfn = CUSTOM_JS[sc.id] === undefined ? window.__RKF_CUSTOM__ : CUSTOM_JS[sc.id];
+      if (typeof cfn === "function") { try { cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.clearRect(0, 0, cw, ch); cfn(f, customCtx(sc, lf, lp, st)); } catch (e) { window.__RKF_ERRORS__.push("custom scene script: " + (e && (e.stack || e.message))); } }
       return { frame: f, sceneId: sc.id };
     } catch (e) { window.__RKF_ERRORS__.push(String(e && e.stack || e)); throw e; }
   }
@@ -387,10 +492,37 @@
     root.setProperty("--display", fam[TYPO.display] || fam.inter); root.setProperty("--body", fam[TYPO.body] || fam.inter); root.setProperty("--mono", fam[TYPO.mono] || fam["jetbrains-mono"]);
     root.setProperty("--display-weight", TYPO.displayWeight || 800); root.setProperty("--body-weight", TYPO.bodyWeight || 400); root.setProperty("--tracking", (TYPO.letterSpacingEm != null ? TYPO.letterSpacingEm : -0.02) + "em");
     hud.innerHTML = `<span></span><span></span><div class="bar"><div class="fill"></div></div>`;
-    const customs = M.scenes.filter((s) => s.customCss || s.customJs);
-    for (const s of customs) { if (s.customCss) { const st = document.createElement("style"); st.textContent = s.customCss; document.head.appendChild(st); } if (s.customJs) { try { new Function("frame", "ctx", s.customJs); const fn = new Function("frame", "ctx", s.customJs); window.__RKF_CUSTOM__ = fn; } catch (e) { window.__RKF_ERRORS__.push("customJs compile: " + (e && e.message)); } } }
+    const customs = M.scenes.filter((s) => s.customCss || s.customJs || s.customHtml);
+    for (const s of customs) { if (s.customCss) { const st = document.createElement("style"); st.textContent = s.customCss; document.head.appendChild(st); } if (s.customJs) { let fn = null, err = null; try { fn = compileCustomJs(String(s.customJs)); } catch (e) { err = e; } if (typeof fn !== "function") { window.__RKF_ERRORS__.push("customJs compile: " + (err && (err.message || err)) + " — write `function (frame, ctx) { … }`, `(frame, ctx) => { … }` or a bare body using ctx"); CUSTOM_JS[s.id] = null; } else { if (!window.__RKF_CUSTOM__) window.__RKF_CUSTOM__ = fn; CUSTOM_JS[s.id] = fn; } } }
     window.__RKF_SEEK__ = seek;
+    window.__RKF_CORE__ = { M, P, W, H, U, FPS, TOTAL, PAL, STYLE, TYPO, LAYOUT, LIGHT, BG_SCALE, clamp, lerp, easeOutCubic, easeInOutQuad, easeOutExpo, easeOutBack, easeInOutCubic, mulberry32, hashFrame, hexToRgb, rgba, mix, esc, fmtNum, u, fs, colorFor, scrim, splitWords, splitChars, splitSentences, highlightTitle, kineticWords, fadeUp, particlesFor, makeParticles, glow, bg, ctx, content, custom, customCanvas, eyebrow, bodyText, AUDIO, lib: libByName, COMPONENTS, STATE,
+      register(kind, fn, opts) { fn.live = !(opts && opts.live === false); COMPONENTS[kind] = fn; },
+      doc(kind, description, params, libs) { window.__RKF_SCENE_DOCS__ = window.__RKF_SCENE_DOCS__ || {}; window.__RKF_SCENE_DOCS__[kind] = { description, params: params || [], libs: libs || [] }; },
+      stateFor: (sc) => STATE[sc.id] || (STATE[sc.id] = { id: sc.id, scene: sc }) };
     window.__RKF_READY__ = true;
     seek(0);
+    // Documentation of the classic kinds (exported for the MCP catalogue through scripts/sync-engine-catalogue.mjs)
+    const CLASSIC_DOCS = {
+      kinetic_title: ["Kinetic word-by-word title with eyebrow, accent rule and body text (the opening workhorse).", "title,subtitle,body,visual.keywords,layout.align"],
+      headline_statement: ["Large single headline statement, words rise and blur-in.", "title,body,subtitle"],
+      typewriter: ["Terminal-style typewriter reveal of title + body with blinking caret.", "title,body,subtitle,layout.align"],
+      lower_third: ["Broadcast lower-third name card sliding in with a role line.", "title,subtitle"],
+      bullet_list: ["Numbered bullet list revealed item by item (items or sentences of body).", "title,subtitle,body,visual.items"],
+      chapter_card: ["Chapter number card with label, big number and title.", "title,subtitle,visual.statValue,visual.statLabel"],
+      data_infographic: ["Metric cards with animated counters, units and progress bars.", "title,subtitle,body,visual.metrics"],
+      big_stat: ["One huge animated number with unit, label and body.", "title,subtitle,body,visual.statValue,visual.statPrefix,visual.statUnit,visual.statLabel"],
+      animated_chart: ["Animated bar / line / area / donut chart drawn as SVG.", "title,visual.chart"],
+      process_diagram: ["Numbered step cards connected by a drawing connector.", "title,subtitle,body,visual.steps"],
+      timeline_flow: ["Horizontal timeline with milestones lighting up along a progress axis.", "title,subtitle,visual.milestones"],
+      split_comparison: ["Two glass panels comparing left vs right lists.", "title,subtitle,body,visual.left,visual.right"],
+      editorial_quote: ["Serif editorial quote with oversized quotation mark and attribution.", "body,title,visual.attribution"],
+      particle_cosmos: ["Centered title over orbital geometry with particles.", "title,subtitle,body,visual.particleCount"],
+      geometric_morph: ["Morphing polygon geometry beside a title.", "title,subtitle,body,visual.shape"],
+      wave_visualizer: ["Animated bar visualizer behind a centered title.", "title,subtitle,body"],
+      parallax_scene: ["Layered parallax rectangles drifting behind a title.", "title,subtitle,body"],
+      outro_cta: ["Closing card with a call-to-action button.", "title,subtitle,body,visual.ctaText"],
+      custom: ["Your own HTML with declarative animation attributes (data-rkf-anim/-delay/-duration/-stagger) and per-scene customJs (frame, ctx) drawing on a full-screen canvas.", "customHtml,customCss,customJs,libs"],
+    };
+    for (const [k, [d, prm]] of Object.entries(CLASSIC_DOCS)) window.__RKF_CORE__.doc(k, d, prm.split(","), []);
   } catch (e) { window.__RKF_ERRORS__.push("init: " + (e && e.stack || e)); }
 })();

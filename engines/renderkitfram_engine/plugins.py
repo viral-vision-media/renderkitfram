@@ -10,9 +10,11 @@ import subprocess
 from typing import Any
 
 from . import ENGINE_VERSION
-from .audio import MOODS, SFX_KINDS, adapter_status, provider_availability
+from .audio import MOODS, adapter_status, all_kinds, provider_availability
+from .audio.drums import list_drums
+from .audio.instruments import list_instruments
 from .browser_renderer import detect_chromium_executable
-from .creative import ASSETS
+from .creative import ASSETS, VENDOR_LIBS, scene_docs
 
 CATEGORIES: tuple[str, ...] = ("browser_renderer", "visual_generation", "asset_processing", "tts", "music_generation", "sound_effects", "subtitles", "video_encoding", "storage", "quality_assurance")
 
@@ -54,7 +56,7 @@ def discover_runtime_plugins() -> dict[str, Any]:
 
     plugins = [
         {"id": "browser.chromium-playwright", "category": "browser_renderer", "status": st(bool(chromium and py["playwright"])), "version": "chromium: " + str(chromium), "reason": None if chromium and py["playwright"] else "Chromium or the playwright package is missing"},
-        {"id": "visual.generative-html", "category": "visual_generation", "status": "available", "version": ENGINE_VERSION, "visualSystems": 9, "sceneKinds": 19, "fonts": len(list((ASSETS / "fonts").glob("*.woff2")))},
+        {"id": "visual.generative-html", "category": "visual_generation", "status": "available", "version": ENGINE_VERSION, "visualSystems": 9, "sceneKinds": len(scene_docs()), "vendorLibraries": sorted(VENDOR_LIBS), "fonts": len(list((ASSETS / "fonts").glob("*.woff2")))},
         {"id": "assets.pillow-imagemagick", "category": "asset_processing", "status": st(bool(py["pillow"] or imagemagick)), "version": "pillow" if py["pillow"] else _cmd_version(imagemagick)},
         {"id": "tts.kokoro", "category": "tts", "status": st(bool(narr["kokoro"]["ready"])), "engine": narr["kokoro"].get("engine"), "reason": None if narr["kokoro"]["ready"] else f"Kokoro model files not provisioned in {narr['kokoro']['modelDir']}"},
         {"id": "tts.espeak-ng", "category": "tts", "status": st(bool(espeak)), "version": _cmd_version(espeak)},
@@ -62,8 +64,8 @@ def discover_runtime_plugins() -> dict[str, Any]:
         {"id": "music.supercollider", "category": "music_generation", "status": st(bool(adapters["supercollider"]["available"])), "version": _cmd_version(adapters["supercollider"].get("sclang"))},
         {"id": "music.csound", "category": "music_generation", "status": st(bool(adapters["csound"]["available"])), "version": _cmd_version(adapters["csound"].get("binary"))},
         {"id": "music.faust", "category": "music_generation", "status": st(bool(adapters["faust"]["available"])), "version": _cmd_version(adapters["faust"].get("binary"))},
-        {"id": "music.procedural-dsp", "category": "music_generation", "status": st(bool(py["numpy"] and py["scipy"] and py["soundfile"])), "version": ENGINE_VERSION, "moods": list(MOODS)},
-        {"id": "sfx.procedural-foley", "category": "sound_effects", "status": st(bool(py["numpy"] and py["scipy"] and py["soundfile"])), "version": ENGINE_VERSION, "kinds": list(SFX_KINDS)},
+        {"id": "music.procedural-dsp", "category": "music_generation", "status": st(bool(py["numpy"] and py["scipy"] and py["soundfile"])), "version": ENGINE_VERSION, "moods": list(MOODS), "instruments": len(list_instruments()), "drumVoices": len(list_drums()), "maxTracksPerScore": 32},
+        {"id": "sfx.procedural-foley", "category": "sound_effects", "status": st(bool(py["numpy"] and py["scipy"] and py["soundfile"])), "version": ENGINE_VERSION, "kinds": all_kinds(), "designStage": ["pitchSemitones", "brightnessDb", "drive", "reverse", "reverb", "intensity", "keepDuration", "lowCutHz", "tailSeconds"]},
         {"id": "subtitles.srt-generator", "category": "subtitles", "status": "available", "version": ENGINE_VERSION, "formats": ["srt", "vtt"]},
         {"id": "encoding.ffmpeg-native", "category": "video_encoding", "status": st(bool(ffmpeg)), "version": _cmd_version(ffmpeg)},
         {"id": "storage.gateway-managed", "category": "storage", "status": "available", "version": ENGINE_VERSION, "reason": "Artifacts are streamed through the gateway; the production plane holds no storage credentials"},

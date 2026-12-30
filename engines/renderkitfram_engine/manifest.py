@@ -20,7 +20,7 @@ import json
 from typing import Any, Literal
 from zoneinfo import ZoneInfo  # noqa: F401  (kept for deterministic local-time helpers)
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import DEFAULT_FPS, ALLOWED_FPS, SAMPLE_RATE, ENGINE_VERSION
 
@@ -155,6 +155,7 @@ class TypographyConfig(BaseModel):
 
 
 class StyleSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
     visualSystem: str = "aurora"
     motionIntensity: float = Field(0.7, ge=0.0, le=1.0)
     grain: bool = True
@@ -163,6 +164,7 @@ class StyleSpec(BaseModel):
 
 
 class UiSpec(BaseModel):
+    model_config = ConfigDict(extra="allow")
     showHud: bool = False
     showProgress: bool = False
     timecode: bool = False
@@ -194,6 +196,7 @@ class ChartSpec(BaseModel):
 
 
 class SceneVisual(BaseModel):
+    model_config = ConfigDict(extra="allow")
     """Kind-specific payload. Everything is optional; components fall back to title/body."""
     metrics: list[SceneMetricItem] | None = None
     items: list[str] | None = None          # bullet_list / highlights
@@ -268,6 +271,14 @@ class SceneSpec(BaseModel):
 # ---------------------------------------------------------------- audio
 
 
+class BgmTrackSpec(BaseModel):
+    """An extra melodic voice: a named synthesised instrument arpeggiating the chord progression."""
+    instrument: str
+    gainDb: float = -12.0
+    pan: float = 0.0
+    octaves: int = 0
+
+
 class BgmSpec(BaseModel):
     enabled: bool = True
     mood: str = "cinematic_ambient"
@@ -282,6 +293,16 @@ class BgmSpec(BaseModel):
     introSeconds: float = 0.0
     outroSeconds: float = 0.0
     intensityCurve: list[float] | None = None  # per-scene gain multipliers (1.0 = neutral)
+    # ---- creative steering for the procedural composer (every field optional; defaults are generated per brief)
+    instruments: dict[str, str] | None = None  # role → instrument: pad, keys, arp, bass, lead, counter, texture
+    tracks: list[BgmTrackSpec] = Field(default_factory=list)  # extra melodic voices on top of the roles
+    mode: str | None = None  # major, minor, dorian, phrygian, lydian, mixolydian, harmonic_minor, pent_major, pent_minor
+    progression: list[int] | None = None  # chord roots as scale-degree indices (0-based, e.g. [0, 5, 3, 4])
+    drumStyle: str | None = None  # four_on_floor, boom_bap, soft_kit, cinematic, epic, trap, jazz_brushes, latin, …
+    bassStyle: str | None = None  # sustained, root_pulse, root_eighths, octave_bounce, walking, root_syncopated
+    density: float | None = Field(default=None, ge=0.0, le=1.0)
+    humanize: bool = True
+    leadRegister: int | None = Field(default=None, ge=48, le=96)
 
 
 class SfxCue(BaseModel):
@@ -294,6 +315,8 @@ class SfxCue(BaseModel):
     reason: str = ""
     sceneId: str | None = None
     pan: float = 0.0  # -1 left .. +1 right
+    # sound-design stage (optional): pitchSemitones, brightnessDb, drive, reverse, reverb, intensity, keepDuration, lowCutHz, tailSeconds
+    design: dict[str, float | bool] | None = None
 
 
 class NarrationSegment(BaseModel):
@@ -305,6 +328,13 @@ class NarrationSegment(BaseModel):
     voice: str = "af_heart"
     speed: float = 1.0
     pauseAfterSeconds: float = 0.25
+    pitchSemitones: float = 0.0  # optional per-line pitch shift (-12..12)
+    gainDb: float = 0.0
+
+
+NARRATION_STYLES: tuple[str, ...] = (
+    "natural", "warm", "bright", "crisp", "intimate", "broadcast", "story", "energetic",
+)
 
 
 class NarrationConfig(BaseModel):
@@ -315,6 +345,17 @@ class NarrationConfig(BaseModel):
     segments: list[NarrationSegment] = Field(default_factory=list)
     generateSubtitles: bool = True
     burnIn: bool = False
+    # --- voice direction (all optional; explicit values override the style defaults)
+    style: str = "natural"  # natural | warm | bright | crisp | intimate | broadcast | story | energetic
+    pitchSemitones: float = 0.0  # -12..12 voice pitch shift
+    speed: float = 1.0  # 0.6..1.5 speaking rate (segments may override)
+    lowCutHz: float | None = None  # 30..300
+    presenceDb: float | None = None  # -12..12 around 3 kHz
+    airDb: float | None = None  # -12..12 above 8 kHz
+    compressDb: float | None = None  # 0..12 make-up gain of the voice compressor (ratio derived)
+    deEssDb: float | None = None  # 0..12 reduction on sibilance
+    roomReverb: float | None = None  # 0..1 short room send
+    stereoWidth: float | None = None  # 0..1.5
 
 
 class MasterSpec(BaseModel):
@@ -331,6 +372,9 @@ class AudioSpec(BaseModel):
     sfx: list[SfxCue] = Field(default_factory=list)
     narration: NarrationConfig = Field(default_factory=NarrationConfig)
     master: MasterSpec = Field(default_factory=MasterSpec)
+    # produced-score analysis (filled by the pipeline before rendering when render.audioReactive is on):
+    # per-frame RMS envelope, low/mid/high bands, beat times and bpm — used by audio-reactive scenes
+    analysis: dict[str, Any] | None = None
 
 
 class OutputConfig(BaseModel):
@@ -346,12 +390,23 @@ class OutputConfig(BaseModel):
     thumbnailSeconds: float | None = None
 
 
+ENCODER_PRESETS: tuple[str, ...] = ("ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow")
+SCREENSHOT_MODES: tuple[str, ...] = ("cdp", "playwright")
+
+
 class RenderConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
     chunkDurationSeconds: float = Field(5.0, ge=0.25, le=60.0)
     maxParallelBrowsers: int = Field(1, ge=1, le=4)
+    maxParallelPages: int = Field(2, ge=0, le=8)  # pages rendering chunks of the same profile concurrently (0/1 = sequential)
     jpegQuality: int = Field(92, ge=60, le=98)
     deviceScaleFactor: int = 1
     maxMemoryMiB: int = 2048
+    encoderPreset: str = Field("veryfast", pattern="^(ultrafast|superfast|veryfast|faster|fast|medium|slow)$")
+    encoderCrf: int = Field(20, ge=16, le=30)
+    encoderThreads: int = Field(0, ge=0, le=64)  # 0 = auto
+    screenshotMode: str = Field("cdp", pattern="^(cdp|playwright)$")  # cdp = direct CDP capture with optimizeForSpeed
+    audioReactive: bool = True  # analyse the produced score so audio-reactive scenes follow the real music
 
 
 class ProductionManifest(BaseModel):

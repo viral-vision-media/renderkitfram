@@ -6,7 +6,8 @@ import {
 import { ERROR_RESPONSES, RenderKitError, redactSecrets, retryPolicyFor } from "../../core/src/index.ts";
 import { errorResponse } from "../../apps/gateway/src/mcp-server.ts";
 import { zodToJsonSchema } from "../../apps/gateway/src/zod-json.ts";
-import { submitVideoJobSchema } from "../../core/src/index.ts";
+import { submitVideoJobSchema, batchJobSchema, generatePalette, validateManifestShape } from "../../core/src/index.ts";
+import catalogueJson from "../../core/src/engine-catalogue.json";
 
 const brief = "A crisp explainer about deterministic 60 FPS rendering with sound.";
 
@@ -113,5 +114,124 @@ describe("MCP tool schemas", () => {
     expect(schema.required).not.toContain("fps"); // fps defaults to 60
     expect((schema.properties.fps as { default?: number }).default).toBe(60);
     expect(schema.required).not.toContain("voiceoverEnabled");
+  });
+});
+
+describe("engine catalogue (generated from the Python engine)", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vendorDir = path.resolve(__dirname, "../../engines/renderkitfram_engine/assets/vendor");
+  const cat = catalogueJson;
+  it("documents every scene kind with its parameters and library needs", () => {
+    expect(SCENE_KINDS.length).toBeGreaterThanOrEqual(60);
+    for (const k of ["three_scene", "shader_scene", "physics_scene", "sketch_scene", "flat_3d", "d3_viz", "chart_scene", "code_block", "formula", "particle_text", "spectrum_dance", "custom"]) expect(SCENE_KINDS).toContain(k);
+    expect(cat.scenes.filter((s: { kind: string }) => s.kind !== "@libs").every((s: { description: string; params: string[] }) => s.description.length > 10 && Array.isArray(s.params))).toBe(true);
+    for (const s of cat.scenes) for (const lib of (Array.isArray(s.libs) ? s.libs : [])) expect(fs.existsSync(path.join(vendorDir, `${lib}.js`)) || fs.existsSync(path.join(vendorDir, `${lib}.css`))).toBe(true);
+  });
+  it("lists instruments, drums, SFX kinds with a design stage, voices and moods", () => {
+    expect(cat.instruments.length).toBe(41);
+    expect(cat.drums.length).toBe(36);
+    expect(SFX_KINDS.length).toBe(64);
+    expect(Object.keys(cat.sfx.design)).toEqual(expect.arrayContaining(["pitchSemitones", "reverb", "drive", "reverse"]));
+    expect(cat.voices.kokoro.length).toBe(54);
+    expect(Object.keys(cat.moods)).toEqual([...BGM_MOODS]);
+    expect(cat.manifestSchema.properties.scenes).toBeDefined();
+  });
+});
+
+describe("v3 creative control in the planner", () => {
+  it("generates contrast-safe palettes instead of picking from a fixed list", async () => {
+    for (const brief of ["Deep space documentary", "Ocean climate report", "Coffee heritage story", "Quarterly finance review"]) {
+      const p = generatePalette(7, brief, false);
+      for (const c of [p.primary, p.secondary, p.accent, p.text]) {
+        expect(c).toMatch(/^#[0-9A-F]{6}$/);
+        const lum = (h: string) => { const n = parseInt(h.slice(1), 16); const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]; };
+        const l1 = lum(c), l2 = lum(p.background);
+        expect((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+  it("passes new scene kinds, visual params, parametrized transitions, SFX design and voice direction straight through", () => {
+    const m = createProductionManifest({
+      title: "Shader physics explainer", brief: "A short look at shaders and physics with sound design.", durationSeconds: 6,
+      scenes: [
+        { kind: "shader_scene", title: "Plasma", durationSeconds: 3, visual: { shader: { code: "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0, 0.0, 0.0, 1.0); }", renderScale: 0.5 } }, transition: { type: "wipe", direction: "left", color: "#101828" } },
+        { kind: "physics_scene", title: "Drop", durationSeconds: 3, visual: { physics: { bodies: [{ shape: "circle", x: 50, y: 10, r: 4 }] } }, transitionIn: "glitch" },
+      ],
+      sfx: [{ kind: "whoosh", atSeconds: 3, design: { pitchSemitones: -5, reverse: true }, volumeDb: -12 }, { kind: "laser", sceneId: "scene_02", atSeconds: 1 }],
+      voiceoverEnabled: true,
+      narration: { style: "warm", speed: 1.1, roomReverb: 0.2, segments: [{ sceneId: "scene_01", text: "Shaders paint every pixel." }, { atSeconds: 3.2, durationSeconds: 2, text: "Bodies fall with real physics." }] },
+      bgm: { tracks: [{ instrument: "french_horn", gainDb: -14, pan: -0.3 }], instruments: { arp: "harp" }, drumStyle: "epic", density: 0.8 },
+      manifestPatch: { render: { maxParallelPages: 4 }, audio: { master: { targetLufs: -16 } } },
+    } as never, "prj_v3");
+    expect(m.scenes.map((s) => s.kind)).toEqual(["shader_scene", "physics_scene"]);
+    expect((m.scenes[0].visual as Record<string, unknown>).shader).toMatchObject({ renderScale: 0.5 });
+    expect(m.scenes[0].transition).toMatchObject({ type: "wipe", direction: "left" });
+    expect(m.scenes[1].transitionIn).toBe("glitch");
+    const designed = m.audio.sfx.find((s) => s.design);
+    expect(designed).toMatchObject({ kind: "whoosh", frame: 180, volumeDb: -12, design: { pitchSemitones: -5, reverse: true } }); // 3 s × 60 fps
+    expect(m.audio.sfx.some((s) => s.kind === "laser" && s.frame === 240)).toBe(true); // scene_02 (frame 180) + 1 s
+    expect(m.audio.narration).toMatchObject({ enabled: true, style: "warm", speed: 1.1, roomReverb: 0.2 });
+    expect(m.audio.narration.segments.map((s) => s.text)).toEqual(["Shaders paint every pixel.", "Bodies fall with real physics."]);
+    expect(m.audio.bgm.tracks).toEqual([{ instrument: "french_horn", gainDb: -14, pan: -0.3 }]);
+    expect(m.audio.bgm.instruments).toEqual({ arp: "harp" });
+    expect(m.audio.master.targetLufs).toBe(-16);
+    expect(m.render.maxParallelPages).toBe(4);
+    expect(m.style.audioReactivity).toBeGreaterThan(0);
+    expect(verifyTimelineIntegrity(m.totalFrames, m.scenes, m.fps).valid).toBe(true);
+  });
+  it("rejects unknown scene kinds and SFX kinds with the nearest valid options", () => {
+    expect(() => createProductionManifest({ title: "x", brief: "Unknown kinds should fail fast here.", scenes: [{ kind: "three_scene_typo" }] } as never, "prj_bad")).toThrow(/three_scene/);
+    expect(() => createProductionManifest({ title: "x", brief: "Unknown sounds should fail fast here.", sfx: [{ kind: "lazer", atSeconds: 1 }] } as never, "prj_bad2")).toThrow(/Unknown SFX kind/);
+    expect(() => createProductionManifest({ title: "x", brief: "Explicit durations that overrun must fail fast.", durationSeconds: 2, scenes: [{ title: "a", durationSeconds: 3 }] } as never, "prj_bad3")).toThrow(/sum to/);
+  });
+  it("gives a 10-minute brief a dense, varied slate with chapters that tiles exactly 36,000 frames", () => {
+    const m = createProductionManifest({ title: "The story of cloud rendering", brief: "A ten minute journey through deterministic cloud rendering, sound design, physics and shaders.", durationSeconds: 600 }, "prj_long");
+    expect(m.totalFrames).toBe(36000);
+    expect(m.scenes.length).toBeGreaterThan(60);
+    const kinds = new Set(m.scenes.map((s) => s.kind));
+    expect(kinds.size).toBeGreaterThanOrEqual(12);
+    expect(kinds.has("chapter_card")).toBe(true);
+    expect(m.scenes.some((s) => ["three_scene", "particle_text", "plexus", "terrain_wire"].includes(s.kind))).toBe(true);
+    expect(new Set(m.scenes.map((s) => s.id)).size).toBe(m.scenes.length);
+    expect(verifyTimelineIntegrity(m.totalFrames, m.scenes, m.fps).valid).toBe(true);
+    expect(m.scenes.every((s) => s.durationFrames >= 21)).toBe(true);
+  });
+  it("spreads a narration script across a long film and never repeats a line", () => {
+    const lines = Array.from({ length: 60 }, (_, i) => `Line number ${i + 1} of the voice-over script explains the film.`);
+    const m = createProductionManifest({ title: "Ten minutes", brief, durationSeconds: 600, voiceoverEnabled: true, narrationScript: lines.join(" ") }, "prj_nar");
+    const texts = m.audio.narration.segments.map((s) => s.text);
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(texts[0]).toBe(lines[0]);
+    expect(texts[texts.length - 1]).toBe(lines[59]);
+    expect(texts.filter((t) => lines.includes(t)).length).toBeGreaterThanOrEqual(59);
+    expect(m.audio.narration.segments[m.audio.narration.segments.length - 1].endFrame).toBeLessThanOrEqual(m.totalFrames);
+    const noScript = createProductionManifest({ title: "No script", brief, durationSeconds: 600, voiceoverEnabled: true }, "prj_nar2");
+    const t2 = noScript.audio.narration.segments.map((s) => s.text.toLowerCase());
+    // Without a script the voice-over speaks each piece of scene copy exactly once; long films need a script.
+    expect(t2.length).toBeGreaterThan(4);
+    expect(new Set(t2).size).toBe(t2.length);
+  });
+  it("validates manifest patches structurally", () => {
+    const m = createProductionManifest({ title: "Patch", brief: "Patching must keep the timeline consistent.", durationSeconds: 4 } as never, "prj_patch");
+    const broken = JSON.parse(JSON.stringify(m)) as typeof m;
+    broken.scenes[1].startFrame += 3;
+    expect(() => validateManifestShape(broken)).toThrow(/starts at frame/);
+  });
+  it("batch input accepts a hundred jobs and keeps them validated", () => {
+    const jobs = Array.from({ length: 100 }, (_, i) => ({ title: `Clip ${i + 1}`, brief: `Auto-generated clip number ${i + 1} of a hundred.`, durationSeconds: 5, idempotencyKey: `burst-${i}` }));
+    const parsed = batchJobSchema.parse({ jobs });
+    expect(parsed.jobs.length).toBe(100);
+    expect(parsed.jobs[0]).toMatchObject({ title: "Clip 1", publishToGithubRelease: true, fps: 60 });
+    expect(() => batchJobSchema.parse({ jobs: jobs.concat([{ title: "x" }]) })).toThrow();
+  });
+  it("exposes the extended creative input in the MCP JSON schema", () => {
+    const schema = zodToJsonSchema(submitVideoJobSchema);
+    const props = Object.keys(schema.properties as Record<string, unknown>);
+    for (const key of ["manifestPatch", "sfx", "bgm", "narration", "render", "styleParams", "palette", "scenes"]) expect(props).toContain(key);
+      const scene = (schema.properties as Record<string, { items: { properties: Record<string, Record<string, unknown>> } }>).scenes.items.properties;
+    expect(scene.kind.description).toMatch(/list_scene_kinds/);
+    expect(scene.visual.additionalProperties).toBe(true);
+    expect(String(scene.customJs.description)).toMatch(/ctx/);
   });
 });

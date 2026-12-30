@@ -75,7 +75,7 @@ export interface DbProjectRow {
 
 export interface DbArtifactRow {
   id: string; job_id: string; tenant_id: string; profile_id?: string | null; kind: string; filename: string; mime_type: string; size_bytes: number;
-  sha256?: string | null; url?: string | null; storage_backend: string; created_at: string;
+  sha256?: string | null; url?: string | null; storage_backend: string; created_at: string; meta_json?: string | null;
 }
 
 export interface JobEventRow { id: number; job_id: string; worker_id?: string | null; event_type: string; stage?: string | null; percent?: number | null; message: string; metadata_json?: string | null; created_at: string }
@@ -86,4 +86,4 @@ export type { AgentRecord, ArtifactRecord, AuditLogEntry, JobRecord, JobStatus, 
 export interface WorkerPollBody { workerId: string; name?: string; capabilities: string[]; role?: string; maxConcurrency?: number; load?: number; engine?: Record<string, unknown>; metadata?: Record<string, unknown> }
 export interface WorkerPollResponse { job?: { jobId: string; manifest: ProductionManifest; attempt: number; checkpoint?: Record<string, unknown>; leaseSeconds: number }; cancel: boolean; heartbeatSeconds: number }
 export interface WorkerEventBody { workerId?: string; type?: string; stage?: string; percent?: number; message?: string; eventType?: string; checkpoint?: Record<string, unknown>; stageStatus?: JobStatus; metadata?: Record<string, unknown>; completedChunks?: number; totalChunks?: number; completedFormats?: string[] }
-export interface WorkerDoneBody { workerId?: string; status: string; success?: boolean; report?: Record<string, unknown>; checkpoint?: Record<string, unknown>; qcReports?: Record<string, unknown>; errorDetails?: { code?: string; message?: string; stage?: string; retryable?: boolean }; resourceUsage?: Record<string, unknown>; artifacts?: Array<{ kind: string; profileId?: string; filename: string; url?: string; sha256?: string; sizeBytes?: number; qc?: Record<string, unknown> }> }
+export interface WorkerDoneBody { workerId?: string; status: string; success?: boolean; report?: Record<string, unknown>; checkpoint?: Record<string, unknown>; qcReports?: Record<string, unknown>; errorDetails?: { code?: string; message?: string; stage?: string; retryable?: boolean }; resourceUsage?: Record<string, unknown>; artifacts?: Array<{ kind: string; profileId?: string; filename: string; url?: string; sha256?: string; sizeBytes?: number; qc?: Record<string, unknown>; localPath?: string }> }

@@ -14,6 +14,22 @@
 | Quota, limits, throughput | `get_usage`, `health_check` |
 | New agent / worker | `admin_create_agent`, `register_worker` (keys shown once) |
 | Suspected leak | `admin_revoke_agent` / `revoke_worker`, rotate the secret |
+| Change an agent's name, scopes, concurrency or requests/minute | `admin_update_agent { agentId, maxConcurrentJobs?, ratePerMinute?, scopes?, isAdmin?, name? }` |
+| Pin jobs to Instabox or to self-hosted workers | `set_executor_mode { mode: "auto" \| "instabox" \| "external" }` (admin) |
+| How long will a render take? | `estimate_render { durationSeconds, aspectRatios? }` — computed from the farm's measured throughput |
+| Many videos at once | `create_video_batch { jobs: [ …≤100 create_video inputs ], stopOnError? }`; watch `get_queue_stats`; resend from `resumeAtIndex` if the per-call budget was reached |
+| What can I put in a scene / score / sound? | `list_scene_kinds`, `describe_scene`, `list_instruments`, `list_sfx_kinds`, `list_voices`, `list_moods`, `list_transitions`, `get_manifest_schema` |
+| Call a new Instabox endpoint | add it to `infrastructure/instabox/endpoints.json`, deploy, then `instabox_api { id, pathParams?, body?, query? }` (admin) |
+
+## Lease keep-alive (long films)
+
+A job's lease lasts 90 s and is renewed by every event the worker reports; the reconciler interrupts jobs whose
+heartbeat is older than 120 s. Rendering reports progress every second, but long silent phases exist — minutes of
+narration synthesis for a 10-minute film, a full decode of a 36,000-frame master in QC, multi-part uploads — so the
+daemon also runs a keep-alive thread that sends a `heartbeat` event every quarter of the gateway's heartbeat interval
+(default 20 s) while any phase runs. Heartbeats renew the lease and the worker's liveness but are not written to the
+render log. If a worker really dies, the reconciler interrupts the job within ~2 min and the next worker resumes from
+the last checkpoint (finished chunks, per-format progress, the audio already produced and its analysis).
 
 ## Reconciler (cron, every minute)
 

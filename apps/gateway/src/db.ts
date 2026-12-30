@@ -55,7 +55,8 @@ export function projectFromRow(r: DbProjectRow): VideoProject {
 export function artifactFromRow(r: DbArtifactRow): ArtifactRecord {
   return {
     id: r.id, jobId: r.job_id, kind: r.kind as ArtifactRecord["kind"], profileId: r.profile_id || undefined, filename: r.filename, mimeType: r.mime_type,
-    sizeBytes: r.size_bytes, sha256: r.sha256 || "", url: r.url || undefined, storageBackend: r.storage_backend as ArtifactRecord["storageBackend"], createdAt: r.created_at
+    sizeBytes: r.size_bytes, sha256: r.sha256 || "", url: r.url || undefined, storageBackend: r.storage_backend as ArtifactRecord["storageBackend"], createdAt: r.created_at,
+    ...(r.meta_json ? { meta: parse<Record<string, unknown>>(r.meta_json, {}) } : {})
   };
 }
 
@@ -72,10 +73,13 @@ export class ControlPlaneDb {
     const r = await this.db.prepare("SELECT * FROM projects WHERE tenant_id = ? AND idempotency_key = ?").bind(tenantId, key).first<DbProjectRow>();
     return r ? projectFromRow(r) : null;
   }
-  async insertProject(p: VideoProject, idempotencyKey?: string): Promise<void> {
-    await this.db.prepare(
+  projectInsertStmt(p: VideoProject, idempotencyKey?: string) {
+    return this.db.prepare(
       "INSERT INTO projects (project_id, tenant_id, title, brief, style, genre, duration_seconds, fps, profiles_json, manifest_json, scenes_json, script_json, visual_system, palette_json, idempotency_key, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(p.projectId, p.tenantId, p.title, p.brief, p.style, p.genre, p.durationSeconds, p.fps, JSON.stringify(p.profiles), JSON.stringify(p.manifest), null, null, null, null, idempotencyKey ?? null, p.createdAt, p.updatedAt).run();
+    ).bind(p.projectId, p.tenantId, p.title, p.brief, p.style, p.genre, p.durationSeconds, p.fps, JSON.stringify(p.profiles), JSON.stringify(p.manifest), null, null, null, null, idempotencyKey ?? null, p.createdAt, p.updatedAt);
+  }
+  async insertProject(p: VideoProject, idempotencyKey?: string): Promise<void> {
+    await this.projectInsertStmt(p, idempotencyKey).run();
   }
   async updateProject(p: VideoProject, extra?: { scenes?: unknown; script?: unknown; visualSystem?: string; palette?: unknown }): Promise<void> {
     await this.db.prepare(
@@ -89,13 +93,24 @@ export class ControlPlaneDb {
   }
 
   // jobs
-  async insertJob(j: JobRecord): Promise<void> {
-    await this.db.prepare(
+  jobInsertStmt(j: JobRecord) {
+    return this.db.prepare(
       `INSERT INTO jobs (job_id, project_id, tenant_id, agent_id, title, status, priority, progress_json, manifest_json, required_capabilities_json, assigned_workers_json, executor,
         publishing_status, idempotency_key, max_retries, stage_history_json, queue_deadline_at, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).bind(j.jobId, j.projectId, j.tenantId, j.agentId, j.title, j.status, j.priority, JSON.stringify(j.progress), JSON.stringify(j.manifest), JSON.stringify(j.requiredCapabilities),
-      JSON.stringify([]), j.executor || "external", j.publishingStatus, j.idempotencyKey ?? null, j.maxRetries, JSON.stringify(j.stageHistory), null, j.createdAt, j.updatedAt).run();
+      JSON.stringify([]), j.executor || "external", j.publishingStatus, j.idempotencyKey ?? null, j.maxRetries, JSON.stringify(j.stageHistory), null, j.createdAt, j.updatedAt);
+  }
+  async insertJob(j: JobRecord): Promise<void> {
+    await this.jobInsertStmt(j).run();
+  }
+  /** Create a job (+ its new project), its queue deadline and the audit line in ONE D1 round trip, so that a large
+   *  batch stays inside the per-invocation upstream-request budget of the Worker. */
+  async insertJobBatched(j: JobRecord, project: VideoProject | null, queueSeconds: number, audit: { eventType: string; actor: string; message: string; metadata?: Record<string, unknown> }): Promise<void> {
+    const stmts = project ? [this.projectInsertStmt(project), this.jobInsertStmt(j)] : [this.jobInsertStmt(j)];
+    stmts.push(this.db.prepare("UPDATE jobs SET queue_deadline_at = ? WHERE job_id = ?").bind(new Date(Date.now() + queueSeconds * 1000).toISOString(), j.jobId));
+    stmts.push(this.auditStmt(j.jobId, audit.eventType, audit.actor, audit.message, audit.metadata));
+    await this.db.batch(stmts);
   }
   async getJob(id: string, tenantId?: string): Promise<JobRecord | null> {
     const r = tenantId
@@ -207,8 +222,8 @@ export class ControlPlaneDb {
     await this.db.prepare("DELETE FROM artifacts WHERE job_id = ?").bind(jobId).run();
     if (!artifacts.length) return;
     const stmts = artifacts.map((a) => this.db.prepare(
-      "INSERT INTO artifacts (id, job_id, tenant_id, profile_id, kind, filename, mime_type, size_bytes, sha256, url, storage_backend, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(a.id, a.jobId, tenantId, a.profileId ?? null, a.kind, a.filename, a.mimeType, a.sizeBytes, a.sha256 ?? null, a.url ?? null, a.storageBackend, a.createdAt));
+      "INSERT INTO artifacts (id, job_id, tenant_id, profile_id, kind, filename, mime_type, size_bytes, sha256, url, storage_backend, created_at, meta_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(a.id, a.jobId, tenantId, a.profileId ?? null, a.kind, a.filename, a.mimeType, a.sizeBytes, a.sha256 ?? null, a.url ?? null, a.storageBackend, a.createdAt, a.meta ? JSON.stringify(a.meta) : null));
     await this.db.batch(stmts);
     await this.syncJobArtifacts(jobId);
   }
@@ -237,8 +252,11 @@ export class ControlPlaneDb {
     const { results } = await this.db.prepare("SELECT * FROM job_events WHERE job_id = ? ORDER BY id DESC LIMIT ?").bind(jobId, limit).all<JobEventLike>();
     return (results || []).reverse();
   }
+  auditStmt(jobId: string | null, eventType: string, actor: string, message: string, metadata?: Record<string, unknown>) {
+    return this.db.prepare("INSERT INTO audit_logs (job_id, event_type, actor, message, metadata_json, created_at) VALUES (?,?,?,?,?,?)").bind(jobId, eventType, actor, message, metadata ? JSON.stringify(metadata) : null, iso());
+  }
   async audit(jobId: string | null, eventType: string, actor: string, message: string, metadata?: Record<string, unknown>): Promise<void> {
-    await this.db.prepare("INSERT INTO audit_logs (job_id, event_type, actor, message, metadata_json, created_at) VALUES (?,?,?,?,?,?)").bind(jobId, eventType, actor, message, metadata ? JSON.stringify(metadata) : null, iso()).run().catch(() => undefined);
+    await this.auditStmt(jobId, eventType, actor, message, metadata).run().catch(() => undefined);
   }
 
   // workers
@@ -294,6 +312,18 @@ export class ControlPlaneDb {
   }
   async touchAgent(agentId: string): Promise<void> { await this.db.prepare("UPDATE agents SET last_used_at = ? WHERE agent_id = ?").bind(iso(), agentId).run(); }
   async revokeAgent(agentId: string): Promise<void> { await this.db.prepare("UPDATE agents SET revoked_at = ? WHERE agent_id = ?").bind(iso(), agentId).run(); }
+  async updateAgent(agentId: string, patch: { name?: string; scopes?: string[]; maxConcurrentJobs?: number; ratePerMinute?: number; isAdmin?: boolean }): Promise<AgentRecord | null> {
+    const sets: string[] = []; const params: unknown[] = [];
+    if (patch.name !== undefined) { sets.push("name = ?"); params.push(patch.name); }
+    if (patch.scopes !== undefined) { sets.push("scopes_json = ?"); params.push(JSON.stringify(patch.scopes)); }
+    if (patch.maxConcurrentJobs !== undefined) { sets.push("max_concurrent_jobs = ?"); params.push(patch.maxConcurrentJobs); }
+    if (patch.ratePerMinute !== undefined) { sets.push("rate_per_minute = ?"); params.push(patch.ratePerMinute); }
+    if (patch.isAdmin !== undefined) { sets.push("is_admin = ?"); params.push(patch.isAdmin ? 1 : 0); }
+    if (!sets.length) return this.getAgent(agentId);
+    params.push(agentId);
+    await this.db.prepare(`UPDATE agents SET ${sets.join(", ")} WHERE agent_id = ?`).bind(...params).run();
+    return this.getAgent(agentId);
+  }
 
   // releases
   async getReleaseId(tag: string): Promise<number | null> {

@@ -22,24 +22,6 @@ def _db(db: float) -> float:
     return float(10 ** (db / 20))
 
 
-def _fit(arr: np.ndarray, n: int) -> np.ndarray:
-    if arr.ndim == 1:
-        arr = arr[:, None]
-    if arr.shape[1] == 1:
-        arr = np.repeat(arr, 2, axis=1)
-    arr = arr[:, :2]
-    if arr.shape[0] < n:
-        arr = np.pad(arr, ((0, n - arr.shape[0]), (0, 0)))
-    return arr[:n]
-
-
-def _smooth(x: np.ndarray, win: int) -> np.ndarray:
-    if win <= 1:
-        return x
-    k = np.ones(win) / win
-    return np.convolve(x, k, mode="same")
-
-
 def measure_loudness(path: Path) -> dict:
     """EBU R128 integrated loudness, LRA, true peak via ffmpeg. Returns dB values or None."""
     try:
@@ -91,42 +73,85 @@ def mix_stems(manifest: ProductionManifest, bgm_wav: Path, sfx_wav: Path, nar_wa
         subprocess.run(cmd, check=True, capture_output=True, timeout=1800)
         return {"mode": "ffmpeg-sidechain", "duckRatio": ratio}
 
-    bgm = _fit(sf.read(str(bgm_wav), dtype="float32")[0], n).astype(np.float64)
-    sfx = _fit(sf.read(str(sfx_wav), dtype="float32")[0], n).astype(np.float64)
-    nar = _fit(sf.read(str(nar_wav), dtype="float32")[0], n).astype(np.float64)
-
-    # --- sidechain-style ducking of BGM under voice with smooth 50 ms attack / 350 ms release
-    if nar_enabled and float(np.max(np.abs(nar))) > 1e-4:
-        from scipy.signal import lfilter
-
-        env = _smooth(np.abs(nar).max(axis=1), int(0.08 * SR))
-        voice_present = env > 0.012
-        duck_gain = _db(manifest.audio.bgm.duckUnderVoiceDb)
-        tgt = np.where(voice_present, duck_gain, 1.0).astype(np.float64)
-        # two one-pole followers (fast attack, slow release); per sample use whichever is moving toward the target
-        def follow(a: float) -> np.ndarray:
-            return lfilter([a], [1.0, -(1.0 - a)], tgt, zi=None)
-        fast = follow(1 - np.exp(-1 / (0.05 * SR)))
-        slow = follow(1 - np.exp(-1 / (0.35 * SR)))
-        out_gain = np.where(np.abs(tgt - fast) < np.abs(tgt - slow), fast, slow)
-        bgm = bgm * out_gain[:, None]
-
-    mixed = bgm + sfx * _db(manifest.audio.master.sfxPriorityDb) + nar
-    peak_before = float(np.max(np.abs(mixed))) if n else 0.0
-    # soft-knee limiter: tanh above 0.89 so nothing clips harshly
+    # numpy path, streaming: memory stays bounded for any film length (a 10-minute film would otherwise need
+    # several GB of float64 stems, curves and buffers held at once). Behaviour is unchanged: smooth 50 ms attack /
+    # 350 ms release ducking of the BGM under the voice, SFX priority gain, soft-knee limiter, 16-bit master.
+    gain = _voice_gain_curve(manifest, nar_wav, n) if nar_enabled else None
+    sfx_gain = _db(manifest.audio.master.sfxPriorityDb)
     thr = 0.89
-    if peak_before > thr:
-        over = np.abs(mixed) > thr
-        mixed[over] = np.sign(mixed[over]) * (thr + (1 - thr) * np.tanh((np.abs(mixed[over]) - thr) / (1 - thr)) * 1.2)
-    peak_after = float(np.max(np.abs(mixed))) if n else 0.0
-    rms = float(np.sqrt(np.mean(mixed ** 2))) if n else 0.0
-    sf.write(str(out_wav), mixed.astype(np.float32), SR)
+    peak_before = peak_after = 0.0
+    sum_sq = 0.0
+    with sf.SoundFile(str(bgm_wav)) as fb, sf.SoundFile(str(sfx_wav)) as fs_, sf.SoundFile(str(nar_wav)) as fn, sf.SoundFile(str(out_wav), "w", samplerate=SR, channels=2, subtype="PCM_16", format="WAV") as fo:
+        pos = 0
+        block = 1 << 18  # ~5 s per block
+        while pos < n:
+            m = min(block, n - pos)
+            bgm_b = _read_block(fb, m)
+            sfx_b = _read_block(fs_, m)
+            nar_b = _read_block(fn, m)
+            if gain is not None:
+                bgm_b *= gain[pos : pos + m, None]
+            mixed = (bgm_b + sfx_b * sfx_gain + nar_b).astype(np.float64)
+            pk = float(np.max(np.abs(mixed))) if m else 0.0
+            peak_before = max(peak_before, pk)
+            # soft-knee limiter: tanh above 0.89 so nothing clips harshly
+            if pk > thr:
+                over = np.abs(mixed) > thr
+                mixed[over] = np.sign(mixed[over]) * (thr + (1 - thr) * np.tanh((np.abs(mixed[over]) - thr) / (1 - thr)) * 1.2)
+            peak_after = max(peak_after, float(np.max(np.abs(mixed))) if m else 0.0)
+            sum_sq += float(np.sum(mixed**2))
+            fo.write(mixed.astype(np.float32))
+            pos += m
+    rms = float(np.sqrt(sum_sq / n)) if n else 0.0
     return {
         "mode": "numpy-sidechain", "sampleRate": SR, "channels": 2, "samples": n, "durationSeconds": n / SR,
         "peakBeforeDb": round(20 * np.log10(max(peak_before, 1e-9)), 2), "peakDb": round(20 * np.log10(max(peak_after, 1e-9)), 2),
         "rmsDb": round(20 * np.log10(max(rms, 1e-9)), 2), "clippingDetected": peak_after >= 0.999,
-        "sfxCuesCount": len(manifest.audio.sfx), "ducked": bool(nar_enabled and float(np.max(np.abs(nar))) > 1e-4),
+        "sfxCuesCount": len(manifest.audio.sfx), "ducked": gain is not None,
     }
+
+
+def _read_block(f: sf.SoundFile, m: int) -> np.ndarray:
+    """Read up to m frames as float32 stereo, zero-padded when the stem is shorter (equivalent to `_fit`)."""
+    data = f.read(m, dtype="float32", always_2d=True)
+    if data.shape[1] == 1:
+        data = np.repeat(data, 2, axis=1)
+    else:
+        data = data[:, :2]
+    if data.shape[0] < m:
+        data = np.pad(data, ((0, m - data.shape[0]), (0, 0)))
+    return data
+
+
+def _voice_gain_curve(manifest: ProductionManifest, nar_wav: Path, n: int) -> np.ndarray | None:
+    """Per-sample float32 gain for the BGM (1.0 = no ducking) derived from the narration track with bounded memory:
+    block reads, O(n) uniform smoothing of the 80 ms envelope, two one-pole followers (fast attack, slow release)."""
+    from scipy.ndimage import uniform_filter1d
+    from scipy.signal import lfilter
+
+    mono = np.zeros(n, dtype=np.float32)
+    with sf.SoundFile(str(nar_wav)) as f:
+        pos = 0
+        while pos < n:
+            data = f.read(1 << 18, dtype="float32", always_2d=True)
+            if data.shape[0] == 0:
+                break
+            m = min(data.shape[0], n - pos)
+            mono[pos : pos + m] = np.abs(data[:m]).max(axis=1)
+            pos += m
+    if float(mono.max(initial=0.0)) <= 1e-4:
+        return None
+    env = uniform_filter1d(mono, size=max(1, int(0.08 * SR)), mode="constant", cval=0.0)
+    tgt = np.where(env > 0.012, np.float32(_db(manifest.audio.bgm.duckUnderVoiceDb)), np.float32(1.0)).astype(np.float32)
+    del env
+
+    def follow(a: float) -> np.ndarray:
+        return lfilter(np.array([a], dtype=np.float32), np.array([1.0, -(1.0 - a)], dtype=np.float32), tgt)
+
+    fast = follow(1 - np.exp(-1 / (0.05 * SR)))
+    slow = follow(1 - np.exp(-1 / (0.35 * SR)))
+    # per sample use whichever follower is moving toward the target
+    return np.where(np.abs(tgt - fast) < np.abs(tgt - slow), fast, slow).astype(np.float32)
 
 
 def normalize_loudness(manifest: ProductionManifest, mixed_wav: Path, out_wav: Path) -> dict:
@@ -151,3 +176,43 @@ def normalize_loudness(manifest: ProductionManifest, mixed_wav: Path, out_wav: P
                    "withinTarget": after.get("integratedLufs") is not None and abs(after["integratedLufs"] - target) <= 1.0,
                    "truePeakOk": after.get("truePeakDb") is not None and after["truePeakDb"] <= tp + 0.3})
     return result
+
+
+# ---------------------------------------------------------------- audio features (for audio-reactive visuals)
+def analyze_score(path: Path, fps: int, total_frames: int, *, beats: list[float] | None = None, bpm: float | None = None, block_seconds: float = 10.0) -> dict:
+    """Per-frame features of the produced score for audio-reactive scenes: RMS envelope (normalised),
+    low (< 250 Hz) / mid / high (> 2.5 kHz) band energies, beat times and bpm. Streams in blocks so a
+    ten-minute score never has to be held in memory."""
+    import soundfile as sf
+    from scipy.signal import butter, sosfilt
+
+    spf = max(1, int(round(SR / fps)))
+    n = int(total_frames) * spf
+    sos_low = butter(2, 250.0 / (SR / 2), btype="low", output="sos")
+    sos_mid = butter(2, [250.0 / (SR / 2), 2500.0 / (SR / 2)], btype="band", output="sos")
+    sos_high = butter(2, 2500.0 / (SR / 2), btype="high", output="sos")
+    env = np.zeros(total_frames, dtype=np.float64)
+    bands = {"low": np.zeros(total_frames, dtype=np.float64), "mid": np.zeros(total_frames, dtype=np.float64), "high": np.zeros(total_frames, dtype=np.float64)}
+    block = int(block_seconds * SR) // spf * spf
+    done = 0
+    with sf.SoundFile(str(path)) as f:
+        while done < n:
+            data = f.read(min(block, n - done), dtype="float32", always_2d=True)
+            if len(data) == 0:
+                break
+            mono = data.mean(axis=1)
+            frames = len(mono) // spf
+            if frames <= 0:
+                break
+            def rms(x: np.ndarray) -> np.ndarray:
+                return np.sqrt(np.mean(x[: frames * spf].reshape(frames, spf) ** 2, axis=1))
+            env[done // spf: done // spf + frames] = rms(mono)
+            bands["low"][done // spf: done // spf + frames] = rms(sosfilt(sos_low, mono))
+            bands["mid"][done // spf: done // spf + frames] = rms(sosfilt(sos_mid, mono))
+            bands["high"][done // spf: done // spf + frames] = rms(sosfilt(sos_high, mono))
+            done += frames * spf
+    def norm(x: np.ndarray) -> list[float]:
+        p = float(np.percentile(x[x > 1e-6], 98)) if np.any(x > 1e-6) else 0.0
+        return [round(float(min(1.0, v / p)), 3) if p > 0 else 0.0 for v in x]
+    return {"envelope": norm(env), "bands": {k: norm(v) for k, v in bands.items()}, "beats": [round(float(b), 4) for b in (beats or [])][:20000],
+            "bpm": bpm, "fps": fps, "frames": int(total_frames), "source": "bgm"}

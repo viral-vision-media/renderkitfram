@@ -15,6 +15,7 @@ with the matching HTTP status (`ERROR_RESPONSES` in `core/src/errors.ts`). Stack
 | `GET` | `/` | Service descriptor (name, MCP endpoint, standards). |
 | `GET` | `/health` | Minimal health: `ok`, version, executor mode. No internal details, no secrets. |
 | `POST` | `/mcp` | MCP Streamable HTTP (JSON-RPC). `Authorization: Bearer <agent key>`. |
+| `GET`/`HEAD` | `/files/{jobId}/{filename}` (also `/v1/files/…`) | Public download of one artefact of a **completed, published** job. Small artefacts redirect to their GitHub download URL; a large film stored as release parts (over the 100 MiB outbound request limit of a Worker) is streamed as **one contiguous file** with `Content-Length`, `Accept-Ranges: bytes` and HTTP `Range` support (206) so players can seek. `Cache-Control: no-store` + the usual security headers. |
 | `GET` | `/mcp` | `405` — no server-initiated streams. |
 | `DELETE` | `/mcp` | `200` — ends the session. |
 
@@ -26,9 +27,11 @@ credentials.
 | Method | Path | Request | Response |
 |---|---|---|---|
 | `POST` | `/v1/workers/poll` | `{ workerId, name, capabilities[], maxConcurrency, load, engine }` | `200 { job: { jobId, manifest, attempt, checkpoint, leaseSeconds }, cancel, heartbeatSeconds }` or `204` |
-| `POST` | `/v1/jobs/{id}/events` | `{ type, stage, percent?, message, checkpoint?, completedChunks?, totalChunks?, completedFormats? }` | `200 { cancel: boolean }` — renews the 90 s lease |
-| `POST` | `/v1/jobs/{id}/artifacts?filename&kind&profile&mime&sha256&size` | raw body (streamed) | `200 { url, id, sizeBytes, sha256, releaseTag, storage: "github_release" }` |
-| `POST` | `/v1/jobs/{id}/done` | `{ status: COMPLETED|FAILED|CANCELLED|PARTIALLY_COMPLETED, qcReports, artifacts, errorDetails, checkpoint, report }` | `200 { ok, status, releaseUrl?, galleryUrl? }` |
+| `POST` | `/v1/jobs/{id}/events` | `{ type, stage, percent?, message, checkpoint?, completedChunks?, totalChunks?, completedFormats? }` — events renew the lease (90 s) and carry checkpoints (finished chunks, per-format progress, audio analysis) so a lost worker resumes mid-film | `200 { cancel: boolean }` — renews the 90 s lease |
+| `POST` | `/v1/jobs/{id}/artifacts?filename&kind&profile&mime&sha256&size` | raw body (streamed, ≤ 90 MiB) | `200 { url, id, sizeBytes, sha256, releaseTag, storage: "github_release" }` |
+| `POST` | `/v1/jobs/{id}/artifacts?…&size&part=i&of=n` | raw body — one numbered part of a large artefact (≤ 90 MiB each; a 10-min 1080p60 film is 300–600 MiB) | `200 { part, of, … }` — stored as `<name>.partNN` in the draft release |
+| `POST` | `/v1/jobs/{id}/assemble?filename&kind&profile&mime&sha256&size&parts=n` | no body — ≤ 95 MiB: streams every part into one final asset (never buffered), deletes the parts. Larger: the parts stay in the release and the artefact is recorded with a public streaming URL | `200 { url, id, sizeBytes, sha256, parts, storage: "github_release" \| "github_release_parts" }` — `url` is a GitHub download URL or `https://<gateway>/files/{jobId}/{filename}` |
+| `POST` | `/v1/jobs/{id}/done` | `{ status: COMPLETED|FAILED|CANCELLED|PARTIALLY_COMPLETED, qcReports, artifacts, errorDetails, checkpoint, report }` — when the job was created with `publishToGithubRelease:false` the artefacts carry `localPath` and nothing is uploaded | `200 { ok, status, releaseUrl?, galleryUrl? }` |
 
 Claims are atomic: the job must be `QUEUED` with no live lease, the worker must advertise every required capability
 (`chromium`, `ffmpeg`, `audio`, plus `narration` for voiceover and the named engine for `supercollider`/`csound`/`faust`

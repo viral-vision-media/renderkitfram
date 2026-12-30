@@ -92,7 +92,8 @@ export class GitHubClient {
     const res = await this.rawUpload(`${base}?name=${encodeURIComponent(filename)}`, stream, length, contentType);
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      throw new RenderKitError("PUBLISHING_ERROR", `GitHub asset upload failed (${res.status}): ${text.slice(0, 300)}`, { httpStatus: 502, retryable: res.status >= 500 });
+      const id = res.headers.get("x-github-request-id") || res.headers.get("x-request-id") || "";
+      throw new RenderKitError("PUBLISHING_ERROR", `GitHub asset upload failed (${res.status}${id ? ` ${id}` : ""}): ${text.slice(0, 300)}`, { httpStatus: 502, retryable: res.status >= 500, details: { status: res.status, requestId: id, contentType: res.headers.get("content-type") } });
     }
     return mapAsset((await res.json()) as Record<string, unknown>);
   }
@@ -109,6 +110,18 @@ export class GitHubClient {
     return true;
   }
   async deleteAsset(assetId: number): Promise<void> { await this.req("DELETE", `/repos/${this.owner}/${this.repo}/releases/assets/${assetId}`); }
+  /** Stream an asset's bytes (draft assets answer the octet-stream Accept with a redirect to storage). */
+  /** Response of a release-asset download (redirect followed), optionally limited to an inclusive byte range of the
+   * asset. Returns the Response so callers can check whether the storage honoured the Range (206) before piping. */
+  async streamAssetRange(assetId: number, range?: string): Promise<Response> {
+    const headers = this.headers({ Accept: "application/octet-stream", ...(range ? { Range: `bytes=${range}` } : {}) });
+    return fetch(`${API}/repos/${this.owner}/${this.repo}/releases/assets/${assetId}`, { headers, redirect: "follow" });
+  }
+  async streamAsset(assetId: number, name: string): Promise<ReadableStream<Uint8Array>> {
+    const res = await fetch(`${API}/repos/${this.owner}/${this.repo}/releases/assets/${assetId}`, { headers: this.headers({ Accept: "application/octet-stream" }), redirect: "follow" });
+    if (!res.ok || !res.body) throw new RenderKitError("STORAGE_ERROR", `Reading release asset ${name} failed (${res.status}).`, { httpStatus: 502, retryable: res.status >= 500 });
+    return res.body;
+  }
 
   // ---- contents (gallery manifest) -----------------------------------------
   async getFile(path: string, ref = "main"): Promise<{ sha: string; content: string } | null> {

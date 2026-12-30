@@ -10,7 +10,7 @@ export { RenderKitError };
 
 /** Minimal public health: no credentials, no internal topology. */
 function health(env: Env, executorMode: string): Response {
-  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "2.0.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.0.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 function gatewayBase(env: Env): string { return (env.BASE_URL || "https://renderkitfram-gateway.renderkitfram.workers.dev").replace(/\/+$/, ""); }
 
@@ -28,9 +28,9 @@ export default {
     try {
       if (path === "/" && request.method === "GET") {
         return securityHeaders(Response.json({
-          name: "renderkitfram", version: "2.0.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
+          name: "renderkitfram", version: "3.0.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
           mcp: { transport: "streamable-http", endpoint: `${gatewayBase(env)}/mcp`, auth: "Authorization: Bearer <rkf_agent_… key from admin_create_agent>" },
-          health: "/health", repository: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`, gallery: env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/",
+          health: "/health", files: "/files/{jobId}/{filename} (public downloads; large films streamed as one file from release parts, HTTP Range supported)", repository: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`, gallery: env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/",
           standards: { fps: 60, allowedFps: [24, 25, 30, 50, 60], sampleRate: 48000, pixelFormat: "yuv420p", codec: "h264" }
         }));
       }
@@ -45,13 +45,21 @@ export default {
         ctx.waitUntil(services.scheduler.reconcile().catch(() => undefined));
         return securityHeaders(await services.workerApi.poll(request));
       }
-      const jobMatch = path.match(/^\/v1\/jobs\/([A-Za-z0-9_-]+)\/(events|artifacts|done|manifest)$/);
+      const fileMatch = path.match(/^\/(?:v1\/)?files\/([A-Za-z0-9_-]+)\/([^/]+)$/);
+      if (fileMatch) {
+        // public: artefacts of completed, published jobs (large films are streamed as one file from their release parts)
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405 });
+        const db = new ControlPlaneDb(env.DB);
+        const services = build(env, db);
+        return securityHeaders(await services.workerApi.download(decodeURIComponent(fileMatch[1]), decodeURIComponent(fileMatch[2]), request));
+      }
+      const jobMatch = path.match(/^\/v1\/jobs\/([A-Za-z0-9_-]+)\/(events|artifacts|assemble|done|manifest)$/);
       if (jobMatch) {
         const db = new ControlPlaneDb(env.DB);
         const services = build(env, db);
         const [, jobId, action] = jobMatch;
         if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-        const res = action === "events" ? await services.workerApi.event(jobId, request) : action === "artifacts" ? await services.workerApi.artifact(jobId, request) : await services.workerApi.done(jobId, request);
+        const res = action === "events" ? await services.workerApi.event(jobId, request) : action === "artifacts" ? await services.workerApi.artifact(jobId, request) : action === "assemble" ? await services.workerApi.assemble(jobId, request) : await services.workerApi.done(jobId, request);
         return securityHeaders(res);
       }
       return securityHeaders(Response.json({ error: { code: "NOT_FOUND", message: `No route for ${request.method} ${path}` } }, { status: 404 }));

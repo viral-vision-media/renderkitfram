@@ -2,9 +2,19 @@ import type { ZodTypeAny } from "zod";
 
 /** Minimal zod → JSON Schema (draft 2020-12 subset) for MCP `tools/list` inputSchema. */
 export function zodToJsonSchema(schema: ZodTypeAny, seen = new Set<ZodTypeAny>()): Record<string, unknown> {
+  const description = (schema as { description?: string }).description;
+  const out = zodToJsonSchemaInner(schema, seen);
+  return description ? { ...out, description } : out;
+}
+
+function zodToJsonSchemaInner(schema: ZodTypeAny, seen = new Set<ZodTypeAny>()): Record<string, unknown> {
   const def = schema._def as Record<string, unknown>;
   const typeName = def.typeName as string;
+  const withDesc = (out: Record<string, unknown>) => out;
   switch (typeName) {
+    case "ZodAny":
+    case "ZodUnknown":
+      return {};
     case "ZodString": {
       const checks = (def.checks || []) as Array<{ kind: string; value?: unknown }>;
       const out: Record<string, unknown> = { type: "string" };
@@ -28,9 +38,9 @@ export function zodToJsonSchema(schema: ZodTypeAny, seen = new Set<ZodTypeAny>()
       if (int) out.type = "integer";
       return out;
     }
-    case "ZodBoolean": return { type: "boolean" };
+    case "ZodBoolean": return withDesc({ type: "boolean" });
     case "ZodLiteral": return { type: typeof def.value === "number" ? "number" : "string", const: def.value };
-    case "ZodEnum": return { type: "string", enum: (def.values as unknown[]).map(String) };
+    case "ZodEnum": return withDesc({ type: "string", enum: (def.values as unknown[]).map(String) });
     case "ZodNativeEnum": return { type: "string", enum: Object.values(def.values as Record<string, unknown>) };
     case "ZodArray": return { type: "array", items: zodToJsonSchema(def.type as ZodTypeAny, seen), ...(typeof def.minLength === "object" && def.minLength ? { minItems: (def.minLength as { value: number }).value } : {}), ...(typeof def.maxLength === "object" && def.maxLength ? { maxItems: (def.maxLength as { value: number }).value } : {}) };
     case "ZodObject": {
@@ -41,7 +51,9 @@ export function zodToJsonSchema(schema: ZodTypeAny, seen = new Set<ZodTypeAny>()
         const vdef = v._def as Record<string, unknown>;
         if (vdef.typeName !== "ZodOptional" && vdef.typeName !== "ZodDefault") required.push(k);
       }
-      return { type: "object", properties, ...(required.length ? { required } : {}) };
+      const catchall = def.catchall as ZodTypeAny | undefined;
+      const open = def.unknownKeys === "passthrough" || (catchall && catchall._def.typeName === "ZodUnknown");
+      return withDesc({ type: "object", properties, ...(required.length ? { required } : {}), ...(open ? { additionalProperties: true } : {}) });
     }
     case "ZodOptional": return zodToJsonSchema(def.innerType as ZodTypeAny, seen);
     case "ZodNullable": {
@@ -55,9 +67,9 @@ export function zodToJsonSchema(schema: ZodTypeAny, seen = new Set<ZodTypeAny>()
     }
     case "ZodUnion": {
       const options = (def.options as ZodTypeAny[]).map((o) => zodToJsonSchema(o, seen));
-      return { anyOf: options };
+      return withDesc({ anyOf: options });
     }
-    case "ZodRecord": return { type: "object", additionalProperties: zodToJsonSchema(def.valueType as ZodTypeAny, seen) };
+    case "ZodRecord": return withDesc({ type: "object", additionalProperties: zodToJsonSchema(def.valueType as ZodTypeAny, seen) });
     default: return { type: "object" };
   }
 }

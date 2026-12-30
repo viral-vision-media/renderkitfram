@@ -25,6 +25,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --no-frozen-lockfile
       - run: node scripts/sync-bootstrap-script.mjs && git diff --exit-code apps/gateway/src/bootstrap-script.ts
+      # The vendored JS libraries (three, d3, ECharts, KaTeX, …) must be reproducible from their pinned sources.
+      - run: pnpm --filter @renderkitfram/vendor-libs build && git diff --exit-code engines/renderkitfram_engine/assets/vendor
       - run: pnpm typecheck
       - run: pnpm test
       - run: node scripts/secret-scan.mjs
@@ -41,4 +43,9 @@ jobs:
       - run: pip install -r engines/renderkitfram_engine/requirements.txt pytest
       - run: python3 -m playwright install --with-deps chromium
       - run: PYTHONPATH=engines python3 -m renderkitfram_engine.cli health
+      # core/src/engine-catalogue.json is generated from the Python engine; it must never drift.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/sync-engine-catalogue.mjs --check
       - run: pytest tests/python -v --junitxml=pytest-report.xml

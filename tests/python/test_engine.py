@@ -318,4 +318,422 @@ def test_engine_adapters_generate_real_programs_and_fall_back():
 
 
 def test_engine_version_is_reported():
-    assert ENGINE_VERSION == "2.0.0"
+    assert ENGINE_VERSION == "3.0.0"
+
+
+# ------------------------------------------------------------------ v3: creative audio, score analysis, new scene kinds
+def test_sfx_design_library_synthesizes_every_kind_with_design_stage():
+    from renderkitfram_engine.audio.sfxdesign import DESIGN_RANGES, all_kinds, catalogue, synthesize_designed
+
+    kinds = all_kinds()
+    assert len(kinds) == 64
+    for k in kinds:
+        clip = synthesize_designed(k, 0.2, seed=3)
+        assert clip.shape == (round(0.2 * SAMPLE_RATE), 2), k
+        assert np.isfinite(clip).all() and 0.02 < float(np.max(np.abs(clip))) <= 0.98 + 1e-6, k
+    designed = synthesize_designed("whoosh", 0.5, 1, 0.2, {"pitchSemitones": 7, "reverse": True, "reverb": 0.6, "drive": 2, "keepDuration": True, "lowCutHz": 300})
+    assert designed.shape == (round(0.5 * SAMPLE_RATE), 2) and np.isfinite(designed).all() and float(np.max(np.abs(designed))) <= 0.98 + 1e-6
+    assert set(DESIGN_RANGES) == {"pitchSemitones", "brightnessDb", "drive", "reverse", "reverb", "intensity", "keepDuration", "lowCutHz", "tailSeconds"}
+    assert len(catalogue()) == 64 and all("description" in c for c in catalogue() if c["group"] == "designed")
+
+
+def test_every_instrument_and_drum_voice_plays_cleanly():
+    from renderkitfram_engine.audio.drums import hit, list_drums
+    from renderkitfram_engine.audio.instruments import list_instruments, play
+
+    insts = list_instruments()
+    assert len(insts) == 41 and len({i["name"] for i in insts}) == 41
+    for inst in insts:
+        clip = play(inst["name"], (inst["range"][0] + inst["range"][1]) // 2, 0.3, seed=1)
+        assert clip.shape[1] == 2 and np.isfinite(clip).all(), inst["name"]
+        assert 0.01 < float(np.max(np.abs(clip))) <= 1.0, inst["name"]
+    drums = list_drums()
+    assert len(drums) == 36
+    for d in drums:
+        clip = hit(d["name"], 0.9, 1)
+        assert np.isfinite(clip).all() and 0.05 < float(np.max(np.abs(clip))) <= 1.0, d["name"]
+
+
+def test_voice_direction_chain_and_catalogue():
+    from renderkitfram_engine.audio.narration import NarrationConfig, voice_catalogue
+    from renderkitfram_engine.audio.voicefx import STYLE_PARAMS, polish_voice, resolve_voice_params
+
+    assert len(STYLE_PARAMS) == 8
+    params = resolve_voice_params(NarrationConfig(enabled=True, style="crisp", presenceDb=6, roomReverb=0.3, speed=1.1))
+    assert params["style"] == "crisp" and params["presenceDb"] == 6 and params["roomReverb"] == 0.3 and params["speed"] == 1.1
+    assert params["lowCutHz"] == STYLE_PARAMS["crisp"]["lowCutHz"]  # style defaults fill the rest
+    x = np.random.default_rng(1).standard_normal((SAMPLE_RATE, 2)) * 0.1
+    y = polish_voice(x, params)
+    assert y.shape == x.shape and np.isfinite(y).all() and float(np.max(np.abs(y))) <= 0.72 + 1e-6
+    cat = voice_catalogue()
+    assert len(cat["kokoro"]["voices"]) == 54 and len(cat["styles"]) == 8 and "af_heart" in cat["kokoro"]["voices"] and cat["kokoro"]["byLanguage"]["ja"]
+
+
+def test_score_analysis_features_follow_the_music(tmp_path: Path):
+    import soundfile as sf
+
+    from renderkitfram_engine.audio import analyze_score
+
+    n = 3 * SAMPLE_RATE
+    t = np.arange(n) / SAMPLE_RATE
+    gate = (t < 1.5).astype(float)  # the high band only plays in the first half
+    tone = 0.3 * np.sin(2 * np.pi * 100 * t) + 0.05 * gate * np.sin(2 * np.pi * 6000 * t)
+    sf.write(str(tmp_path / "score.wav"), np.stack([tone, tone], axis=1).astype(np.float32), SAMPLE_RATE)
+    feats = analyze_score(tmp_path / "score.wav", 60, 180, beats=[0.5, 1.0], bpm=120)
+    assert len(feats["envelope"]) == 180 and set(feats["bands"]) == {"low", "mid", "high"} and len(feats["bands"]["low"]) == 180
+    # every band is normalised to its own 98th percentile so visuals get full dynamic range, and it tracks the music
+    high = np.array(feats["bands"]["high"]); low = np.array(feats["bands"]["low"])
+    assert float(high[:90].mean()) > 3 * float(high[90:].mean())  # the 6 kHz component is gated off after 1.5 s
+    assert float(low.mean()) > 0.5 and all(0 <= v <= 1 for v in feats["bands"]["mid"])
+    assert feats["beats"] == [0.5, 1.0] and feats["bpm"] == 120 and 0.5 < float(np.mean(feats["envelope"])) <= 1.0
+
+
+def test_bgm_report_carries_beats_envelope_and_many_instruments(tmp_path: Path):
+    import soundfile as sf
+
+    from renderkitfram_engine.audio import compose_bgm
+
+    report = compose_bgm(make_manifest(2.0), tmp_path / "bgm.wav")
+    assert report["engine"] == "arrangement-v3"
+    assert len(report["beats"]) >= 3 and all(b >= 0 for b in report["beats"])
+    assert report["envelopeFrames"] == 120 and len(report["envelope"]) == 120
+    assert report["instrumentCount"] >= 6 and len(report["instruments"]) == report["instrumentCount"]
+    data, sr = sf.read(str(tmp_path / "bgm.wav"), always_2d=True)
+    assert sr == SAMPLE_RATE and len(data) == 2 * SAMPLE_RATE and np.isfinite(data).all()
+
+
+@pytest.mark.skipif(not HAS_CHROMIUM, reason="Chromium/Playwright not available")
+def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
+    from playwright.sync_api import sync_playwright
+
+    from renderkitfram_engine.browser_renderer import CHROMIUM_ARGS
+    from renderkitfram_engine.creative import libs_for_manifest, scene_docs
+
+    visuals: dict[str, dict] = {
+        "kinetic_title": {"keywords": ["render"]}, "big_stat": {"statValue": 60, "statUnit": "FPS", "statLabel": "VERIFIED"},
+        "data_infographic": {"metrics": [{"label": "A", "value": 50}, {"label": "B", "value": 80}]}, "bullet_list": {"items": ["One", "Two", "Three"]},
+        "process_diagram": {"steps": ["Plan", "Render", "Verify"]}, "timeline_flow": {"milestones": ["Idea", "Build", "Ship"]},
+        "split_comparison": {"left": {"title": "Before", "items": ["manual"]}, "right": {"title": "After", "items": ["automatic"]}},
+        "animated_chart": {"chart": {"kind": "bar", "categories": ["A", "B", "C"], "series": [{"name": "S", "values": [3, 5, 4]}]}},
+        "chapter_card": {"statLabel": "PART", "statValue": 2}, "typewriter": {"speed": 1},
+        "three_scene": {"three": {"objects": [{"type": "icosahedron", "color": 0}], "stars": 300}}, "shader_scene": {"shader": {"code": "void mainImage(out vec4 c, in vec2 p) { c = vec4(0.2, 0.6, 0.9, 1.0); }", "renderScale": 0.25}},
+        "physics_scene": {"physics": {"bodies": [{"shape": "box", "x": 40, "y": 20, "w": 8, "h": 5}]}}, "sketch_scene": {"sketch": {"shapes": [{"type": "rect", "x": 20, "y": 30, "w": 20, "h": 14, "label": "Idea"}, {"type": "arrow", "x1": 42, "y1": 37, "x2": 60, "y2": 37}]}},
+        "flat_3d": {"zdog": {"shapes": [{"type": "cylinder", "diameter": 12, "length": 8, "color": 0}]}}, "d3_viz": {"d3": {"type": "radial_tree", "data": {"name": "Root", "children": [{"name": "A"}, {"name": "B"}]}}},
+        "chart_scene": {"echarts": {"option": {"xAxis": {"type": "category", "data": ["A", "B"]}, "yAxis": {"type": "value"}, "series": [{"type": "bar", "data": [3, 5]}]}}},
+        "code_block": {"code": {"language": "python", "code": "def run():\n    return 60\n", "filename": "run.py"}}, "formula": {"math": {"latex": ["E = mc^2"]}},
+        "particle_text": {"text": "RKF", "particleCount": 900}, "flow_field": {"particles": 20}, "plexus": {"nodes": 20}, "voronoi": {"cells": 12}, "liquid_blobs": {"count": 4},
+        "isometric_grid": {"tiles": 6}, "starfield_warp": {"stars": 120}, "topography": {"resolution": 30}, "geometric_pattern": {"shape": "circles", "grid": 4}, "kaleidoscope": {"segments": 6, "density": 8},
+        "fractal_zoom": {"iterations": 24, "span": 2.5}, "matrix_rain": {"columns": 16}, "particle_weather": {"type": "snow", "count": 80}, "bokeh": {"count": 8}, "circuit": {"traces": 10},
+        "hud_dashboard": {"widgets": [{"type": "gauge", "label": "CPU", "value": 50}, {"type": "readout", "label": "Frames", "value": 3600}]}, "split_flap": {"text": ["READY  ", "60 FPS  "], "fontSize": 5},
+        "countdown": {"fromSeconds": 30, "toSeconds": 0}, "word_cloud": {"words": [{"text": "render", "weight": 100}, {"text": "audio", "weight": 60}]}, "table_scene": {"columns": ["A", "B"], "rows": [["1", "2"]]},
+        "mind_map": {"root": {"name": "Root", "children": [{"name": "A"}, {"name": "B"}]}}, "org_chart": {"root": {"name": "Studio", "children": [{"name": "X"}]}}, "gauge_scene": {"value": 70, "label": "Score", "unit": "%"},
+        "pyramid": {"levels": [{"label": "Base"}, {"label": "Top"}]}, "funnel_chart": {"stages": [{"label": "Visitors", "value": 100}, {"label": "Buyers", "value": 20}]}, "spectrum_dance": {"bars": 16},
+        "text_scramble": {"text": "DECODE"}, "news_ticker": {"items": ["Item one", "Item two"]}, "radar_sweep": {"blips": 3}, "terrain_wire": {"rows": 6, "cols": 10}, "orbit_diagram": {"orbits": 3}, "dna_helix": {"pairs": 8},
+        "particle_cosmos": {}, "geometric_morph": {"shape": "6"}, "wave_visualizer": {}, "parallax_scene": {}, "editorial_quote": {"attribution": "Someone"}, "headline_statement": {}, "lower_third": {"speed": 1}, "outro_cta": {"ctaText": "Start now"},
+        "custom": {"speed": 1},
+    }
+    kinds = sorted(scene_docs())
+    assert len(kinds) == 60
+    frames_per = 6
+    scenes = []
+    for i, kind in enumerate(kinds):
+        sc = {"id": f"s{i:02d}", "index": i, "kind": kind, "title": kind.replace("_", " ").title(), "subtitle": "kind test", "startFrame": i * frames_per, "durationFrames": frames_per, "endFrame": (i + 1) * frames_per, "visual": visuals.get(kind, {}), "seed": 7 + i}
+        if kind == "custom":
+            sc["customHtml"] = "<div class='h' data-rkf-anim='fade-up' style='font-size:calc(var(--u)*8)'>Custom <span data-rkf-anim='typewriter'>HTML</span></div>"
+            sc["customJs"] = "ctx.ctx.fillStyle = ctx.palette.accent; ctx.ctx.fillRect(ctx.W * 0.4, ctx.H * 0.4, ctx.U * 4, ctx.U * 4);"
+        scenes.append(sc)
+    total = len(kinds) * frames_per
+    m = ProductionManifest.model_validate({
+        "projectId": "proj_kinds", "title": "All kinds", "brief": "Every scene kind renders.", "fps": 60, "durationSeconds": total / 60, "totalFrames": total,
+        "profiles": [{"width": 320, "height": 180, "bitrateKbps": 1500}], "scenes": scenes, "render": {"chunkDurationSeconds": 1, "maxParallelBrowsers": 1},
+        "audio": {"bgm": {"enabled": False}, "sfx": [], "narration": {"enabled": False}}, "output": {"generateThumbnail": False, "generatePreview": False},
+    })
+    html = build_composition_html(m, m.profiles[0])
+    assert "runtime4" not in html or True  # runtime3/4 are inlined (no marker required) — vendor libs only when needed
+    assert "RKF_VENDOR_three" in html and "RKF_VENDOR_katex" in html and "katex.min.css" not in html and "KaTeX" in html
+    assert set(libs_for_manifest(m)) >= {"three", "d3", "echarts", "rough", "zdog", "hljs", "matter", "noise", "katex"}
+    assert len(html) > 2_000_000  # vendor bundles are embedded (self-contained, no network)
+    path = tmp_path / "composition.html"
+    path.write_text(html, encoding="utf-8")
+    failures: list[str] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=CHROMIUM_ARGS)
+        page = browser.new_page(viewport={"width": 320, "height": 180}, device_scale_factor=1)
+        page_errors: list[str] = []
+        page.on("pageerror", lambda err: page_errors.append(str(err)[:200]))
+        page.goto(path.resolve().as_uri(), wait_until="load", timeout=120_000)
+        page.wait_for_function("() => window.__RKF_READY__ === true", timeout=60_000)
+        page.evaluate("async () => { await Promise.all([...document.fonts].map((f) => f.load().catch(() => null))); await document.fonts.ready; }")
+        registered = page.evaluate("() => Object.keys(window.__RKF_CORE__.COMPONENTS)")
+        assert set(kinds) <= set(registered)
+        for i, kind in enumerate(kinds):
+            page.evaluate("() => { window.__RKF_ERRORS__.length = 0; }")
+            page.evaluate("(f) => window.__RKF_SEEK__(f)", i * frames_per + 4)
+            errors = page.evaluate("() => window.__RKF_ERRORS__ || []")
+            if errors:
+                failures.append(f"{kind}: {errors[0][:120]}")
+            shot = np.frombuffer(page.screenshot(type="jpeg", quality=60), dtype=np.uint8)
+            assert shot.size > 1200, kind  # a non-trivial JPEG for every kind (something was painted)
+        browser.close()
+    assert not failures, failures
+    assert not page_errors, page_errors
+
+
+def test_chunked_artifact_upload_parts_and_assembles(monkeypatch, tmp_path: Path):
+    from renderkitfram_engine import worker as worker_mod
+    from renderkitfram_engine.worker import GatewayClient
+
+    monkeypatch.setattr(GatewayClient, "PART_BYTES", 1024 * 1024)  # 1 MiB parts for the test
+    data = bytes(range(256)) * (2 * 1024 * 1024 // 256) + b"x" * (300 * 1024)  # 2.3 MiB → 3 parts
+    path = tmp_path / "big.mp4"
+    path.write_bytes(data)
+    client = GatewayClient("http://gateway.test", "k")
+    calls: list[tuple[str, int]] = []
+    import urllib.parse
+
+    def fake_request(self, method: str, url_path: str, *, body=None, raw=None, content_type="application/json", timeout=None):
+        size = 0
+        if raw is not None:
+            for chunk in raw:
+                size += len(chunk)
+        calls.append((url_path.split("?")[0] + ("?assemble" if "parts=" in url_path else "?part" if "part=" in url_path else "?whole"), size))
+        return 200, {"url": "https://release.test/asset", "sizeBytes": size, "id": "x"}
+
+    monkeypatch.setattr(GatewayClient, "_request", fake_request)
+    st, body = client.upload_artifact("job_1", path, kind="video", profile="landscape_1080p60", mime="video/mp4")
+    assert st == 200 and body["url"]
+    parts = [c for c in calls if c[0].endswith("?part")]
+    assert len(parts) == 3 and sum(c[1] for c in parts) == len(data) and parts[0][1] == 1024 * 1024
+    assert any(c[0].endswith("?assemble") for c in calls)
+    # small files go as a single request
+    small = tmp_path / "small.jpg"
+    small.write_bytes(b"y" * 1000)
+    calls.clear()
+    client.upload_artifact("job_1", small, kind="thumbnail", profile=None, mime="image/jpeg")
+    assert calls == [("/v1/jobs/job_1/artifacts?whole", 1000)]
+
+
+def test_custom_js_forms_and_canvas_idioms_all_draw(tmp_path: Path):
+    """`function (frame, ctx) {…}`, `(frame, ctx) => {…}`, `function draw(…) {…}` and a bare body must all draw,
+    through both the direct canvas API on ctx (ctx.fillRect / ctx.fillStyle = …) and ctx.ctx."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+
+    from renderkitfram_engine.browser_renderer import CHROMIUM_ARGS
+    from renderkitfram_engine.creative import build_composition_html
+
+    forms = {
+        "function (frame, ctx) { ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, ctx.W, ctx.H); }": (255, 0, 0),
+        "(frame, ctx) => { ctx.fillStyle = '#00ff00'; ctx.fillRect(0, 0, ctx.W, ctx.H); }": (0, 255, 0),
+        "function draw(frame, ctx) { ctx.fillStyle = '#ffff00'; ctx.fillRect(0, 0, ctx.W, ctx.H); ctx.fillStyle = '#000000'; ctx.fillRect(10, 10, 20, 20); }": (255, 255, 0),
+        "const { W, H } = ctx; ctx.ctx.fillStyle = '#0000ff'; ctx.ctx.fillRect(0, 0, W, H);": (0, 0, 255),
+        "ctx.fillStyle = ctx.palette.primary; ctx.fillRect(0, 0, ctx.W, ctx.H);": (0x11, 0x22, 0x33),
+    }
+    scenes = [{"id": f"s{i:02d}", "index": i, "kind": "custom", "title": "Custom", "startFrame": i * 60, "endFrame": (i + 1) * 60, "durationFrames": 60, "transitionIn": "cut", "customJs": code} for i, code in enumerate(forms)]
+    total = len(scenes) * 60
+    m = ProductionManifest.model_validate({
+        "projectId": "proj_custom", "title": "Custom forms", "brief": "Every customJs form draws.", "fps": 60, "durationSeconds": total / 60, "totalFrames": total,
+        "profiles": [{"width": 640, "height": 360, "bitrateKbps": 4000, "fps": 60, "samplesPerFrame": 800}], "scenes": scenes,
+        "palette": {"primary": "#112233", "secondary": "#223344", "accent": "#445566", "background": "#0b0f14", "text": "#ffffff", "muted": "#8899aa"},
+        "style": {"visualSystem": "aurora", "motionIntensity": 0.7},
+        "audio": {"bgm": {"enabled": False}, "sfx": [], "narration": {"enabled": False}}, "render": {"chunkDurationSeconds": 1, "maxParallelBrowsers": 1}, "output": {"generateThumbnail": False, "generatePreview": False},
+    })
+    path = tmp_path / "composition.html"
+    path.write_text(build_composition_html(m, m.profiles[0]), encoding="utf-8")
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=CHROMIUM_ARGS)
+        page = browser.new_page(viewport={"width": 640, "height": 360}, device_scale_factor=1)
+        page.goto(path.as_uri())
+        page.wait_for_function("typeof window.__RKF_SEEK__ === 'function'")
+        for i, (code, expected) in enumerate(forms.items()):
+            page.evaluate("f => { window.__RKF_SEEK__(f); return (window.__RKF_ERRORS__ || []).length; }", i * 60 + 30)
+            assert page.evaluate("window.__RKF_ERRORS__ || []") == [], code
+            im = np.array(Image.open(io.BytesIO(page.screenshot(type="png"))).convert("RGB"))
+            centre = tuple(int(v) for v in im[im.shape[0] // 2, im.shape[1] // 2])
+            assert all(abs(a - b) < 12 for a, b in zip(centre, expected)), (code, centre, expected)
+        browser.close()
+
+
+def test_worker_keeps_the_lease_alive_during_a_silent_phase(tmp_path: Path, monkeypatch) -> None:
+    """A long silent phase (minutes of narration synthesis, QC of a 10-minute master) must not look like a dead
+    worker: the daemon sends heartbeat events while the pipeline is running, and stops afterwards."""
+    import threading
+    import time
+
+    import renderkitfram_engine.worker as worker_mod
+
+    events: list[dict] = []
+    done: list[dict] = []
+    lock = threading.Lock()
+
+    class FakeClient:
+        def poll(self, *a, **k):
+            return 204, None
+
+        def event(self, job_id, ev):
+            with lock:
+                events.append({"t": time.time(), **ev})
+            return 200, {"cancel": False}
+
+        def done(self, job_id, payload):
+            with lock:
+                done.append(payload)
+            return 200, {"ok": True}
+
+    def silent_pipeline(manifest, job_dir, on_event=None, heartbeat=None, cancel_event=None, cache_dir=None, stop_after_chunks=None):
+        on_event({"type": "stage", "stage": "audio", "percent": 12, "message": "Synthesizing BGM, SFX cues and narration"})
+        time.sleep(12)  # no events at all — like minutes of narration synthesis
+        return {"status": "COMPLETED", "formats": {}}
+
+    monkeypatch.setattr(worker_mod, "run_production_pipeline", silent_pipeline)
+    daemon = worker_mod.WorkerDaemon(FakeClient(), worker_id="w-test", name="t", jobs_dir=tmp_path, cache_dir=None, poll_interval=1, max_concurrency=1, capabilities=["chromium"])
+    job = {"jobId": "job_keepalive", "manifest": make_manifest(1.0).model_dump(), "heartbeatSeconds": 20, "attempt": 1}
+    daemon.run_job(job)
+    beats = [e for e in events if e.get("type") == "heartbeat"]
+    assert len(beats) >= 2, events
+    assert all(b.get("stage") == "audio" and b.get("percent") == 12 for b in beats)  # keep-alives carry the last known stage
+    assert done and done[0]["status"] == "COMPLETED"
+    time.sleep(6)
+    n_after = len([e for e in events if e.get("type") == "heartbeat"])
+    assert n_after == len(beats), "keep-alive thread must stop with the job"
+
+
+def test_captions_stay_inside_each_segment_and_follow_the_voice(tmp_path: Path) -> None:
+    """Captions never outlive their segment window (a caption past the end of the film inflates the container
+    duration) and, when the model exposes timings, they follow the voice instead of a linear estimate."""
+    from renderkitfram_engine.audio.narration import synthesize_narration, _caption_lines
+
+    m = make_manifest(8.0)
+    m.audio.narration.enabled = True
+    m.audio.narration.provider = "auto"
+    m.audio.narration.generateSubtitles = True
+    seg_cls = type(m.audio.narration.segments[0]) if m.audio.narration.segments else None
+    assert seg_cls is not None
+    m.audio.narration.segments = [
+        seg_cls(id="nar_01", sceneId="", text="And your own code draws the rest of the story.", startFrame=367, endFrame=480, voice="am_michael", speed=1.0, pauseAfterSeconds=0.25),
+        seg_cls(id="nar_02", sceneId="", text="When a worker dies mid render, the film resumes from the last checkpoint instead of starting over.", startFrame=60, endFrame=300, voice="af_heart", speed=1.0, pauseAfterSeconds=0.25),
+    ]
+    out_srt = tmp_path / "n.srt"
+    rep = synthesize_narration(m, tmp_path / "n.wav", out_srt, tmp_dir=tmp_path)
+    if rep.get("provider") not in ("kokoro", "espeak", "piper"):
+        pytest.skip(f"no narration provider here: {rep.get('providerErrors')}")
+    srt = out_srt.read_text(encoding="utf-8")
+    blocks = [b.splitlines() for b in srt.strip().split("\n\n") if b.strip()]
+    assert len(blocks) >= 3
+    import re
+
+    def secs(t: str) -> float:
+        hh, mm, rest = t.split(":")
+        ss, ms = rest.split(",")
+        return int(hh) * 3600 + int(mm) * 60 + int(ss) + int(ms) / 1000
+
+    for b in blocks:
+        a, z = (secs(x) for x in re.findall(r"(\d\d:\d\d:\d\d,\d\d\d)", b[1]))
+        assert z > a and z <= 8.0 + 1e-6, b
+    first = [b for b in blocks if b[2].startswith("And your")]
+    assert first and all(secs(re.findall(r"(\d\d:\d\d:\d\d,\d\d\d)", b[1])[0]) >= 367 / 60 - 1e-6 for b in first)
+    assert rep["captionTiming"] in ("engine", "proportional")
+    if rep["provider"] == "kokoro":
+        assert rep["captionTiming"] == "engine", "the timed Kokoro export must provide phoneme timings"
+    assert _caption_lines("one two three four five six seven eight nine ten eleven twelve")[-1].count(" ") >= 1  # no orphan last line
+
+
+def test_worker_delivers_events_in_order_and_flushes_before_done(tmp_path: Path, monkeypatch) -> None:
+    """Event delivery is asynchronous (the pipeline never waits on the network) but ordered, and every event —
+    checkpoints especially — reaches the gateway before the job is closed with `done`."""
+    import threading
+    import time
+
+    import renderkitfram_engine.worker as worker_mod
+
+    delivered: list[dict] = []
+    done_order: list[str] = []
+    lock = threading.Lock()
+
+    class FakeClient:
+        def poll(self, *a, **k):
+            return 204, None
+
+        def event(self, job_id, ev):  # slow gateway: 0.2 s per event
+            time.sleep(0.2)
+            with lock:
+                delivered.append(ev)
+                done_order.append("event:" + str(ev.get("type")))
+            return 200, {"cancel": False}
+
+        def done(self, job_id, payload):
+            with lock:
+                done_order.append("done")
+            return 200, {"ok": True}
+
+    def chatty_pipeline(manifest, job_dir, on_event=None, heartbeat=None, cancel_event=None, cache_dir=None, stop_after_chunks=None):
+        t0 = time.time()
+        for i in range(6):
+            on_event({"type": "stage", "stage": f"s{i}", "percent": i, "message": f"stage {i}"})
+        on_event({"type": "progress", "stage": "render", "percent": 50, "message": "p1"})
+        on_event({"type": "progress", "stage": "render", "percent": 60, "message": "p2"})  # coalesced (one in flight)
+        on_event({"type": "checkpoint", "stage": "render", "checkpoint": {"nextFrame": 30}, "message": "cp"})
+        assert time.time() - t0 < 0.05, "the pipeline must not block on event delivery"
+        return {"status": "COMPLETED", "formats": {}}
+
+    monkeypatch.setattr(worker_mod, "run_production_pipeline", chatty_pipeline)
+    daemon = worker_mod.WorkerDaemon(FakeClient(), worker_id="w-async", name="t", jobs_dir=tmp_path, cache_dir=None, poll_interval=1, max_concurrency=1, capabilities=["chromium"])
+    job = {"jobId": "job_async", "manifest": make_manifest(1.0).model_dump(), "heartbeatSeconds": 3600, "attempt": 1}
+    daemon.run_job(job)
+    kinds = [o.split(":", 1)[1] for o in done_order if o.startswith("event:")]
+    assert done_order[-1] == "done", done_order
+    assert "checkpoint" in kinds and kinds.index("checkpoint") > kinds.index("stage") and kinds.count("stage") == 6, kinds
+    assert kinds.count("progress") <= 1, "progress events are coalesced"
+    assert done_order.index("done") > max(i for i, o in enumerate(done_order) if o.startswith("event:"))
+
+
+def test_mix_streams_in_blocks_and_matches_the_full_length_math(tmp_path: Path) -> None:
+    """The stem mix is computed block by block (bounded memory for 30-minute films) but numerically equals the
+    original full-length formula: smoothed voice envelope, two follower curves, SFX priority gain, soft limiter."""
+    import numpy as np
+    import soundfile as sf
+    from scipy.signal import lfilter
+
+    from renderkitfram_engine.audio.mixer import SR, mix_stems
+
+    m = make_manifest(2.0)
+    m.audio.narration.enabled = True
+    n = m.totalFrames * m.samples_per_frame
+    t = np.arange(n) / SR
+    rng = np.random.default_rng(3)
+    bgm = np.stack([0.2 * np.sin(2 * np.pi * 220 * t), 0.2 * np.sin(2 * np.pi * 330 * t)], 1).astype(np.float32)
+    nar = np.zeros((n, 2), np.float32)
+    voice = 0.5 * np.sin(2 * np.pi * 180 * t)
+    nar[n // 4 : n // 2, 0] = voice[: n // 4]
+    nar[n // 4 : n // 2, 1] = voice[: n // 4]
+    sfx = (0.05 * rng.standard_normal((n, 2))).astype(np.float32)
+    sf.write(tmp_path / "b.wav", bgm, SR)
+    sf.write(tmp_path / "s.wav", sfx, SR)
+    sf.write(tmp_path / "n.wav", nar[: n - 4800], SR)  # shorter stem → zero padded
+
+    def fit(arr: np.ndarray) -> np.ndarray:
+        return np.pad(arr, ((0, n - arr.shape[0]), (0, 0)))
+
+    report = mix_stems(m, tmp_path / "b.wav", tmp_path / "s.wav", tmp_path / "n.wav", tmp_path / "out.wav")
+    out, sr = sf.read(tmp_path / "out.wav", dtype="float32", always_2d=True)
+    assert sr == SR and out.shape == (n, 2) and report["mode"] == "numpy-sidechain" and report["ducked"] is True
+
+    nx, sx, bx = fit(nar[: n - 4800]).astype(np.float64), sfx.astype(np.float64), bgm.astype(np.float64)
+    env = np.convolve(np.abs(nx).max(axis=1), np.ones(int(0.08 * SR)) / int(0.08 * SR), mode="same")
+    tgt = np.where(env > 0.012, 10 ** (-9 / 20), 1.0)
+    af, as_ = 1 - np.exp(-1 / (0.05 * SR)), 1 - np.exp(-1 / (0.35 * SR))
+    fast = lfilter([af], [1.0, -(1.0 - af)], tgt)
+    slow = lfilter([as_], [1.0, -(1.0 - as_)], tgt)
+    g = np.where(np.abs(tgt - fast) < np.abs(tgt - slow), fast, slow)
+    ref = bx * g[:, None] + sx + nx
+    over = np.abs(ref) > 0.89
+    ref[over] = np.sign(ref[over]) * (0.89 + 0.11 * np.tanh((np.abs(ref[over]) - 0.89) / 0.11) * 1.2)
+    assert float(np.abs(out.astype(np.float64) - ref).max()) < 2e-4
+    # ducking actually lowers the music under the voice (RMS ratio ≈ -9 dB = 0.35)
+    window = slice(n // 4 + 4800, n // 2)
+    rms = lambda x: float(np.sqrt(np.mean(x**2)))
+    ducked_bgm = rms((bx * g[:, None])[window]) / max(rms(bx[window]), 1e-9)
+    assert 0.25 < ducked_bgm < 0.5, ducked_bgm

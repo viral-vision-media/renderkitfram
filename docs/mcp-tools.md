@@ -4,26 +4,55 @@
 (JSON-RPC 2.0, one message per POST; notifications answered `202`; `GET` → 405; `DELETE` ends a session) ·
 **Protocol versions:** `2025-06-18`, `2025-03-26`, `2024-11-05` · **Auth:** `Authorization: Bearer rkf_agent_…`.
 
-All results are returned both as text (`content[0].text`, pretty JSON) and `structuredContent`. Errors come back as
-`isError: true` with `{ error: { code, message, retryable, docsUrl?, details? } }` — the same taxonomy the HTTP API uses.
+**54 tools.** Every result is returned both as text (`content[0].text`, pretty JSON) and `structuredContent`. Errors come
+back as `isError: true` with `{ error: { code, message, retryable, docsUrl?, details? } }` — the same taxonomy the HTTP
+API uses. Catalogue tools (`list_*`, `describe_*`, `get_manifest_schema`) are read-only and need only `jobs:read`.
 
 ## Typical flow
 
 ```text
-list_capabilities → create_video → get_job_status (poll) → get_video / get_artifacts → publish_video
+list_capabilities → (optional: list_scene_kinds / describe_scene / list_instruments / list_sfx_kinds / list_voices)
+create_video → get_job_status (poll) → get_video / get_artifacts → publish_video
 ```
 
-## Discovery
+For many videos at once: `create_video_batch` → `get_queue_stats` / `list_jobs`. For a time estimate: `estimate_render`.
+
+## Creative control in one call (`create_video`)
+
+`create_video` accepts a complete direction. Everything is optional; the planner fills whatever is omitted from the
+brief. Nothing is pre-built: palettes are generated from the brief (contrast-checked), the score is composed per film,
+every sound is synthesised from numeric parameters, and every scene is drawn for that frame.
+
+| Input | What it gives you |
+|---|---|
+| `title`, `brief`, `durationSeconds` (1–1800, default 15), `fps` (default 60; 24/25/30/50 only when asked), `aspectRatios` (1–4 of `16:9`,`9:16`,`1:1`,`4:5`,`16:9@4k` or `{width,height}`) | The film's length, formats and source text. The scene slate, chapters, score and SFX scale with the duration. |
+| `scenes[]` (≤ 2000) | Explicit scenes — the full creative path. Each: `kind` (60 kinds, see `list_scene_kinds`), `title`, `subtitle`, `body`, `visual` (free object documented per kind), `durationSeconds`, `transitionIn` / `transition` (`{ type, direction, color, durationFrames }`), `align`, `seed`, `customHtml` / `customCss` / `customJs`, `libs`. Unknown kinds are rejected with the nearest valid names. |
+| `customJs` on a `custom` scene | `function (frame, ctx) { … }` drawing on a full-screen canvas. `ctx`: `scene, localFrame, frame, progress, W, H, FPS, palette, canvas, ctx, el, rng (seeded), state, audio (level/band/beat/bpm), ease, lib(name)` — `lib("d3")`, `lib("three")`, `lib("echarts")`, `lib("katex")`, `lib("hljs")`, `lib("matter")`, `lib("rough")`, `lib("zdog")`, `lib("chroma")`, `lib("noise")` when listed in `libs`. |
+| `customHtml` + `data-rkf-anim` | Declarative HTML animation (`data-rkf-anim`, `-delay`, `-duration`, `-stagger`), `{{title}}` / `{{body}}` templating. |
+| `bgm` | Multi-track score: `mood`, `tracks[] { instrument, gainDb, pan, octave? }`, `instruments { lead, pad, arp, bass, pluck… }`, `mode`, `progression`, `drumStyle`, `bassStyle`, `density`, `humanize`, `leadRegister`, `seed`, `bpm`. 41 instruments × 12 drum styles. |
+| `sfx[]` | Sound-design cues merged with the auto cues: `{ kind, atSeconds | frame | sceneId, durationSeconds, volumeDb, pan, reason, design }`. 64 kinds; `design` = `{ pitchSemitones, drive, reverb, tailSeconds, reverse, lowCutHz, brightnessDb, intensity, keepDuration }`. |
+| `narration` | Voice direction: `style` (`natural`, `warm`, `bright`, `crisp`, `intimate`, `broadcast`, `story`, `energetic`), `voice` (54 Kokoro voices), `language`, `speed`, `pitchSemitones`, `gainDb`, `lowCutHz`, `presenceDb`, `airDb`, `compressDb`, `deEssDb`, `roomReverb`, `stereoWidth`, `provider` (`auto` | `kokoro` | `espeak` | `piper` | `none`), `segments[] { sceneId | atSeconds, durationSeconds, text, voice, speed, pitchSemitones, gainDb }`, `generateSubtitles`, `burnIn`. |
+| `narrationScript` (≤ 40 000 chars) | Voice-over text shared proportionally across the whole film (≈150 words per minute of film). Films without a script speak each piece of scene copy once. |
+| `palette` (`{primary,secondary,accent,background,text,muted}`), `styleParams`, `typography`, `visualSystem`, `style` | Explicit look. Omit the palette to get a generated one. |
+| `render` | `maxParallelPages` (0–8, default 2), `encoderPreset` (`ultrafast`…`slow`, default `veryfast`), `encoderCrf` (16–30, default 20), `encoderThreads` (0 = auto), `screenshotMode` (`cdp` | `screenshot`; `cdp` is ~10 % faster), `audioReactive` (default true — the score is analysed per frame so scenes can react to it). |
+| `manifestPatch` | Deep-merge into the final manifest (`ui`, `audio.master`, `output`, …) — the escape hatch for any parameter. The patched manifest is validated (scenes must tile the timeline exactly). |
+| `priority`, `projectId`, `idempotencyKey`, `autoExecute` (default true), `publishToGithubRelease` (default true; `false` → artefacts stay on the worker and are reported with `localPath`), `publishToGallery`, `voiceoverEnabled`, `voice`, `language`, `burnInCaptions`, `bgmEnabled`, `bgmMood`, `bgmSource` (`procedural` | `supercollider` | `csound` | `faust` | `external_url`), `bgmUrl`, `sfxEnabled`, `script`, `genre`, `topic`, `brandText` | Job and legacy controls. |
+
+## Discovery & catalogue
 
 | Tool | Scope | Description |
 |---|---|---|
 | `health_check` | any | Gateway health, executor mode, **Instabox availability incl. the card-required block and dashboard URL**, online workers, platform standards. |
-| `list_capabilities` / `get_capabilities` | any | Scene components (19), visual systems (9), genres, BGM moods (8), SFX kinds (18), narration providers, aspect profiles, FPS policy, runtime plugin status. |
-| `list_video_capabilities` | any | Renderer, codec, profiles, transitions, long-form features, QC checks. |
-| `list_audio_capabilities` | any | BGM moods/sources, SFX kinds, narration providers, mastering chain. |
+| `list_capabilities` / `get_capabilities` / `list_video_capabilities` / `list_audio_capabilities` | any | Scene kinds (60), visual systems (9), genres, BGM moods (8), drum/bass styles, SFX kinds (64) + design stage, narration providers + voice styles, aspect profiles, FPS policy, runtime plugin status. |
+| `list_scene_kinds` | `jobs:read` | Every scene kind with description, parameters and the vendor libraries it needs. Pass `kind` for one kind's full documentation (params, usage example, related kinds). |
+| `describe_scene` | `jobs:read` | Documentation for one scene kind — fuzzy match (`three_scene`, `mindmap`, `glsl`…). |
+| `list_instruments` | `jobs:read` | 41 instruments (family, MIDI range, tags, description), 36 drum voices, 12 drum styles, 12 bass styles, mood roles. |
+| `list_sfx_kinds` | `jobs:read` | 64 synthesised kinds with defaults, the 9 design parameters and their ranges. |
+| `list_voices` | `jobs:read` | 54 Kokoro voices, languages, 8 voice-direction styles and parameters. |
+| `list_moods` / `list_transitions` | `jobs:read` | 8 moods with their style profiles; 22 transition types with parameters. |
+| `get_manifest_schema` | `jobs:read` | Full JSON Schema of the production manifest (what `manifestPatch` accepts). |
 | `list_plugins` | any | Plugin catalogue across the 10 categories (`category` filter) with runtime status from the latest worker heartbeat. |
-| `get_render_profiles` | any | Profiles (`fps` default 60) with resolution, layout mode, bitrate, samples per frame. |
-| `list_visual_systems` | any | The nine visual systems, palettes and bundled fonts. |
+| `get_render_profiles` / `list_visual_systems` | any | Profiles (`fps` default 60) with resolution, layout mode, bitrate, samples per frame; the nine visual systems. |
 
 ## Projects & storyboards
 
@@ -39,13 +68,16 @@ list_capabilities → create_video → get_job_status (poll) → get_video / get
 
 | Tool | Scope | Description |
 |---|---|---|
-| `create_video` (aliases `submit_video_job`, `render_video`) | `jobs:write` | Plans + submits a job. Key inputs: `title`, `brief`, `durationSeconds` (1–1800), `fps` (default 60), `aspectRatios` (1–4 of `16:9`,`9:16`,`1:1`,`4:5`,`16:9@4k` or `{width,height}`), `scenes[]`, `script`, `narrationScript`, `voiceoverEnabled`, `voice`, `language`, `burnInCaptions`, `bgmEnabled`, `bgmMood`, `bgmSource`, `sfxEnabled`, `visualSystem`, `priority`, `projectId`, `idempotencyKey`, `autoExecute` (default true), `publishToGithubRelease` (default true), `publishToGallery`. Returns the job + storyboard + executor outlook. |
+| `create_video` (aliases `submit_video_job`, `render_video`) | `jobs:write` | Plans + submits a job (see the creative-control table). Returns the job + storyboard + executor outlook + `estimatedSeconds`. |
+| `create_video_batch` | `jobs:write` | `{ jobs[] (≤ 100 per call, each a full `create_video` input), stopOnError? }` → hundreds of videos with repeated calls (idempotency keys make repeats safe). Each queued job's deadline grows with its position, so a big order never expires in the queue. Returns `created, failed[], jobs[], queuedMessages`, and `resumeAtIndex` if the Worker's per-invocation request budget is reached. |
+| `get_queue_stats` | `jobs:read` | Jobs by status, queued/running lists, online workers and capacity, measured throughput, ETA for the backlog, Instabox status. |
+| `estimate_render` | `jobs:read` | `{ durationSeconds, aspectRatios?, fps? }` → frames, render/audio/assemble seconds from the farm's measured throughput. |
 | `render_preview` | `jobs:write` | ≤15 s single-aspect preview of a brief. |
 | `export_video_formats` | `jobs:write` | Extra aspect ratios of an existing project from the same brief. |
-| `get_job` | any | Full record: progress, QC per profile, artifacts, error, stage history, optional manifest/scene/log detail. |
+| `get_job` | any | Full record: progress, QC per profile, artifacts (with `localPath` when unpublished), error, stage history, optional manifest/scene/log detail. |
 | `get_job_status` | any | Lightweight polling view with `nextActions`. |
 | `get_job_result` / `get_video` | any | `ready: true` once finished; videos with QC, thumbnails, release and gallery URLs. |
-| `get_artifacts` | any | Every artifact with public URL, size and SHA-256. |
+| `get_artifacts` | any | Every artifact with public URL, size and SHA-256. A film over 95 MiB (the 100 MiB outbound request limit of a Worker) has `storageBackend: "github_release_parts"` and its `url` is the gateway's `/files/{jobId}/{filename}` — one contiguous file, HTTP Range supported. |
 | `get_render_logs` | any | Chronological event log of the render. |
 | `list_jobs` | any | `limit?, status?, projectId?`. |
 | `cancel_job` | `jobs:cancel` | Queued → cancelled at once; running → cancel flag the worker honours (sandbox stopped when needed). |
@@ -70,7 +102,11 @@ list_capabilities → create_video → get_job_status (poll) → get_video / get
 | `revoke_worker` | admin | Revokes a worker key; its running jobs are requeued from checkpoints. |
 | `admin_create_agent` | admin | Creates an API agent (`scopes`, `maxConcurrentJobs`, `ratePerMinute`, `isAdmin`, `tenantId`); key returned **once**. |
 | `admin_list_agents` | admin | Agents with key prefixes only. |
+| `admin_update_agent` | admin | Change an agent's `name`, `scopes`, `maxConcurrentJobs` (1–200), `ratePerMinute` (1–1200), `isAdmin`. |
 | `admin_revoke_agent` | admin | Revokes an agent key immediately. |
+| `set_executor_mode` | admin | Where jobs run: `auto` (Instabox when available, else self-hosted workers), `instabox`, `external`. |
+| `instabox_list_endpoints` | `workers:read` | The registry of Instabox REST v1 endpoints this integration knows (`infrastructure/instabox/endpoints.json`). Add an entry there and it becomes callable — no gateway code. |
+| `instabox_api` | admin | Call a registered endpoint by `id` (`pathParams`, `body`, `query`, `confirmDelete: "true"` for deletes). Only documented endpoints are reachable; results are redacted; secrets never leave the gateway. |
 | `get_usage` | `workers:read` | Live Instabox usage/limits and control-plane usage (jobs by status, frames rendered, release bytes). |
 
 ## Error codes an agent should handle
@@ -83,5 +119,5 @@ list_capabilities → create_video → get_job_status (poll) → get_video / get
 | `QUEUE_TIMEOUT` | Job waited past its deadline | `retry_job` |
 | `QC_FAILED` | Output failed strict QC (not published) | Inspect `get_job` → `qc`, adjust the brief |
 | `RATE_LIMITED` | Concurrency or requests/minute limit | Wait, then `retry_job` / retry the call |
-| `VALIDATION_ERROR` | Invalid input | Fix the arguments |
+| `VALIDATION_ERROR` | Invalid input (unknown scene/SFX kinds name the nearest valid options) | Fix the arguments |
 | `CONFLICT` | Illegal transition (e.g. cancel a COMPLETED job) | Check `get_job_status` |

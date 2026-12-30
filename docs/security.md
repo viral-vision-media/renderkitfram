@@ -46,7 +46,15 @@ Rules applied throughout:
   machine after the configured `deleteAfterSeconds` when set.
 - Generated scene code runs inside Chromium with **no network access** (fonts bundled as data URIs, no fetches);
   embedded JSON escapes `<` to avoid script injection in the composition.
-- CI runs typecheck, Vitest, pytest (real Chromium renders) and the secret scan on every push/PR.
+- The JS libraries available to generative scenes (three.js, d3, ECharts, KaTeX, highlight.js, matter-js,
+  rough.js, Zdog, chroma.js, simplex-noise) are **vendored at pinned versions** (`engines/renderkitfram_engine/vendor`,
+  licence texts in `assets/vendor/LICENSES.md`) and rebuilt deterministically by a pinned esbuild — CI fails on any
+  diff between the committed bundles and a fresh build, so a tampered bundle cannot pass review unnoticed. They are
+  loaded from the Worker bundle only when a manifest lists them (`libs`), never from a CDN at render time.
+- `customJs` from an agent runs inside the render page only (a per-job Chromium profile, no network, worker-side);
+  it cannot reach gateway credentials, which never leave the Worker.
+- CI runs typecheck, Vitest, catalogue sync (`--check`), vendor rebuild diff, pytest (real Chromium renders) and the
+  secret scan on every push/PR.
 
 ## Reporting
 

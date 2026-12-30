@@ -11,13 +11,15 @@ from .. import SAMPLE_RATE as SR
 from ..manifest import ProductionManifest
 from .adapters import adapter_status, dispatch_bgm
 from .bgm import MOODS, compose_bgm, resolve_mood
-from .mixer import measure_loudness, measure_silence, mix_stems, normalize_loudness
+from .mixer import analyze_score, measure_loudness, measure_silence, mix_stems, normalize_loudness
 from .narration import choose_provider, ensure_kokoro_model, provider_availability, synthesize_narration
 from .sfx import DEFAULT_DURATIONS, SFX_KINDS, resolve_kind, synthesize_sfx
+from .sfxdesign import DESIGN_DEFAULT, DESIGN_DOC, DESIGN_RANGES, NEW_KINDS, all_kinds, catalogue as sfx_catalogue, resolve_any, synthesize_designed
+from .voicefx import STYLE_PARAMS as VOICE_STYLES, PARAM_BOUNDS as VOICE_PARAM_BOUNDS, style_catalogue as voice_style_catalogue
 
 __all__ = [
-    "MOODS", "SFX_KINDS", "DEFAULT_DURATIONS", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt", "ensure_kokoro_model",
-    "mix_master_audio", "measure_loudness", "measure_silence", "adapter_status", "provider_availability",
+    "MOODS", "SFX_KINDS", "NEW_KINDS", "DEFAULT_DURATIONS", "DESIGN_DOC", "all_kinds", "sfx_catalogue", "VOICE_STYLES", "voice_style_catalogue", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt", "ensure_kokoro_model",
+    "mix_master_audio", "measure_loudness", "measure_silence", "analyze_score", "adapter_status", "provider_availability",
 ]
 
 
@@ -70,23 +72,33 @@ def synthesize_sfx_stem(manifest: ProductionManifest, out_wav: Path) -> dict:
     out_wav.parent.mkdir(parents=True, exist_ok=True)
     n = manifest.totalFrames * manifest.samples_per_frame
     spf = manifest.samples_per_frame
-    bus = np.zeros((n, 2), dtype=np.float64)
+    bus = np.zeros((n, 2), dtype=np.float32)  # float32 bus keeps long films small in RAM
     rendered: list[dict] = []
+    unknown: list[str] = []
     for idx, cue in enumerate(manifest.audio.sfx):
         start = int(cue.frame) * spf
         if start >= n:
             continue
-        kind = resolve_kind(cue.kind)
-        clip = synthesize_sfx(kind, cue.durationSeconds, seed=int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17, pan=cue.pan)
-        clip *= 10 ** (cue.volumeDb / 20)
+        kind = resolve_any(cue.kind)
+        if kind is None:
+            unknown.append(str(cue.kind))
+            kind = "whoosh"
+        clip = synthesize_designed(kind, float(cue.durationSeconds), seed=int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17, pan=cue.pan, design=cue.design)
+        clip = clip * 10 ** (cue.volumeDb / 20)
         end = min(n, start + len(clip))
         bus[start:end] += clip[: end - start]
-        rendered.append({"id": cue.id, "kind": kind, "frame": cue.frame, "reason": cue.reason})
+        item = {"id": cue.id, "kind": kind, "frame": cue.frame, "reason": cue.reason}
+        if cue.design:
+            item["design"] = {k: v for k, v in cue.design.items()}
+        rendered.append(item)
     peak = float(np.max(np.abs(bus))) if n else 0.0
     if peak > 0.92:
         bus = bus / peak * 0.92
     sf.write(str(out_wav), bus.astype(np.float32), SR)
-    return {"cues": len(rendered), "kinds": sorted({r["kind"] for r in rendered}), "items": rendered[:40]}
+    out = {"cues": len(rendered), "kinds": sorted({r["kind"] for r in rendered}), "items": rendered[:60], "librarySize": len(all_kinds())}
+    if unknown:
+        out["unknownKinds"] = sorted(set(unknown))
+    return out
 
 
 def synthesize_narration_and_srt(manifest: ProductionManifest, out_wav: Path, out_srt: Path, tmp_dir: Path | None = None):

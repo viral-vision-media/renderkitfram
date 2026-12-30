@@ -27,18 +27,12 @@ export interface AspectRatioProfile {
   description: string;
 }
 
-export type SceneKind =
-  | "kinetic_title" | "headline_statement" | "typewriter" | "lower_third" | "bullet_list" | "chapter_card"
-  | "data_infographic" | "big_stat" | "animated_chart" | "process_diagram" | "timeline_flow" | "split_comparison"
-  | "editorial_quote" | "particle_cosmos" | "geometric_morph" | "wave_visualizer" | "parallax_scene" | "outro_cta" | "custom";
-export const SCENE_KINDS: SceneKind[] = [
-  "kinetic_title", "headline_statement", "typewriter", "lower_third", "bullet_list", "chapter_card", "data_infographic", "big_stat",
-  "animated_chart", "process_diagram", "timeline_flow", "split_comparison", "editorial_quote", "particle_cosmos", "geometric_morph",
-  "wave_visualizer", "parallax_scene", "outro_cta", "custom",
-];
+/** Scene kinds come from the generated engine catalogue (59 generative kinds in this build; see list_scene_kinds). */
+export type SceneKind = string;
 export type VisualSystem = "aurora" | "paper" | "blueprint" | "cinema" | "neon" | "minimal" | "organic" | "mono" | "gradient_mesh";
-export const VISUAL_SYSTEMS: VisualSystem[] = ["aurora", "paper", "blueprint", "cinema", "neon", "minimal", "organic", "mono", "gradient_mesh"];
-export type TransitionType = "fade" | "wipe_left" | "wipe_right" | "wipe_up" | "zoom_through" | "morph_glow" | "cut" | "slide_push" | "iris";
+export type TransitionType = string;
+/** Parametrized transition: type + direction / colour / intensity / scale / blur amount / axis. */
+export interface TransitionSpec { type: TransitionType; durationFrames?: number; direction?: "left" | "right" | "up" | "down" | "in" | "out"; color?: string; intensity?: number; scale?: number; amount?: number; axis?: "x" | "y"; softness?: number }
 
 export interface ColorPalette {
   name: string; background: string; surface: string; primary: string; secondary: string; accent: string; text: string; muted: string;
@@ -49,7 +43,7 @@ export interface TypographyConfig {
   display: string; body: string; mono: string; displayWeight: number; bodyWeight: number; scale: number; letterSpacingEm: number;
 }
 
-export interface StyleSpec { visualSystem: VisualSystem; motionIntensity: number; grain: boolean; vignette: boolean; letterbox: boolean; }
+export interface StyleSpec { visualSystem: VisualSystem | string; motionIntensity: number; grain: boolean; vignette: boolean; letterbox: boolean; audioReactivity?: number; /** extra generative style parameters pass through to the runtime */ [key: string]: unknown; }
 
 export interface UiSpec { showHud: boolean; showProgress: boolean; timecode: boolean; brandText?: string; watermark?: string; }
 
@@ -62,6 +56,8 @@ export interface SceneVisual {
   attribution?: string; left?: Record<string, unknown>; right?: Record<string, unknown>;
   statLabel?: string; statValue?: number; statUnit?: string; statPrefix?: string;
   keywords?: string[]; ctaText?: string; particleCount?: number; shape?: string; accentColor?: string; image?: string; speed?: number;
+  /** every generative kind reads its own parameters from here (see the scene kind documentation) */
+  [key: string]: unknown;
 }
 
 export interface SceneLayoutHints { align?: "center" | "left" | "right" | "top" | "bottom"; density?: "compact" | "normal" | "airy"; emphasis?: "title" | "body" | "visual"; }
@@ -69,49 +65,55 @@ export interface SceneLayoutHints { align?: "center" | "left" | "right" | "top" 
 export interface SceneSpec {
   id: string; index: number; kind: SceneKind; title: string; subtitle?: string; body?: string;
   startFrame: number; durationFrames: number; endFrame: number;
-  transitionIn: TransitionType; transitionDurationFrames: number; energy: number; seed: number;
+  transitionIn: TransitionType; transition?: TransitionSpec | string; transitionDurationFrames: number; energy: number; seed: number;
   visual?: SceneVisual; narration?: string; layout?: SceneLayoutHints; brandText?: string;
-  customHtml?: string; customCss?: string; customJs?: string;
+  customHtml?: string; customCss?: string; customJs?: string; libs?: string[];
 }
 
-export type BgmMood =
-  | "cinematic_ambient" | "electronic_pulse" | "corporate_clean" | "warm_inspirational" | "dark_tension"
-  | "playful_tech" | "lofi_study" | "epic_trailer";
-export const BGM_MOODS: BgmMood[] = ["cinematic_ambient", "electronic_pulse", "corporate_clean", "warm_inspirational", "dark_tension", "playful_tech", "lofi_study", "epic_trailer"];
+export type BgmMood = string; // see BGM_MOODS in the engine catalogue
+
+/** Extra BGM voice: a named instrument at gain/pan, optionally octave-shifted (layered on top of the arrangement roles). */
+export interface BgmTrackSpec { instrument: string; gainDb?: number; pan?: number; octaves?: number }
 
 export interface BgmSpec {
   enabled: boolean; mood: BgmMood; bpm: number; key: string; volumeDb: number; fadeInSeconds: number; fadeOutSeconds: number;
   duckUnderVoiceDb: number; source: "auto" | "procedural" | "supercollider" | "csound" | "faust" | "external_url"; externalUrl?: string;
   introSeconds: number; outroSeconds: number; intensityCurve?: number[];
+  /** multi-track arrangement controls (procedural composer): role → instrument override, extra layers, mode, chord progression, grooves, density, humanisation */
+  instruments?: Record<string, string>; tracks?: BgmTrackSpec[]; mode?: string; progression?: number[][]; drumStyle?: string; bassStyle?: string;
+  density?: number; humanize?: boolean; leadRegister?: number; seed?: number;
 }
 
-export type SfxKind =
-  | "impact" | "cinematic_hit" | "sub_drop" | "whoosh" | "swipe" | "riser" | "transition_sweep" | "reveal_chime" | "success_chime"
-  | "sparkle" | "ui_click" | "pop" | "typewriter_key" | "ambient_pad" | "heartbeat" | "glitch" | "riser_reverse" | "boom_soft";
-export const SFX_KINDS: SfxKind[] = [
-  "impact", "cinematic_hit", "sub_drop", "whoosh", "swipe", "riser", "transition_sweep", "reveal_chime", "success_chime", "sparkle",
-  "ui_click", "pop", "typewriter_key", "ambient_pad", "heartbeat", "glitch", "riser_reverse", "boom_soft",
-];
+export type SfxKind = string; // see SFX_KINDS / SFX_DESIGN in the engine catalogue
+/** Sound-design stage: every cue can be sculpted (pitch, brightness, drive, reverse, reverb, intensity, low cut, tail). */
+export interface SfxDesign { pitchSemitones?: number; brightnessDb?: number; drive?: number; reverse?: boolean; reverb?: number; intensity?: number; keepDuration?: boolean; lowCutHz?: number; tailSeconds?: number }
 
-export interface SfxCue { id: string; kind: SfxKind; frame: number; timestampSeconds: number; durationSeconds: number; volumeDb: number; reason: string; sceneId?: string; pan?: number; }
+export interface SfxCue { id: string; kind: SfxKind; frame: number; timestampSeconds: number; durationSeconds: number; volumeDb: number; reason: string; sceneId?: string; pan?: number; design?: SfxDesign }
 
-export interface NarrationSegment { id: string; sceneId: string; text: string; startFrame: number; endFrame: number; voice: string; speed: number; pauseAfterSeconds: number; }
+export interface NarrationSegment { id: string; sceneId: string; text: string; startFrame: number; endFrame: number; voice: string; speed: number; pauseAfterSeconds: number; pitchSemitones?: number; gainDb?: number }
 
-export interface NarrationConfig { enabled: boolean; provider: "auto" | "kokoro" | "espeak" | "piper" | "none"; voice: string; language: string; segments: NarrationSegment[]; generateSubtitles: boolean; burnIn: boolean; }
+export interface NarrationConfig {
+  enabled: boolean; provider: "auto" | "kokoro" | "espeak" | "piper" | "none"; voice: string; language: string; segments: NarrationSegment[]; generateSubtitles: boolean; burnIn: boolean;
+  /** voice direction: a style name and/or explicit EQ / compression / room values (explicit values win) */
+  style?: string; pitchSemitones?: number; speed?: number; lowCutHz?: number | null; presenceDb?: number | null; airDb?: number | null; compressDb?: number | null; deEssDb?: number | null; roomReverb?: number | null; stereoWidth?: number | null;
+}
 
 export interface MasterSpec { targetLufs: number; truePeakDb: number; normalize: boolean; sfxPriorityDb: number; }
 
-export interface AudioSpec { sampleRate: typeof LOCKED_SAMPLE_RATE; channels: 2; bgm: BgmSpec; sfx: SfxCue[]; narration: NarrationConfig; master: MasterSpec; }
+export interface AudioSpec { sampleRate: typeof LOCKED_SAMPLE_RATE; channels: 2; bgm: BgmSpec; sfx: SfxCue[]; narration: NarrationConfig; master: MasterSpec; analysis?: Record<string, unknown> | null; }
 
 export interface OutputConfig {
   format: "mp4"; generateThumbnail: boolean; generatePreview: boolean; previewDurationSeconds: number; preserveStems: boolean;
   publishToGithubRelease: boolean; publishToGallery: boolean; generateQaFrames: boolean; subtitlesFormat: string[]; thumbnailSeconds?: number;
 }
 
-export interface RenderConfig { chunkDurationSeconds: number; maxParallelBrowsers: number; jpegQuality: number; deviceScaleFactor: number; maxMemoryMiB: number; }
+export interface RenderConfig {
+  chunkDurationSeconds: number; maxParallelBrowsers: number; jpegQuality: number; deviceScaleFactor: number; maxMemoryMiB: number;
+  maxParallelPages?: number; encoderPreset?: string; encoderCrf?: number; encoderThreads?: number; screenshotMode?: "cdp" | "playwright"; audioReactive?: boolean;
+}
 
 export interface ProductionManifest {
-  schemaVersion: string; projectId: string; title: string; brief: string; topic: string; genre: string;
+  schemaVersion: string; projectId: string; title: string; brief: string; topic: string; genre: string; libs?: string[];
   style: StyleSpec; durationSeconds: number; totalFrames: number; totalAudioSamples: number; fps: number;
   palette: ColorPalette; typography: TypographyConfig; ui: UiSpec;
   profiles: AspectRatioProfile[]; scenes: SceneSpec[]; audio: AudioSpec; output: OutputConfig; render: RenderConfig;
@@ -130,7 +132,11 @@ export interface JobProgress {
 export interface ArtifactRecord {
   id: string; jobId: string; kind: "video" | "thumbnail" | "preview" | "audio_master" | "audio_stem" | "subtitles" | "manifest" | "qc_report" | "logs" | "qa_sheet";
   profileId?: string; filename: string; mimeType: string; sizeBytes: number; sha256: string; url?: string;
-  storageBackend: "github_release" | "r2" | "instabox" | "local"; createdAt: string;
+  storageBackend: "github_release" | "github_release_parts" | "r2" | "instabox" | "local"; createdAt: string;
+  /** Worker-side path of an unpublished artefact (`publishToGithubRelease:false`, storageBackend "local"). */
+  localPath?: string;
+  /** Structured details, e.g. the release parts of a film stored in parts (`{ parts: [{ id, name, size }], releaseTag, releaseId }`). */
+  meta?: Record<string, unknown>;
 }
 
 export interface QcReport {

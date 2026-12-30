@@ -1,0 +1,4979 @@
+{
+  "bassStyles": {
+    "boom_bap": [
+      "root_syncopated",
+      "walking",
+      "root_pulse"
+    ],
+    "boom_bap_light": [
+      "root_syncopated",
+      "root_eighths"
+    ],
+    "cinematic": [
+      "sustained",
+      "root_pulse"
+    ],
+    "epic": [
+      "root_eighths",
+      "octave_bounce",
+      "sustained"
+    ],
+    "four_on_floor": [
+      "octave_bounce",
+      "root_eighths",
+      "sustained"
+    ],
+    "four_on_floor_soft": [
+      "root_eighths",
+      "sustained"
+    ],
+    "half_time": [
+      "root_syncopated",
+      "sustained"
+    ],
+    "jazz_brushes": [
+      "walking"
+    ],
+    "latin": [
+      "root_syncopated",
+      "root_eighths"
+    ],
+    "rock": [
+      "root_eighths",
+      "octave_bounce"
+    ],
+    "soft_kit": [
+      "root_pulse",
+      "sustained",
+      "walking"
+    ],
+    "trap": [
+      "root_syncopated",
+      "octave_bounce"
+    ]
+  },
+  "drumStyles": {
+    "boom_bap": {
+      "gains": {
+        "hat_closed": -12,
+        "hat_open": -16,
+        "kick": -7,
+        "snare": -8
+      },
+      "pattern": "boombap"
+    },
+    "boom_bap_light": {
+      "gains": {
+        "hat_closed": -12,
+        "kick": -8,
+        "snare_soft": -13,
+        "woodblock": -17
+      },
+      "pattern": "boombap"
+    },
+    "cinematic": {
+      "gains": {
+        "hat_closed": -22,
+        "kick_soft": -9,
+        "taiko": -9,
+        "timpani": -11
+      },
+      "pattern": "cinematic"
+    },
+    "epic": {
+      "gains": {
+        "crash": -13,
+        "hat_closed": -14,
+        "kick": -6,
+        "snare": -10,
+        "taiko": -7,
+        "timpani": -12
+      },
+      "pattern": "epic"
+    },
+    "four_on_floor": {
+      "gains": {
+        "clap": -11,
+        "hat_closed": -16,
+        "hat_open": -14,
+        "kick": -6,
+        "snare": -30
+      },
+      "pattern": "house"
+    },
+    "four_on_floor_soft": {
+      "gains": {
+        "hat_closed": -14,
+        "kick": -8,
+        "shaker": -16,
+        "snare_soft": -15
+      },
+      "pattern": "pop"
+    },
+    "half_time": {
+      "gains": {
+        "hat_closed": -13,
+        "hat_open": -16,
+        "kick": -6,
+        "snare": -8
+      },
+      "pattern": "halftime"
+    },
+    "jazz_brushes": {
+      "gains": {
+        "hat_pedal": -20,
+        "kick_soft": -14,
+        "ride": -9,
+        "snare_soft": -12
+      },
+      "pattern": "jazz"
+    },
+    "latin": {
+      "gains": {
+        "bongo_hi": -12,
+        "clap": -12,
+        "conga_hi": -10,
+        "conga_mid": -11,
+        "guiro": -14,
+        "kick_soft": -10,
+        "shaker": -13
+      },
+      "pattern": "latin"
+    },
+    "rock": {
+      "gains": {
+        "crash": -15,
+        "hat_closed": -12,
+        "kick": -6,
+        "ride": -16,
+        "snare": -7
+      },
+      "pattern": "rock"
+    },
+    "soft_kit": {
+      "gains": {
+        "hat_closed": -15,
+        "kick_soft": -10,
+        "ride": -18,
+        "shaker": -14,
+        "snare_soft": -14
+      },
+      "pattern": "pop"
+    },
+    "trap": {
+      "gains": {
+        "hat_closed": -12,
+        "hat_open": -16,
+        "hat_pedal": -18,
+        "kick_808": -5,
+        "snare": -8
+      },
+      "pattern": "trap"
+    }
+  },
+  "drums": [
+    {
+      "description": "Punchy kick: 160→45 Hz membrane sweep with click",
+      "family": "kick",
+      "name": "kick"
+    },
+    {
+      "description": "Soft round kick for lofi / acoustic kit",
+      "family": "kick",
+      "name": "kick_soft"
+    },
+    {
+      "description": "Long 808 sub kick with saturation",
+      "family": "kick",
+      "name": "kick_808"
+    },
+    {
+      "description": "Concert timpani: low membrane with partials and soft mallet",
+      "family": "orchestral",
+      "name": "timpani"
+    },
+    {
+      "description": "Deep taiko drum thump with skin",
+      "family": "orchestral",
+      "name": "taiko"
+    },
+    {
+      "description": "High tom",
+      "family": "toms",
+      "name": "tom_hi"
+    },
+    {
+      "description": "Mid tom",
+      "family": "toms",
+      "name": "tom_mid"
+    },
+    {
+      "description": "Floor tom",
+      "family": "toms",
+      "name": "tom_low"
+    },
+    {
+      "description": "High conga with open tone",
+      "family": "hand",
+      "name": "conga_hi"
+    },
+    {
+      "description": "Mid conga",
+      "family": "hand",
+      "name": "conga_mid"
+    },
+    {
+      "description": "Low conga / tumba",
+      "family": "hand",
+      "name": "conga_low"
+    },
+    {
+      "description": "High bongo slap",
+      "family": "hand",
+      "name": "bongo_hi"
+    },
+    {
+      "description": "Low bongo",
+      "family": "hand",
+      "name": "bongo_low"
+    },
+    {
+      "description": "Djembe: slap + bass tone",
+      "family": "hand",
+      "name": "djembe"
+    },
+    {
+      "description": "Tabla: ringing high membrane",
+      "family": "hand",
+      "name": "tabla"
+    },
+    {
+      "description": "Snare: tonal body + wire noise",
+      "family": "snare",
+      "name": "snare"
+    },
+    {
+      "description": "Brush / ghost snare",
+      "family": "snare",
+      "name": "snare_soft"
+    },
+    {
+      "description": "Rim click",
+      "family": "snare",
+      "name": "rimshot"
+    },
+    {
+      "description": "Hand clap: three bursts plus tail",
+      "family": "snare",
+      "name": "clap"
+    },
+    {
+      "description": "Finger snap",
+      "family": "hand",
+      "name": "snap"
+    },
+    {
+      "description": "Foot stomp thud",
+      "family": "hand",
+      "name": "stomp"
+    },
+    {
+      "description": "Closed hi-hat (metallic partials + noise)",
+      "family": "metal",
+      "name": "hat_closed"
+    },
+    {
+      "description": "Pedal hi-hat",
+      "family": "metal",
+      "name": "hat_pedal"
+    },
+    {
+      "description": "Open hi-hat",
+      "family": "metal",
+      "name": "hat_open"
+    },
+    {
+      "description": "Ride cymbal with ping",
+      "family": "metal",
+      "name": "ride"
+    },
+    {
+      "description": "Crash cymbal",
+      "family": "metal",
+      "name": "crash"
+    },
+    {
+      "description": "Reverse-style cymbal swell (crescendo then stop)",
+      "family": "metal",
+      "name": "crash_swell"
+    },
+    {
+      "description": "Small splash cymbal",
+      "family": "metal",
+      "name": "splash"
+    },
+    {
+      "description": "China cymbal (trashy)",
+      "family": "metal",
+      "name": "china"
+    },
+    {
+      "description": "Cowbell",
+      "family": "metal",
+      "name": "cowbell"
+    },
+    {
+      "description": "Wood block",
+      "family": "wood",
+      "name": "woodblock"
+    },
+    {
+      "description": "Güiro scrape",
+      "family": "wood",
+      "name": "guiro"
+    },
+    {
+      "description": "Shaker (asymmetric noise envelope)",
+      "family": "shaker",
+      "name": "shaker"
+    },
+    {
+      "description": "Tambourine with jingles",
+      "family": "shaker",
+      "name": "tambourine"
+    },
+    {
+      "description": "Cabasa rattle",
+      "family": "shaker",
+      "name": "cabasa"
+    },
+    {
+      "description": "Triangle",
+      "family": "metal",
+      "name": "triangle"
+    }
+  ],
+  "engineVersion": "3.0.0",
+  "instruments": [
+    {
+      "delaySend": 0.0,
+      "description": "Concert grand: inharmonic partials, per-partial decay, hammer noise, double-string shimmer",
+      "family": "keys",
+      "name": "grand_piano",
+      "pan": 0.0,
+      "range": [
+        21,
+        108
+      ],
+      "reverbSend": 0.28,
+      "tags": [
+        "acoustic",
+        "melodic",
+        "chords",
+        "solo"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Tine FM piano with soft auto-pan (Rhodes-style)",
+      "family": "keys",
+      "name": "electric_piano",
+      "pan": 0.0,
+      "range": [
+        24,
+        100
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "electric",
+        "melodic",
+        "chords",
+        "lofi"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Round sine keys with a gentle attack (DX-ish)",
+      "family": "keys",
+      "name": "warm_sine_keys",
+      "pan": 0.0,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "soft",
+        "melodic",
+        "chords"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Detuned saw keys through a low-pass (analog poly-synth)",
+      "family": "keys",
+      "name": "synth_keys",
+      "pan": 0.0,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.22,
+      "tags": [
+        "synth",
+        "melodic",
+        "chords"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Drawbar organ with key click",
+      "family": "keys",
+      "name": "organ",
+      "pan": 0.0,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "electric",
+        "sustained",
+        "gospel",
+        "cinematic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Bright plucked harpsichord",
+      "family": "keys",
+      "name": "harpsichord",
+      "pan": 0.1,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "acoustic",
+        "baroque",
+        "plucked"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Bell-like mallet celesta",
+      "family": "keys",
+      "name": "celesta",
+      "pan": 0.15,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "magical",
+        "light",
+        "fantasy"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Delicate music box",
+      "family": "keys",
+      "name": "music_box",
+      "pan": -0.2,
+      "range": [
+        72,
+        108
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "delicate",
+        "childlike"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Section strings: detuned bowed saws with vibrato, bow noise, wide stereo",
+      "family": "strings",
+      "name": "string_ensemble",
+      "pan": 0.0,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "acoustic",
+        "sustained",
+        "cinematic",
+        "warm"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Solo violin with formants and vibrato",
+      "family": "strings",
+      "name": "solo_violin",
+      "pan": 0.0,
+      "range": [
+        55,
+        100
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "acoustic",
+        "melodic",
+        "expressive"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Dark solo cello line",
+      "family": "strings",
+      "name": "cello",
+      "pan": -0.1,
+      "range": [
+        36,
+        76
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "acoustic",
+        "dark",
+        "cinematic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Formant-synthesised choir 'ah' with vibrato",
+      "family": "voices",
+      "name": "choir_aah",
+      "pan": 0.0,
+      "range": [
+        48,
+        84
+      ],
+      "reverbSend": 0.55,
+      "tags": [
+        "vocal",
+        "epic",
+        "cinematic",
+        "ambient"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Concert harp: additive pluck with fast high-partial decay",
+      "family": "pluck",
+      "name": "harp",
+      "pan": 0.1,
+      "range": [
+        24,
+        103
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "acoustic",
+        "arp",
+        "dreamy"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Pizzicato strings (Karplus-Strong)",
+      "family": "pluck",
+      "name": "pizzicato",
+      "pan": 0.0,
+      "range": [
+        36,
+        84
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "acoustic",
+        "rhythmic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Steel-string guitar with body resonance",
+      "family": "pluck",
+      "name": "guitar_acoustic",
+      "pan": 0.0,
+      "range": [
+        40,
+        88
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "acoustic",
+        "folk",
+        "strum"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Electric guitar through a cabinet",
+      "family": "pluck",
+      "name": "guitar_electric",
+      "pan": 0.05,
+      "range": [
+        40,
+        91
+      ],
+      "reverbSend": 0.2,
+      "tags": [
+        "electric",
+        "rock"
+      ]
+    },
+    {
+      "delaySend": 0.15,
+      "description": "Synth pluck with a fast filter decay",
+      "family": "synth",
+      "name": "pluck",
+      "pan": 0.0,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "synth",
+        "arp",
+        "electronic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Hard mallet xylophone",
+      "family": "mallet",
+      "name": "xylophone",
+      "pan": 0.1,
+      "range": [
+        53,
+        108
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "bright",
+        "playful"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Warm wooden marimba",
+      "family": "mallet",
+      "name": "marimba",
+      "pan": -0.1,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "warm",
+        "playful"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Vibraphone with tremolo",
+      "family": "mallet",
+      "name": "vibraphone",
+      "pan": 0.0,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "jazz",
+        "dreamy"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Inharmonic church bell",
+      "family": "mallet",
+      "name": "bell",
+      "pan": 0.0,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.5,
+      "tags": [
+        "sacred",
+        "cinematic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Glass harp: pure ringing partials",
+      "family": "mallet",
+      "name": "glass_harp",
+      "pan": 0.1,
+      "range": [
+        60,
+        108
+      ],
+      "reverbSend": 0.45,
+      "tags": [
+        "crystalline"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Steel pan partials with stick strike",
+      "family": "mallet",
+      "name": "steel_drum",
+      "pan": 0.0,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "tropical",
+        "playful"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Breathy flute with vibrato and chiff",
+      "family": "wind",
+      "name": "flute",
+      "pan": 0.08,
+      "range": [
+        60,
+        96
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "acoustic",
+        "melodic",
+        "air"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Andean pan flute with breath chiff",
+      "family": "wind",
+      "name": "pan_flute",
+      "pan": 0.12,
+      "range": [
+        60,
+        96
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "world",
+        "melodic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Hollow odd-harmonic clarinet",
+      "family": "wind",
+      "name": "clarinet",
+      "pan": -0.1,
+      "range": [
+        50,
+        91
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "acoustic",
+        "woodwind"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Detuned brass with filter sweep and formants",
+      "family": "brass",
+      "name": "brass_section",
+      "pan": 0.0,
+      "range": [
+        40,
+        84
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "epic",
+        "cinematic",
+        "heroic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Round heroic horn",
+      "family": "brass",
+      "name": "french_horn",
+      "pan": -0.1,
+      "range": [
+        34,
+        77
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "cinematic",
+        "heroic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Bright trumpet",
+      "family": "brass",
+      "name": "trumpet",
+      "pan": 0.1,
+      "range": [
+        54,
+        94
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "bright",
+        "jazz",
+        "fanfare"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Upright bass with thump",
+      "family": "bass",
+      "name": "bass_acoustic",
+      "pan": 0.0,
+      "range": [
+        28,
+        64
+      ],
+      "reverbSend": 0.08,
+      "tags": [
+        "acoustic",
+        "jazz",
+        "lofi"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Electric bass with pick-up drive",
+      "family": "bass",
+      "name": "bass_electric",
+      "pan": 0.0,
+      "range": [
+        28,
+        67
+      ],
+      "reverbSend": 0.05,
+      "tags": [
+        "electric",
+        "groove"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Sub sine plus filtered saw",
+      "family": "bass",
+      "name": "synth_bass",
+      "pan": 0.0,
+      "range": [
+        24,
+        64
+      ],
+      "reverbSend": 0.02,
+      "tags": [
+        "synth",
+        "electronic",
+        "deep"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Seven-voice super-saw pad with slow filter drift",
+      "family": "pad",
+      "name": "analog_pad",
+      "pan": 0.0,
+      "range": [
+        24,
+        84
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "synth",
+        "sustained",
+        "wide"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Triangle pad with chorus",
+      "family": "pad",
+      "name": "soft_pad",
+      "pan": 0.0,
+      "range": [
+        24,
+        84
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "soft",
+        "sustained"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "80s PWM ensemble strings",
+      "family": "pad",
+      "name": "strings_synth",
+      "pan": 0.0,
+      "range": [
+        36,
+        84
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "retro",
+        "sustained"
+      ]
+    },
+    {
+      "delaySend": 0.2,
+      "description": "Pulse arpeggiator voice with filter pluck",
+      "family": "synth",
+      "name": "arp_synth",
+      "pan": 0.0,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "electronic",
+        "arp"
+      ]
+    },
+    {
+      "delaySend": 0.2,
+      "description": "Unison saw lead with vibrato",
+      "family": "lead",
+      "name": "saw_lead",
+      "pan": 0.0,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "synth",
+        "melodic",
+        "uplifting"
+      ]
+    },
+    {
+      "delaySend": 0.2,
+      "description": "Clean pulse lead",
+      "family": "lead",
+      "name": "square_lead",
+      "pan": 0.0,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "chip",
+        "melodic",
+        "playful"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Root/fifth drone with slow beating and air",
+      "family": "texture",
+      "name": "drone",
+      "pan": 0.0,
+      "range": [
+        24,
+        60
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "ambient",
+        "dark"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "High sine cluster with tremolo",
+      "family": "texture",
+      "name": "shimmer",
+      "pan": 0.0,
+      "range": [
+        60,
+        96
+      ],
+      "reverbSend": 0.5,
+      "tags": [
+        "ambient",
+        "sparkle"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Key-tuned noise bed (wind / room)",
+      "family": "texture",
+      "name": "air_texture",
+      "pan": 0.0,
+      "range": [
+        24,
+        60
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "ambient",
+        "texture"
+      ]
+    }
+  ],
+  "manifestSchema": {
+    "$defs": {
+      "AspectRatioProfile": {
+        "properties": {
+          "aspectRatio": {
+            "default": "16:9",
+            "title": "Aspectratio",
+            "type": "string"
+          },
+          "audioCodec": {
+            "default": "aac",
+            "title": "Audiocodec",
+            "type": "string"
+          },
+          "bitrateKbps": {
+            "default": 10000,
+            "title": "Bitratekbps",
+            "type": "integer"
+          },
+          "codec": {
+            "default": "h264",
+            "title": "Codec",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "format": {
+            "default": "landscape",
+            "enum": [
+              "landscape",
+              "portrait",
+              "square",
+              "social_portrait",
+              "uhd",
+              "custom"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "fps": {
+            "default": 60,
+            "title": "Fps",
+            "type": "integer"
+          },
+          "height": {
+            "default": 1080,
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "default": "landscape_1080p60",
+            "title": "Id",
+            "type": "string"
+          },
+          "layoutMode": {
+            "default": "wide",
+            "enum": [
+              "wide",
+              "vertical",
+              "square",
+              "tall"
+            ],
+            "title": "Layoutmode",
+            "type": "string"
+          },
+          "pixelFormat": {
+            "default": "yuv420p",
+            "title": "Pixelformat",
+            "type": "string"
+          },
+          "safeMarginPct": {
+            "$ref": "#/$defs/SafeMarginPct"
+          },
+          "sampleRate": {
+            "default": 48000,
+            "title": "Samplerate",
+            "type": "integer"
+          },
+          "width": {
+            "default": 1920,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "title": "AspectRatioProfile",
+        "type": "object"
+      },
+      "AudioSpec": {
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Analysis"
+          },
+          "bgm": {
+            "$ref": "#/$defs/BgmSpec"
+          },
+          "channels": {
+            "const": 2,
+            "default": 2,
+            "title": "Channels",
+            "type": "integer"
+          },
+          "master": {
+            "$ref": "#/$defs/MasterSpec"
+          },
+          "narration": {
+            "$ref": "#/$defs/NarrationConfig"
+          },
+          "sampleRate": {
+            "const": 48000,
+            "default": 48000,
+            "title": "Samplerate",
+            "type": "integer"
+          },
+          "sfx": {
+            "items": {
+              "$ref": "#/$defs/SfxCue"
+            },
+            "title": "Sfx",
+            "type": "array"
+          }
+        },
+        "title": "AudioSpec",
+        "type": "object"
+      },
+      "BgmSpec": {
+        "properties": {
+          "bassStyle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Bassstyle"
+          },
+          "bpm": {
+            "default": 96,
+            "maximum": 200,
+            "minimum": 50,
+            "title": "Bpm",
+            "type": "integer"
+          },
+          "density": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Density"
+          },
+          "drumStyle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Drumstyle"
+          },
+          "duckUnderVoiceDb": {
+            "default": -9.0,
+            "title": "Duckundervoicedb",
+            "type": "number"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "externalUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Externalurl"
+          },
+          "fadeInSeconds": {
+            "default": 0.8,
+            "title": "Fadeinseconds",
+            "type": "number"
+          },
+          "fadeOutSeconds": {
+            "default": 1.2,
+            "title": "Fadeoutseconds",
+            "type": "number"
+          },
+          "humanize": {
+            "default": true,
+            "title": "Humanize",
+            "type": "boolean"
+          },
+          "instruments": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Instruments"
+          },
+          "intensityCurve": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Intensitycurve"
+          },
+          "introSeconds": {
+            "default": 0.0,
+            "title": "Introseconds",
+            "type": "number"
+          },
+          "key": {
+            "default": "Emin",
+            "title": "Key",
+            "type": "string"
+          },
+          "leadRegister": {
+            "anyOf": [
+              {
+                "maximum": 96,
+                "minimum": 48,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Leadregister"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Mode"
+          },
+          "mood": {
+            "default": "cinematic_ambient",
+            "title": "Mood",
+            "type": "string"
+          },
+          "outroSeconds": {
+            "default": 0.0,
+            "title": "Outroseconds",
+            "type": "number"
+          },
+          "progression": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Progression"
+          },
+          "source": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "procedural",
+              "supercollider",
+              "csound",
+              "faust",
+              "external_url"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/$defs/BgmTrackSpec"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "volumeDb": {
+            "default": -10.0,
+            "title": "Volumedb",
+            "type": "number"
+          }
+        },
+        "title": "BgmSpec",
+        "type": "object"
+      },
+      "BgmTrackSpec": {
+        "description": "An extra melodic voice: a named synthesised instrument arpeggiating the chord progression.",
+        "properties": {
+          "gainDb": {
+            "default": -12.0,
+            "title": "Gaindb",
+            "type": "number"
+          },
+          "instrument": {
+            "title": "Instrument",
+            "type": "string"
+          },
+          "octaves": {
+            "default": 0,
+            "title": "Octaves",
+            "type": "integer"
+          },
+          "pan": {
+            "default": 0.0,
+            "title": "Pan",
+            "type": "number"
+          }
+        },
+        "required": [
+          "instrument"
+        ],
+        "title": "BgmTrackSpec",
+        "type": "object"
+      },
+      "ChartSeries": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "name": {
+            "default": "",
+            "title": "Name",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "title": "ChartSeries",
+        "type": "object"
+      },
+      "ChartSpec": {
+        "properties": {
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "kind": {
+            "default": "bar",
+            "enum": [
+              "bar",
+              "line",
+              "donut",
+              "area"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/$defs/ChartSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "valueSuffix": {
+            "default": "",
+            "title": "Valuesuffix",
+            "type": "string"
+          },
+          "yMax": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ymax"
+          }
+        },
+        "title": "ChartSpec",
+        "type": "object"
+      },
+      "MasterSpec": {
+        "properties": {
+          "normalize": {
+            "default": true,
+            "title": "Normalize",
+            "type": "boolean"
+          },
+          "sfxPriorityDb": {
+            "default": 0.0,
+            "title": "Sfxprioritydb",
+            "type": "number"
+          },
+          "targetLufs": {
+            "default": -14.0,
+            "title": "Targetlufs",
+            "type": "number"
+          },
+          "truePeakDb": {
+            "default": -1.5,
+            "title": "Truepeakdb",
+            "type": "number"
+          }
+        },
+        "title": "MasterSpec",
+        "type": "object"
+      },
+      "NarrationConfig": {
+        "properties": {
+          "airDb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Airdb"
+          },
+          "burnIn": {
+            "default": false,
+            "title": "Burnin",
+            "type": "boolean"
+          },
+          "compressDb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Compressdb"
+          },
+          "deEssDb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Deessdb"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "generateSubtitles": {
+            "default": true,
+            "title": "Generatesubtitles",
+            "type": "boolean"
+          },
+          "language": {
+            "default": "en",
+            "title": "Language",
+            "type": "string"
+          },
+          "lowCutHz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lowcuthz"
+          },
+          "pitchSemitones": {
+            "default": 0.0,
+            "title": "Pitchsemitones",
+            "type": "number"
+          },
+          "presenceDb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Presencedb"
+          },
+          "provider": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "kokoro",
+              "espeak",
+              "piper",
+              "none"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "roomReverb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Roomreverb"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/$defs/NarrationSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "speed": {
+            "default": 1.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "stereoWidth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Stereowidth"
+          },
+          "style": {
+            "default": "natural",
+            "title": "Style",
+            "type": "string"
+          },
+          "voice": {
+            "default": "af_heart",
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "title": "NarrationConfig",
+        "type": "object"
+      },
+      "NarrationSegment": {
+        "properties": {
+          "endFrame": {
+            "title": "Endframe",
+            "type": "integer"
+          },
+          "gainDb": {
+            "default": 0.0,
+            "title": "Gaindb",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pauseAfterSeconds": {
+            "default": 0.25,
+            "title": "Pauseafterseconds",
+            "type": "number"
+          },
+          "pitchSemitones": {
+            "default": 0.0,
+            "title": "Pitchsemitones",
+            "type": "number"
+          },
+          "sceneId": {
+            "title": "Sceneid",
+            "type": "string"
+          },
+          "speed": {
+            "default": 1.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "startFrame": {
+            "title": "Startframe",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "voice": {
+            "default": "af_heart",
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sceneId",
+          "text",
+          "startFrame",
+          "endFrame"
+        ],
+        "title": "NarrationSegment",
+        "type": "object"
+      },
+      "OutputConfig": {
+        "properties": {
+          "format": {
+            "const": "mp4",
+            "default": "mp4",
+            "title": "Format",
+            "type": "string"
+          },
+          "generatePreview": {
+            "default": true,
+            "title": "Generatepreview",
+            "type": "boolean"
+          },
+          "generateQaFrames": {
+            "default": true,
+            "title": "Generateqaframes",
+            "type": "boolean"
+          },
+          "generateThumbnail": {
+            "default": true,
+            "title": "Generatethumbnail",
+            "type": "boolean"
+          },
+          "preserveStems": {
+            "default": true,
+            "title": "Preservestems",
+            "type": "boolean"
+          },
+          "previewDurationSeconds": {
+            "default": 5.0,
+            "title": "Previewdurationseconds",
+            "type": "number"
+          },
+          "publishToGallery": {
+            "default": false,
+            "title": "Publishtogallery",
+            "type": "boolean"
+          },
+          "publishToGithubRelease": {
+            "default": false,
+            "title": "Publishtogithubrelease",
+            "type": "boolean"
+          },
+          "subtitlesFormat": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subtitlesformat",
+            "type": "array"
+          },
+          "thumbnailSeconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Thumbnailseconds"
+          }
+        },
+        "title": "OutputConfig",
+        "type": "object"
+      },
+      "RenderConfig": {
+        "additionalProperties": true,
+        "properties": {
+          "audioReactive": {
+            "default": true,
+            "title": "Audioreactive",
+            "type": "boolean"
+          },
+          "chunkDurationSeconds": {
+            "default": 5.0,
+            "maximum": 60.0,
+            "minimum": 0.25,
+            "title": "Chunkdurationseconds",
+            "type": "number"
+          },
+          "deviceScaleFactor": {
+            "default": 1,
+            "title": "Devicescalefactor",
+            "type": "integer"
+          },
+          "encoderCrf": {
+            "default": 20,
+            "maximum": 30,
+            "minimum": 16,
+            "title": "Encodercrf",
+            "type": "integer"
+          },
+          "encoderPreset": {
+            "default": "veryfast",
+            "pattern": "^(ultrafast|superfast|veryfast|faster|fast|medium|slow)$",
+            "title": "Encoderpreset",
+            "type": "string"
+          },
+          "encoderThreads": {
+            "default": 0,
+            "maximum": 64,
+            "minimum": 0,
+            "title": "Encoderthreads",
+            "type": "integer"
+          },
+          "jpegQuality": {
+            "default": 92,
+            "maximum": 98,
+            "minimum": 60,
+            "title": "Jpegquality",
+            "type": "integer"
+          },
+          "maxMemoryMiB": {
+            "default": 2048,
+            "title": "Maxmemorymib",
+            "type": "integer"
+          },
+          "maxParallelBrowsers": {
+            "default": 1,
+            "maximum": 4,
+            "minimum": 1,
+            "title": "Maxparallelbrowsers",
+            "type": "integer"
+          },
+          "maxParallelPages": {
+            "default": 2,
+            "maximum": 8,
+            "minimum": 0,
+            "title": "Maxparallelpages",
+            "type": "integer"
+          },
+          "screenshotMode": {
+            "default": "cdp",
+            "pattern": "^(cdp|playwright)$",
+            "title": "Screenshotmode",
+            "type": "string"
+          }
+        },
+        "title": "RenderConfig",
+        "type": "object"
+      },
+      "SafeMarginPct": {
+        "properties": {
+          "bottom": {
+            "default": 8.0,
+            "title": "Bottom",
+            "type": "number"
+          },
+          "left": {
+            "default": 6.0,
+            "title": "Left",
+            "type": "number"
+          },
+          "right": {
+            "default": 6.0,
+            "title": "Right",
+            "type": "number"
+          },
+          "top": {
+            "default": 6.0,
+            "title": "Top",
+            "type": "number"
+          }
+        },
+        "title": "SafeMarginPct",
+        "type": "object"
+      },
+      "SceneLayoutHints": {
+        "properties": {
+          "align": {
+            "anyOf": [
+              {
+                "enum": [
+                  "center",
+                  "left",
+                  "right",
+                  "top",
+                  "bottom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Align"
+          },
+          "density": {
+            "default": "normal",
+            "enum": [
+              "compact",
+              "normal",
+              "airy"
+            ],
+            "title": "Density",
+            "type": "string"
+          },
+          "emphasis": {
+            "default": "title",
+            "enum": [
+              "title",
+              "body",
+              "visual"
+            ],
+            "title": "Emphasis",
+            "type": "string"
+          }
+        },
+        "title": "SceneLayoutHints",
+        "type": "object"
+      },
+      "SceneMetricItem": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "default": 0,
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "title": "SceneMetricItem",
+        "type": "object"
+      },
+      "SceneSpec": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "brandText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brandtext"
+          },
+          "customCss": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Customcss"
+          },
+          "customHtml": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Customhtml"
+          },
+          "customJs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Customjs"
+          },
+          "durationFrames": {
+            "exclusiveMinimum": 0,
+            "title": "Durationframes",
+            "type": "integer"
+          },
+          "endFrame": {
+            "title": "Endframe",
+            "type": "integer"
+          },
+          "energy": {
+            "default": 0.75,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Energy",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "default": "kinetic_title",
+            "title": "Kind",
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/$defs/SceneLayoutHints"
+          },
+          "narration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Narration"
+          },
+          "seed": {
+            "default": 42,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "startFrame": {
+            "title": "Startframe",
+            "type": "integer"
+          },
+          "subtitle": {
+            "default": "",
+            "title": "Subtitle",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "transitionDurationFrames": {
+            "default": 18,
+            "title": "Transitiondurationframes",
+            "type": "integer"
+          },
+          "transitionIn": {
+            "default": "fade",
+            "title": "Transitionin",
+            "type": "string"
+          },
+          "visual": {
+            "$ref": "#/$defs/SceneVisual"
+          }
+        },
+        "required": [
+          "id",
+          "index",
+          "startFrame",
+          "durationFrames",
+          "endFrame"
+        ],
+        "title": "SceneSpec",
+        "type": "object"
+      },
+      "SceneVisual": {
+        "additionalProperties": true,
+        "properties": {
+          "accentColor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Accentcolor"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Attribution"
+          },
+          "chart": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ChartSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "ctaText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ctatext"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Items"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Keywords"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Left"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/SceneMetricItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Metrics"
+          },
+          "milestones": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Milestones"
+          },
+          "particleCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Particlecount"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Right"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shape"
+          },
+          "speed": {
+            "default": 1.0,
+            "title": "Speed",
+            "type": "number"
+          },
+          "statLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Statlabel"
+          },
+          "statPrefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Statprefix"
+          },
+          "statUnit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Statunit"
+          },
+          "statValue": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Statvalue"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Steps"
+          }
+        },
+        "title": "SceneVisual",
+        "type": "object"
+      },
+      "SfxCue": {
+        "properties": {
+          "design": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Design"
+          },
+          "durationSeconds": {
+            "default": 0.5,
+            "title": "Durationseconds",
+            "type": "number"
+          },
+          "frame": {
+            "title": "Frame",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "pan": {
+            "default": 0.0,
+            "title": "Pan",
+            "type": "number"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "sceneId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sceneid"
+          },
+          "timestampSeconds": {
+            "default": 0.0,
+            "title": "Timestampseconds",
+            "type": "number"
+          },
+          "volumeDb": {
+            "default": -8.0,
+            "title": "Volumedb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "frame"
+        ],
+        "title": "SfxCue",
+        "type": "object"
+      },
+      "StyleSpec": {
+        "additionalProperties": true,
+        "properties": {
+          "grain": {
+            "default": true,
+            "title": "Grain",
+            "type": "boolean"
+          },
+          "letterbox": {
+            "default": false,
+            "title": "Letterbox",
+            "type": "boolean"
+          },
+          "motionIntensity": {
+            "default": 0.7,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Motionintensity",
+            "type": "number"
+          },
+          "vignette": {
+            "default": true,
+            "title": "Vignette",
+            "type": "boolean"
+          },
+          "visualSystem": {
+            "default": "aurora",
+            "title": "Visualsystem",
+            "type": "string"
+          }
+        },
+        "title": "StyleSpec",
+        "type": "object"
+      },
+      "TypographyConfig": {
+        "description": "Font families are bundled OFL webfonts (see assets/fonts) for deterministic rendering.",
+        "properties": {
+          "body": {
+            "default": "inter",
+            "title": "Body",
+            "type": "string"
+          },
+          "bodyWeight": {
+            "default": 400,
+            "title": "Bodyweight",
+            "type": "integer"
+          },
+          "display": {
+            "default": "inter",
+            "title": "Display",
+            "type": "string"
+          },
+          "displayWeight": {
+            "default": 800,
+            "title": "Displayweight",
+            "type": "integer"
+          },
+          "letterSpacingEm": {
+            "default": -0.02,
+            "title": "Letterspacingem",
+            "type": "number"
+          },
+          "mono": {
+            "default": "jetbrains-mono",
+            "title": "Mono",
+            "type": "string"
+          },
+          "scale": {
+            "default": 1.0,
+            "maximum": 1.6,
+            "minimum": 0.6,
+            "title": "Scale",
+            "type": "number"
+          }
+        },
+        "title": "TypographyConfig",
+        "type": "object"
+      },
+      "UiSpec": {
+        "additionalProperties": true,
+        "properties": {
+          "brandText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brandtext"
+          },
+          "showHud": {
+            "default": false,
+            "title": "Showhud",
+            "type": "boolean"
+          },
+          "showProgress": {
+            "default": false,
+            "title": "Showprogress",
+            "type": "boolean"
+          },
+          "timecode": {
+            "default": false,
+            "title": "Timecode",
+            "type": "boolean"
+          },
+          "watermark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Watermark"
+          }
+        },
+        "title": "UiSpec",
+        "type": "object"
+      }
+    },
+    "additionalProperties": true,
+    "properties": {
+      "audio": {
+        "$ref": "#/$defs/AudioSpec"
+      },
+      "brief": {
+        "default": "",
+        "title": "Brief",
+        "type": "string"
+      },
+      "contentHash": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Contenthash"
+      },
+      "createdAt": {
+        "default": "",
+        "title": "Createdat",
+        "type": "string"
+      },
+      "durationSeconds": {
+        "title": "Durationseconds",
+        "type": "number"
+      },
+      "fps": {
+        "default": 60,
+        "title": "Fps",
+        "type": "integer"
+      },
+      "genre": {
+        "default": "",
+        "title": "Genre",
+        "type": "string"
+      },
+      "output": {
+        "$ref": "#/$defs/OutputConfig"
+      },
+      "palette": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Palette",
+        "type": "object"
+      },
+      "profiles": {
+        "items": {
+          "$ref": "#/$defs/AspectRatioProfile"
+        },
+        "title": "Profiles",
+        "type": "array"
+      },
+      "projectId": {
+        "title": "Projectid",
+        "type": "string"
+      },
+      "render": {
+        "$ref": "#/$defs/RenderConfig"
+      },
+      "scenes": {
+        "items": {
+          "$ref": "#/$defs/SceneSpec"
+        },
+        "title": "Scenes",
+        "type": "array"
+      },
+      "schemaVersion": {
+        "default": "1.1.0",
+        "title": "Schemaversion",
+        "type": "string"
+      },
+      "style": {
+        "$ref": "#/$defs/StyleSpec"
+      },
+      "title": {
+        "title": "Title",
+        "type": "string"
+      },
+      "topic": {
+        "default": "",
+        "title": "Topic",
+        "type": "string"
+      },
+      "totalAudioSamples": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Totalaudiosamples"
+      },
+      "totalFrames": {
+        "exclusiveMinimum": 0,
+        "title": "Totalframes",
+        "type": "integer"
+      },
+      "typography": {
+        "$ref": "#/$defs/TypographyConfig"
+      },
+      "ui": {
+        "$ref": "#/$defs/UiSpec"
+      }
+    },
+    "required": [
+      "projectId",
+      "title",
+      "durationSeconds",
+      "totalFrames",
+      "scenes"
+    ],
+    "type": "object"
+  },
+  "moods": {
+    "cinematic_ambient": {
+      "bpm_range": [
+        70,
+        92
+      ],
+      "density": 0.45,
+      "drums": "cinematic",
+      "humanize_ms": 14,
+      "instruments": {
+        "arp": [
+          "harp",
+          "celesta"
+        ],
+        "bass": [
+          "cello",
+          "synth_bass"
+        ],
+        "counter": [
+          "harp",
+          "glass_harp"
+        ],
+        "keys": [
+          "grand_piano"
+        ],
+        "lead": [
+          "solo_violin",
+          "celesta",
+          "flute"
+        ],
+        "pad": [
+          "string_ensemble",
+          "choir_aah"
+        ],
+        "texture": [
+          "air_texture",
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -15,
+        "bass": -9,
+        "counter": -16,
+        "drums": -14,
+        "keys": -12,
+        "lead": -10,
+        "pad": -9,
+        "perc": -14,
+        "texture": -20
+      },
+      "modes": [
+        "dorian",
+        "minor"
+      ],
+      "perc": [
+        "timpani",
+        "taiko",
+        "shaker"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          3,
+          5,
+          4
+        ],
+        [
+          0,
+          6,
+          3,
+          4
+        ],
+        [
+          0,
+          5,
+          2,
+          4
+        ]
+      ],
+      "reverb_s": 3.4,
+      "sevenths": true,
+      "swing": 0.0
+    },
+    "corporate_clean": {
+      "bpm_range": [
+        100,
+        118
+      ],
+      "density": 0.62,
+      "drums": "four_on_floor_soft",
+      "humanize_ms": 9,
+      "instruments": {
+        "arp": [
+          "pluck",
+          "marimba",
+          "harp"
+        ],
+        "bass": [
+          "bass_electric"
+        ],
+        "counter": [
+          "celesta",
+          "pluck"
+        ],
+        "keys": [
+          "electric_piano",
+          "warm_sine_keys"
+        ],
+        "lead": [
+          "flute",
+          "marimba",
+          "electric_piano"
+        ],
+        "pad": [
+          "soft_pad",
+          "analog_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -13,
+        "bass": -9,
+        "counter": -15,
+        "drums": -11,
+        "keys": -8,
+        "lead": -9,
+        "pad": -12,
+        "perc": -15,
+        "texture": -24
+      },
+      "modes": [
+        "major",
+        "mixolydian"
+      ],
+      "perc": [
+        "shaker",
+        "hat_closed"
+      ],
+      "progressions": [
+        [
+          0,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          3,
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          4,
+          5,
+          3
+        ]
+      ],
+      "reverb_s": 1.9,
+      "sevenths": true,
+      "swing": 0.0
+    },
+    "dark_tension": {
+      "bpm_range": [
+        66,
+        90
+      ],
+      "density": 0.4,
+      "drums": "cinematic",
+      "humanize_ms": 8,
+      "instruments": {
+        "arp": [
+          "pluck",
+          "pizzicato"
+        ],
+        "bass": [
+          "cello",
+          "synth_bass",
+          "bass_acoustic"
+        ],
+        "counter": [
+          "solo_violin",
+          "cello"
+        ],
+        "keys": [
+          "grand_piano"
+        ],
+        "lead": [],
+        "pad": [
+          "analog_pad",
+          "string_ensemble"
+        ],
+        "texture": [
+          "drone",
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -15,
+        "bass": -8,
+        "counter": -12,
+        "drums": -10,
+        "keys": -14,
+        "lead": -20,
+        "pad": -8,
+        "perc": -10,
+        "texture": -15
+      },
+      "modes": [
+        "phrygian",
+        "harmonic_minor"
+      ],
+      "perc": [
+        "taiko",
+        "timpani",
+        "stomp"
+      ],
+      "progressions": [
+        [
+          0,
+          1,
+          0,
+          6
+        ],
+        [
+          0,
+          1,
+          4,
+          0
+        ],
+        [
+          0,
+          5,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          5
+        ]
+      ],
+      "reverb_s": 3.6,
+      "sevenths": true,
+      "swing": 0.0
+    },
+    "electronic_pulse": {
+      "bpm_range": [
+        118,
+        132
+      ],
+      "density": 0.8,
+      "drums": "four_on_floor",
+      "humanize_ms": 4,
+      "instruments": {
+        "arp": [
+          "arp_synth",
+          "pluck"
+        ],
+        "bass": [
+          "synth_bass",
+          "bass_electric"
+        ],
+        "counter": [
+          "pluck",
+          "arp_synth"
+        ],
+        "keys": [
+          "synth_keys",
+          "warm_sine_keys"
+        ],
+        "lead": [
+          "saw_lead",
+          "square_lead",
+          "electric_piano"
+        ],
+        "pad": [
+          "analog_pad",
+          "strings_synth"
+        ],
+        "texture": [
+          "shimmer",
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -7,
+        "counter": -14,
+        "drums": -7,
+        "keys": -13,
+        "lead": -8,
+        "pad": -10,
+        "perc": -11,
+        "texture": -22
+      },
+      "modes": [
+        "minor",
+        "phrygian",
+        "dorian"
+      ],
+      "perc": [
+        "clap",
+        "hat_open",
+        "rimshot"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          6,
+          5
+        ],
+        [
+          0,
+          0,
+          5,
+          6
+        ],
+        [
+          0,
+          3,
+          6,
+          5
+        ],
+        [
+          0,
+          6,
+          5,
+          3
+        ]
+      ],
+      "pump": true,
+      "reverb_s": 1.4,
+      "sevenths": false,
+      "swing": 0.0
+    },
+    "epic_trailer": {
+      "bpm_range": [
+        96,
+        124
+      ],
+      "density": 0.7,
+      "drums": "epic",
+      "humanize_ms": 5,
+      "instruments": {
+        "arp": [
+          "harp",
+          "pizzicato"
+        ],
+        "bass": [
+          "synth_bass",
+          "cello"
+        ],
+        "counter": [
+          "brass_section",
+          "trumpet"
+        ],
+        "keys": [
+          "grand_piano"
+        ],
+        "lead": [
+          "brass_section",
+          "french_horn",
+          "solo_violin"
+        ],
+        "pad": [
+          "string_ensemble",
+          "choir_aah"
+        ],
+        "texture": [
+          "drone",
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -7,
+        "counter": -11,
+        "drums": -7,
+        "keys": -12,
+        "lead": -7,
+        "pad": -8,
+        "perc": -9,
+        "texture": -18
+      },
+      "modes": [
+        "minor",
+        "harmonic_minor",
+        "phrygian"
+      ],
+      "perc": [
+        "taiko",
+        "timpani",
+        "crash"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          6,
+          5
+        ],
+        [
+          0,
+          1,
+          0,
+          5
+        ],
+        [
+          0,
+          6,
+          5,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          6
+        ]
+      ],
+      "reverb_s": 3.0,
+      "sevenths": false,
+      "swing": 0.0
+    },
+    "lofi_study": {
+      "bpm_range": [
+        68,
+        86
+      ],
+      "density": 0.55,
+      "drums": "boom_bap",
+      "humanize_ms": 16,
+      "instruments": {
+        "arp": [
+          "harp",
+          "pluck"
+        ],
+        "bass": [
+          "bass_acoustic"
+        ],
+        "counter": [
+          "electric_piano",
+          "harp"
+        ],
+        "keys": [
+          "electric_piano"
+        ],
+        "lead": [
+          "vibraphone",
+          "flute",
+          "glass_harp"
+        ],
+        "pad": [
+          "soft_pad",
+          "warm_sine_keys"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -13,
+        "bass": -8,
+        "counter": -13,
+        "drums": -8,
+        "keys": -7,
+        "lead": -9,
+        "pad": -13,
+        "perc": -14,
+        "texture": -18
+      },
+      "modes": [
+        "dorian",
+        "major",
+        "minor"
+      ],
+      "perc": [
+        "snap",
+        "rimshot",
+        "shaker"
+      ],
+      "progressions": [
+        [
+          1,
+          4,
+          0,
+          5
+        ],
+        [
+          0,
+          3,
+          1,
+          4
+        ],
+        [
+          3,
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          5,
+          1,
+          4
+        ]
+      ],
+      "retro": true,
+      "reverb_s": 1.1,
+      "sevenths": true,
+      "swing": 0.3
+    },
+    "playful_tech": {
+      "bpm_range": [
+        100,
+        122
+      ],
+      "density": 0.78,
+      "drums": "boom_bap_light",
+      "humanize_ms": 8,
+      "instruments": {
+        "arp": [
+          "arp_synth",
+          "pluck",
+          "harp"
+        ],
+        "bass": [
+          "bass_electric",
+          "synth_bass"
+        ],
+        "counter": [
+          "celesta",
+          "pluck"
+        ],
+        "keys": [
+          "marimba",
+          "celesta",
+          "electric_piano"
+        ],
+        "lead": [
+          "flute",
+          "marimba",
+          "square_lead"
+        ],
+        "pad": [
+          "soft_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -9,
+        "counter": -13,
+        "drums": -9,
+        "keys": -8,
+        "lead": -8,
+        "pad": -14,
+        "perc": -13,
+        "texture": -24
+      },
+      "modes": [
+        "major",
+        "lydian",
+        "mixolydian"
+      ],
+      "perc": [
+        "woodblock",
+        "shaker",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          1,
+          4
+        ],
+        [
+          0,
+          1,
+          4,
+          0
+        ],
+        [
+          0,
+          3,
+          1,
+          4
+        ],
+        [
+          0,
+          4,
+          0,
+          1
+        ]
+      ],
+      "reverb_s": 1.5,
+      "sevenths": false,
+      "swing": 0.12
+    },
+    "warm_inspirational": {
+      "bpm_range": [
+        88,
+        108
+      ],
+      "density": 0.6,
+      "drums": "soft_kit",
+      "humanize_ms": 12,
+      "instruments": {
+        "arp": [
+          "harp",
+          "guitar_acoustic"
+        ],
+        "bass": [
+          "bass_acoustic",
+          "bass_electric"
+        ],
+        "counter": [
+          "harp",
+          "celesta"
+        ],
+        "keys": [
+          "grand_piano"
+        ],
+        "lead": [
+          "solo_violin",
+          "flute",
+          "french_horn"
+        ],
+        "pad": [
+          "string_ensemble",
+          "soft_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -14,
+        "bass": -9,
+        "counter": -15,
+        "drums": -12,
+        "keys": -8,
+        "lead": -8,
+        "pad": -11,
+        "perc": -16,
+        "texture": -22
+      },
+      "modes": [
+        "major",
+        "lydian"
+      ],
+      "perc": [
+        "shaker",
+        "tambourine"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          3,
+          4,
+          3
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          5,
+          3,
+          0,
+          4
+        ]
+      ],
+      "reverb_s": 2.6,
+      "sevenths": false,
+      "swing": 0.0
+    }
+  },
+  "scenes": [
+    {
+      "description": "Kinetic word-by-word title with eyebrow, accent rule and body text (the opening workhorse).",
+      "kind": "kinetic_title",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.keywords",
+        "layout.align"
+      ]
+    },
+    {
+      "description": "Large single headline statement, words rise and blur-in.",
+      "kind": "headline_statement",
+      "libs": [],
+      "params": [
+        "title",
+        "body",
+        "subtitle"
+      ]
+    },
+    {
+      "description": "Terminal-style typewriter reveal of title + body with blinking caret.",
+      "kind": "typewriter",
+      "libs": [],
+      "params": [
+        "title",
+        "body",
+        "subtitle",
+        "layout.align"
+      ]
+    },
+    {
+      "description": "Broadcast lower-third name card sliding in with a role line.",
+      "kind": "lower_third",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle"
+      ]
+    },
+    {
+      "description": "Numbered bullet list revealed item by item (items or sentences of body).",
+      "kind": "bullet_list",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.items"
+      ]
+    },
+    {
+      "description": "Chapter number card with label, big number and title.",
+      "kind": "chapter_card",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.statValue",
+        "visual.statLabel"
+      ]
+    },
+    {
+      "description": "Metric cards with animated counters, units and progress bars.",
+      "kind": "data_infographic",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.metrics"
+      ]
+    },
+    {
+      "description": "One huge animated number with unit, label and body.",
+      "kind": "big_stat",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.statValue",
+        "visual.statPrefix",
+        "visual.statUnit",
+        "visual.statLabel"
+      ]
+    },
+    {
+      "description": "Animated bar / line / area / donut chart drawn as SVG.",
+      "kind": "animated_chart",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.chart"
+      ]
+    },
+    {
+      "description": "Numbered step cards connected by a drawing connector.",
+      "kind": "process_diagram",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.steps"
+      ]
+    },
+    {
+      "description": "Horizontal timeline with milestones lighting up along a progress axis.",
+      "kind": "timeline_flow",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.milestones"
+      ]
+    },
+    {
+      "description": "Two glass panels comparing left vs right lists.",
+      "kind": "split_comparison",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.left",
+        "visual.right"
+      ]
+    },
+    {
+      "description": "Serif editorial quote with oversized quotation mark and attribution.",
+      "kind": "editorial_quote",
+      "libs": [],
+      "params": [
+        "body",
+        "title",
+        "visual.attribution"
+      ]
+    },
+    {
+      "description": "Centered title over orbital geometry with particles.",
+      "kind": "particle_cosmos",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.particleCount"
+      ]
+    },
+    {
+      "description": "Morphing polygon geometry beside a title.",
+      "kind": "geometric_morph",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.shape"
+      ]
+    },
+    {
+      "description": "Animated bar visualizer behind a centered title.",
+      "kind": "wave_visualizer",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body"
+      ]
+    },
+    {
+      "description": "Layered parallax rectangles drifting behind a title.",
+      "kind": "parallax_scene",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body"
+      ]
+    },
+    {
+      "description": "Closing card with a call-to-action button.",
+      "kind": "outro_cta",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.ctaText"
+      ]
+    },
+    {
+      "description": "Your own HTML with declarative animation attributes (data-rkf-anim/-delay/-duration/-stagger) and per-scene customJs (frame, ctx) drawing on a full-screen canvas.",
+      "kind": "custom",
+      "libs": [],
+      "params": [
+        "customHtml",
+        "customCss",
+        "customJs",
+        "libs"
+      ]
+    },
+    {
+      "description": "Real-time 3D scene rendered with three.js (WebGL): parametric objects, PBR materials, lights, fog, floor grid, star field, orbiting camera and optional bloom.",
+      "kind": "three_scene",
+      "libs": [
+        "three"
+      ],
+      "params": [
+        "three",
+        "objects",
+        "lights",
+        "camera",
+        "fog",
+        "floor",
+        "stars",
+        "bloom",
+        "renderScale",
+        "background"
+      ]
+    },
+    {
+      "description": "Full-screen GLSL fragment shader (Shadertoy-style mainImage): write the body of the shader; iTime, iResolution, iFrame, iProgress, iAudio and iPalette uniforms are provided. Render at a lower renderScale for heavy shaders.",
+      "kind": "shader_scene",
+      "libs": [
+        "three"
+      ],
+      "params": [
+        "shader",
+        "renderScale",
+        "frameRate",
+        "pixelated"
+      ]
+    },
+    {
+      "description": "Deterministic 2D rigid-body simulation (matter-js): boxes, circles, polygons, walls, gravity, restitution; bodies drop, bounce, roll and stack in sync with the timeline.",
+      "kind": "physics_scene",
+      "libs": [
+        "matter"
+      ],
+      "params": [
+        "physics",
+        "bodies",
+        "gravity",
+        "walls",
+        "restitution",
+        "friction",
+        "timeScale",
+        "substeps",
+        "trail",
+        "labels"
+      ]
+    },
+    {
+      "description": "Hand-drawn sketch diagram (rough.js): rectangles, circles, polygons, lines, arrows and paths in pen/pencil/hachure styles, drawn progressively with a sketchy settle.",
+      "kind": "sketch_scene",
+      "libs": [
+        "rough"
+      ],
+      "params": [
+        "sketch",
+        "shapes",
+        "roughness",
+        "bowing",
+        "fillStyle",
+        "strokeWidth",
+        "labels"
+      ]
+    },
+    {
+      "description": "Flat-designer 3D illustration (Zdog): extruded circles, rects, cones, cylinders, hemispheres, polygons, shapes and polyhedra, each with its own rotation/spin, zoomable.",
+      "kind": "flat_3d",
+      "libs": [
+        "zdog"
+      ],
+      "params": [
+        "zdog",
+        "shapes",
+        "rotate",
+        "spin",
+        "zoom"
+      ]
+    },
+    {
+      "description": "Data visualization drawn with d3 (SVG): tree, radial_tree, treemap, pack, sunburst, force graph, sankey, chord, world map with markers, contour field, histogram, strip plot, matrix.",
+      "kind": "d3_viz",
+      "libs": [
+        "d3"
+      ],
+      "params": [
+        "d3",
+        "type",
+        "data",
+        "margins",
+        "title"
+      ]
+    },
+    {
+      "description": "Any ECharts chart (bar, line, pie, radar, scatter, heatmap, candlestick, boxplot, gauge, funnel, treemap, sunburst, sankey, graph, tree, parallel, themeRiver…) as a full-frame animated visualization; series values reveal with the timeline.",
+      "kind": "chart_scene",
+      "libs": [
+        "echarts"
+      ],
+      "params": [
+        "echarts",
+        "option",
+        "reveal"
+      ]
+    },
+    {
+      "description": "Source code with syntax highlighting (highlight.js, 40+ languages), line reveal / typewriter / highlight lines, line numbers and an editor-style window.",
+      "kind": "code_block",
+      "libs": [
+        "hljs"
+      ],
+      "params": [
+        "code",
+        "language",
+        "reveal",
+        "highlightLines",
+        "showLineNumbers",
+        "filename",
+        "fontSize",
+        "caption"
+      ]
+    },
+    {
+      "description": "Typeset mathematics (KaTeX): one or more LaTeX lines (display or inline mode), revealed line by line with a caption.",
+      "kind": "formula",
+      "libs": [
+        "katex"
+      ],
+      "params": [
+        "math",
+        "latex",
+        "displayMode",
+        "fontSize",
+        "align"
+      ]
+    },
+    {
+      "description": "Title text formed by thousands of flying particles that converge into the glyphs, then breathe (optionally audio-reactive).",
+      "kind": "particle_text",
+      "libs": [],
+      "params": [
+        "text",
+        "particleCount",
+        "size",
+        "grid",
+        "scatter",
+        "colorMode",
+        "glow",
+        "react",
+        "fontSize",
+        "font"
+      ]
+    },
+    {
+      "description": "Flowing streamlines following a simplex-noise vector field; dashes travel along the lines, the field slowly morphs over time.",
+      "kind": "flow_field",
+      "libs": [
+        "noise"
+      ],
+      "params": [
+        "particles",
+        "stepScale",
+        "speed",
+        "lineScale",
+        "noiseScale",
+        "dash",
+        "gap",
+        "lineWidth",
+        "colorMode"
+      ]
+    },
+    {
+      "description": "Floating nodes linked by proximity lines (network / constellation), with soft glow and slow drift.",
+      "kind": "plexus",
+      "libs": [],
+      "params": [
+        "nodes",
+        "linkDistance",
+        "speed",
+        "nodeSize",
+        "glow",
+        "links"
+      ]
+    },
+    {
+      "description": "Drifting Voronoi cells (d3-delaunay) with stroked edges and translucent fills; site count, relax and stroke are parameters.",
+      "kind": "voronoi",
+      "libs": [
+        "d3"
+      ],
+      "params": [
+        "cells",
+        "relax",
+        "strokeWidth",
+        "fillAlpha",
+        "speed",
+        "fillMode"
+      ]
+    },
+    {
+      "description": "Soft additive blobs (radial gradients with CSS blur) that merge and split like liquid or lava; count, size, speed and blur are parameters.",
+      "kind": "liquid_blobs",
+      "libs": [],
+      "params": [
+        "count",
+        "size",
+        "speed",
+        "blur",
+        "colorMode",
+        "drift",
+        "opacity"
+      ]
+    },
+    {
+      "description": "Isometric tile landscape with animated heights (wave or noise), shaded faces and optional highlights.",
+      "kind": "isometric_grid",
+      "libs": [
+        "noise"
+      ],
+      "params": [
+        "tiles",
+        "wave",
+        "amp",
+        "speed",
+        "noiseScale",
+        "highlight",
+        "tileW",
+        "tileH"
+      ]
+    },
+    {
+      "description": "Perspective star-field warp: stars streak toward the viewer, speed and streak length are parameters (optionally audio-reactive).",
+      "kind": "starfield_warp",
+      "libs": [],
+      "params": [
+        "stars",
+        "speed",
+        "streaks",
+        "react",
+        "size",
+        "colorMode"
+      ]
+    },
+    {
+      "description": "Animated topographic contour map of a morphing noise terrain (marching squares via d3-contours); levels, scale and speed are parameters.",
+      "kind": "topography",
+      "libs": [
+        "d3",
+        "noise"
+      ],
+      "params": [
+        "levels",
+        "scale",
+        "speed",
+        "lineWidth",
+        "fill",
+        "offset",
+        "colorScale"
+      ]
+    },
+    {
+      "description": "Parametric geometric pattern (circles, polygons, squares, triangles, lines, dots, crosses) on a grid with rotation, scale waves and connections.",
+      "kind": "geometric_pattern",
+      "libs": [],
+      "params": [
+        "shape",
+        "grid",
+        "rotate",
+        "scaleWave",
+        "connect",
+        "lineWidth",
+        "jitter",
+        "speed",
+        "colorMode"
+      ]
+    },
+    {
+      "description": "Kaleidoscope: a generated source pattern (lines, dots, noise) mirrored across N segments and rotated over time.",
+      "kind": "kaleidoscope",
+      "libs": [],
+      "params": [
+        "segments",
+        "source",
+        "zoom",
+        "rotate",
+        "speed",
+        "density",
+        "colorMode"
+      ]
+    },
+    {
+      "description": "Mandelbrot / Julia set zoom (computed at scene entry, then camera-dived with easing); iterations, span, center, c and palette are parameters.",
+      "kind": "fractal_zoom",
+      "libs": [],
+      "params": [
+        "type",
+        "c",
+        "center",
+        "span",
+        "iterations",
+        "zoom",
+        "rate",
+        "loop",
+        "palette",
+        "renderScale"
+      ]
+    },
+    {
+      "description": "Falling glyph rain (Matrix-style) with per-column speed, fading trails and optional highlighted lead glyph.",
+      "kind": "matrix_rain",
+      "libs": [],
+      "params": [
+        "columns",
+        "charset",
+        "speed",
+        "glow",
+        "lead",
+        "fontSize"
+      ]
+    },
+    {
+      "description": "Weather / ambient particles: rain, snow, embers, bubbles, sparks, confetti, petals, stars, dust, fireworks — count, speed, wind and size are parameters.",
+      "kind": "particle_weather",
+      "libs": [],
+      "params": [
+        "type",
+        "count",
+        "speed",
+        "wind",
+        "size",
+        "glow",
+        "opacity"
+      ]
+    },
+    {
+      "description": "Drifting soft-focus bokeh discs with depth-based blur and brightness; count, size, speed and colors are parameters.",
+      "kind": "bokeh",
+      "libs": [],
+      "params": [
+        "count",
+        "size",
+        "speed",
+        "colors",
+        "opacity",
+        "blur"
+      ]
+    },
+    {
+      "description": "Printed-circuit-board traces with 45° bends, pads and pulses traveling along the traces.",
+      "kind": "circuit",
+      "libs": [],
+      "params": [
+        "traces",
+        "density",
+        "padSize",
+        "pulseSpeed",
+        "lineWidth",
+        "pads"
+      ]
+    },
+    {
+      "description": "HUD / dashboard drawn on canvas: gauges, meters, progress bars, sparklines, readouts, radar scopes and oscilloscopes from data.",
+      "kind": "hud_dashboard",
+      "libs": [],
+      "params": [
+        "widgets",
+        "columns",
+        "title",
+        "accent",
+        "mono"
+      ]
+    },
+    {
+      "description": "Split-flap airport-board display: characters flip through glyphs before settling; text, rows, stagger and speed are parameters.",
+      "kind": "split_flap",
+      "libs": [],
+      "params": [
+        "text",
+        "rows",
+        "stagger",
+        "speed",
+        "charset",
+        "fontSize",
+        "tiles"
+      ]
+    },
+    {
+      "description": "Count-up / countdown timer with a ring or bar progress and label; fromSeconds, toSeconds and format are parameters.",
+      "kind": "countdown",
+      "libs": [],
+      "params": [
+        "fromSeconds",
+        "toSeconds",
+        "label",
+        "ring",
+        "format",
+        "fontSize",
+        "color"
+      ]
+    },
+    {
+      "description": "Word cloud with spiral placement, weight-based size, optional rotation and staggered reveal.",
+      "kind": "word_cloud",
+      "libs": [],
+      "params": [
+        "words",
+        "maxWords",
+        "rotate",
+        "spiral",
+        "font",
+        "colorMode"
+      ]
+    },
+    {
+      "description": "Data table drawn on canvas with header, row-by-row reveal, highlighted rows and right-aligned numbers.",
+      "kind": "table_scene",
+      "libs": [],
+      "params": [
+        "columns",
+        "rows",
+        "highlight",
+        "fontSize",
+        "header",
+        "zebra"
+      ]
+    },
+    {
+      "description": "Mind map / radial tree diagram (d3) with curved links, colored nodes and labels; nested root object.",
+      "kind": "mind_map",
+      "libs": [
+        "d3"
+      ],
+      "params": [
+        "root",
+        "children",
+        "nodeSize",
+        "fontSize",
+        "strokeWidth",
+        "labels"
+      ]
+    },
+    {
+      "description": "Organization chart / left-to-right tree (d3) with curved connectors and labeled nodes; nested root object.",
+      "kind": "org_chart",
+      "libs": [
+        "d3"
+      ],
+      "params": [
+        "root",
+        "children",
+        "nodeSize",
+        "fontSize",
+        "strokeWidth",
+        "labels"
+      ]
+    },
+    {
+      "description": "Large animated gauge with needle, colored arcs and a readout; value, min, max, arcs and label are parameters.",
+      "kind": "gauge_scene",
+      "libs": [],
+      "params": [
+        "value",
+        "min",
+        "max",
+        "label",
+        "unit",
+        "arcs",
+        "fontSize"
+      ]
+    },
+    {
+      "description": "Pyramid diagram with labeled, stacked levels; levels with label/value, reveal and colors.",
+      "kind": "pyramid",
+      "libs": [],
+      "params": [
+        "levels",
+        "reveal",
+        "fontSize",
+        "labels"
+      ]
+    },
+    {
+      "description": "Funnel chart: centered bars narrowing by value with labels, percentages and reveal.",
+      "kind": "funnel_chart",
+      "libs": [],
+      "params": [
+        "stages",
+        "fontSize",
+        "gap"
+      ]
+    },
+    {
+      "description": "Audio-reactive spectrum / waveform driven by the actual score (low/mid/high bands): bars, mirror, ring, wave and particle modes; works with render.audioReactive.",
+      "kind": "spectrum_dance",
+      "libs": [],
+      "params": [
+        "bars",
+        "mode",
+        "decay",
+        "react",
+        "mirror",
+        "colorMode",
+        "smoothing"
+      ]
+    },
+    {
+      "description": "Scramble / decode typography: characters cycle through random glyphs before settling into the title; speed, charset and font are parameters.",
+      "kind": "text_scramble",
+      "libs": [],
+      "params": [
+        "text",
+        "charset",
+        "speed",
+        "fontSize",
+        "font",
+        "glow",
+        "glitch"
+      ]
+    },
+    {
+      "description": "Scrolling news ticker (horizontal or vertical) of items with a headline chip and continuous motion.",
+      "kind": "news_ticker",
+      "libs": [],
+      "params": [
+        "items",
+        "speed",
+        "headline",
+        "direction",
+        "fontSize"
+      ]
+    },
+    {
+      "description": "Radar scope: concentric rings, rotating sweep, seeded blips that light up as the beam passes.",
+      "kind": "radar_sweep",
+      "libs": [],
+      "params": [
+        "sweep",
+        "speed",
+        "rings",
+        "blips",
+        "range",
+        "color"
+      ]
+    },
+    {
+      "description": "Perspective wireframe terrain flowing toward the camera (noise heights, optional glow); speed, amplitude and density are parameters.",
+      "kind": "terrain_wire",
+      "libs": [
+        "noise"
+      ],
+      "params": [
+        "rows",
+        "cols",
+        "amp",
+        "speed",
+        "glow",
+        "lineWidth",
+        "colorMode"
+      ]
+    },
+    {
+      "description": "Solar-system / orbital diagram: sun, elliptical orbits, planets with moons and labels, optional asteroid belt and glow.",
+      "kind": "orbit_diagram",
+      "libs": [],
+      "params": [
+        "orbits",
+        "planets",
+        "speed",
+        "tilt",
+        "belt",
+        "labels",
+        "glow"
+      ]
+    },
+    {
+      "description": "Rotating DNA double helix with colored base pairs, glow and depth shading.",
+      "kind": "dna_helix",
+      "libs": [],
+      "params": [
+        "turns",
+        "speed",
+        "pairs",
+        "radius",
+        "glow",
+        "labels"
+      ]
+    },
+    {
+      "description": "Vendor libraries available to scenes and customJs via ctx.lib(name)",
+      "kind": "@libs",
+      "libs": {
+        "chroma": "chroma.js 3.3 (color scales)",
+        "d3": "d3 7.9 (+ topojson-client, Natural Earth 110m world atlas)",
+        "echarts": "Apache ECharts 6.1 (all chart types)",
+        "hljs": "highlight.js 11.13 (common languages)",
+        "katex": "KaTeX 0.19 (LaTeX typesetting)",
+        "matter": "matter-js 0.20 (2D physics)",
+        "noise": "simplex-noise 4.0 (seeded noise fields)",
+        "rough": "rough.js 4.6 (hand-drawn graphics)",
+        "three": "three.js 0.188 (+ EffectComposer / UnrealBloomPass)",
+        "zdog": "Zdog 1.1 (flat 3D engine)"
+      }
+    }
+  ],
+  "sfx": {
+    "design": {
+      "brightnessDb": {
+        "default": 0.0,
+        "doc": "High-shelf gain (-18..18 dB).",
+        "max": 18,
+        "min": -18,
+        "type": "float"
+      },
+      "drive": {
+        "default": 0.0,
+        "doc": "Soft saturation amount (0..4).",
+        "max": 4,
+        "min": 0,
+        "type": "float"
+      },
+      "intensity": {
+        "default": 1.0,
+        "doc": "Energy multiplier for noise/impact (0.3..2).",
+        "max": 2,
+        "min": 0.3,
+        "type": "float"
+      },
+      "keepDuration": {
+        "default": false,
+        "doc": "Keep the requested duration after pitching.",
+        "max": null,
+        "min": null,
+        "type": "bool"
+      },
+      "lowCutHz": {
+        "default": 0.0,
+        "doc": "High-pass at this frequency.",
+        "max": 8000,
+        "min": 20,
+        "type": "float"
+      },
+      "pitchSemitones": {
+        "default": 0.0,
+        "doc": "Shift pitch and speed (-24..24 semitones).",
+        "max": 24,
+        "min": -24,
+        "type": "float"
+      },
+      "reverb": {
+        "default": 0.08,
+        "doc": "Short room reverb send (0..1).",
+        "max": 1,
+        "min": 0,
+        "type": "float"
+      },
+      "reverse": {
+        "default": false,
+        "doc": "Play the clip backwards.",
+        "max": null,
+        "min": null,
+        "type": "bool"
+      },
+      "tailSeconds": {
+        "default": 0.0,
+        "doc": "Extra reverb tail length (0..4 s).",
+        "max": 4,
+        "min": 0,
+        "type": "float"
+      }
+    },
+    "kinds": [
+      {
+        "defaultSeconds": 0.8,
+        "group": "classic",
+        "kind": "impact"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "group": "classic",
+        "kind": "cinematic_hit"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "group": "classic",
+        "kind": "sub_drop"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "group": "classic",
+        "kind": "whoosh"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "group": "classic",
+        "kind": "swipe"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "group": "classic",
+        "kind": "riser"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "group": "classic",
+        "kind": "transition_sweep"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "group": "classic",
+        "kind": "reveal_chime"
+      },
+      {
+        "defaultSeconds": 1.1,
+        "group": "classic",
+        "kind": "success_chime"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "group": "classic",
+        "kind": "sparkle"
+      },
+      {
+        "defaultSeconds": 0.12,
+        "group": "classic",
+        "kind": "ui_click"
+      },
+      {
+        "defaultSeconds": 0.18,
+        "group": "classic",
+        "kind": "pop"
+      },
+      {
+        "defaultSeconds": 0.09,
+        "group": "classic",
+        "kind": "typewriter_key"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "group": "classic",
+        "kind": "ambient_pad"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "group": "classic",
+        "kind": "heartbeat"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "group": "classic",
+        "kind": "glitch"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "group": "classic",
+        "kind": "riser_reverse"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "group": "classic",
+        "kind": "boom_soft"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Falling noise + tone sweep (end of a section)",
+        "group": "designed",
+        "kind": "downlifter"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Cymbal crescendo",
+        "group": "designed",
+        "kind": "cymbal_swell"
+      },
+      {
+        "defaultSeconds": 0.25,
+        "description": "Short punchy hit",
+        "group": "designed",
+        "kind": "punch"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Heavy slam with crack",
+        "group": "designed",
+        "kind": "slam"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Soft low thud",
+        "group": "designed",
+        "kind": "thud"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Door with creak, slam and latch",
+        "group": "designed",
+        "kind": "door_close"
+      },
+      {
+        "defaultSeconds": 0.15,
+        "description": "Single footstep",
+        "group": "designed",
+        "kind": "footstep"
+      },
+      {
+        "defaultSeconds": 0.2,
+        "description": "Camera click (two-stage)",
+        "group": "designed",
+        "kind": "camera_shutter"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Falling laser zap",
+        "group": "designed",
+        "kind": "laser"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Ascending arpeggio blips",
+        "group": "designed",
+        "kind": "powerup"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Two-note app chime",
+        "group": "designed",
+        "kind": "notification"
+      },
+      {
+        "defaultSeconds": 0.15,
+        "description": "Tiny pop for messages",
+        "group": "designed",
+        "kind": "message_pop"
+      },
+      {
+        "defaultSeconds": 0.06,
+        "description": "Very soft UI tap",
+        "group": "designed",
+        "kind": "ui_tap"
+      },
+      {
+        "defaultSeconds": 0.14,
+        "description": "Click-clack switch",
+        "group": "designed",
+        "kind": "toggle"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "Typing burst",
+        "group": "designed",
+        "kind": "keyboard_burst"
+      },
+      {
+        "defaultSeconds": 0.55,
+        "description": "Double error buzz",
+        "group": "designed",
+        "kind": "beep_error"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Old phone ring (2 rings)",
+        "group": "designed",
+        "kind": "phone_ring"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Register ding + coins + drawer",
+        "group": "designed",
+        "kind": "cash_register"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Broadband wind gust",
+        "group": "designed",
+        "kind": "wind_gust"
+      },
+      {
+        "defaultSeconds": 0.2,
+        "description": "Pitch-bending water drop",
+        "group": "designed",
+        "kind": "water_drop"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Water splash with droplets",
+        "group": "designed",
+        "kind": "splash"
+      },
+      {
+        "defaultSeconds": 0.1,
+        "description": "Rising bubble blip",
+        "group": "designed",
+        "kind": "bubble"
+      },
+      {
+        "defaultSeconds": 1.8,
+        "description": "Crack + long rumble",
+        "group": "designed",
+        "kind": "thunder"
+      },
+      {
+        "defaultSeconds": 2.5,
+        "description": "Crackling fire bed",
+        "group": "designed",
+        "kind": "fire_crackle"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Electric buzz",
+        "group": "designed",
+        "kind": "zap"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Machine whine descending to a halt",
+        "group": "designed",
+        "kind": "power_down"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Motor servo move",
+        "group": "designed",
+        "kind": "servo"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Ratchet clicks",
+        "group": "designed",
+        "kind": "ratchet"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Cluster orchestral stab",
+        "group": "designed",
+        "kind": "orchestral_stab"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Single timpani",
+        "group": "designed",
+        "kind": "tympani_hit"
+      },
+      {
+        "defaultSeconds": 2.2,
+        "description": "Big brassy trailer braam",
+        "group": "designed",
+        "kind": "braam"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Shattering glass",
+        "group": "designed",
+        "kind": "glass_shatter"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Inharmonic metal clang",
+        "group": "designed",
+        "kind": "metal_clang"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Fast blade swoosh",
+        "group": "designed",
+        "kind": "blade_swoosh"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Tick and tock",
+        "group": "designed",
+        "kind": "clock_tick"
+      },
+      {
+        "defaultSeconds": 2.5,
+        "description": "Church-bell toll",
+        "group": "designed",
+        "kind": "bell_toll"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Rising shimmer with sparkle notes",
+        "group": "designed",
+        "kind": "magic_cast"
+      },
+      {
+        "defaultSeconds": 1.5,
+        "description": "Deep swirling suction",
+        "group": "designed",
+        "kind": "portal"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Square-wave beeps",
+        "group": "designed",
+        "kind": "robot_beep"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Gated digital chatter",
+        "group": "designed",
+        "kind": "data_stream"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Sound slowing to a stop",
+        "group": "designed",
+        "kind": "tape_stop"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Tape rewind whistle",
+        "group": "designed",
+        "kind": "rewind_tape"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Turntable scratches",
+        "group": "designed",
+        "kind": "vinyl_scratch"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Accelerating snare roll",
+        "group": "designed",
+        "kind": "snare_roll_build"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Short tight riser",
+        "group": "designed",
+        "kind": "riser_tight"
+      },
+      {
+        "defaultSeconds": 2.5,
+        "description": "Very low rumble",
+        "group": "designed",
+        "kind": "deep_rumble"
+      }
+    ]
+  },
+  "transitions": [
+    {
+      "params": "color",
+      "type": "fade"
+    },
+    {
+      "params": "color",
+      "type": "dip_to_color"
+    },
+    {
+      "params": "direction(left|right|up|down),color",
+      "type": "wipe"
+    },
+    {
+      "params": "direction",
+      "type": "slide"
+    },
+    {
+      "params": "scale,direction(in|out)",
+      "type": "zoom"
+    },
+    {
+      "params": "axis(x|y),intensity",
+      "type": "flip"
+    },
+    {
+      "params": "direction",
+      "type": "whip"
+    },
+    {
+      "params": "amount",
+      "type": "blur"
+    },
+    {
+      "params": "color,intensity",
+      "type": "flash"
+    },
+    {
+      "params": "intensity",
+      "type": "glitch"
+    },
+    {
+      "params": "color",
+      "type": "split"
+    },
+    {
+      "params": "direction",
+      "type": "streaks"
+    },
+    {
+      "params": "intensity",
+      "type": "luma_fade"
+    },
+    {
+      "params": "",
+      "type": "clock_wipe"
+    },
+    {
+      "params": "",
+      "type": "wipe_left"
+    },
+    {
+      "params": "",
+      "type": "wipe_right"
+    },
+    {
+      "params": "",
+      "type": "wipe_up"
+    },
+    {
+      "params": "",
+      "type": "slide_push"
+    },
+    {
+      "params": "",
+      "type": "iris"
+    },
+    {
+      "params": "",
+      "type": "zoom_through"
+    },
+    {
+      "params": "",
+      "type": "morph_glow"
+    },
+    {
+      "params": "",
+      "type": "cut"
+    }
+  ],
+  "visualSystems": [
+    "aurora",
+    "paper",
+    "blueprint",
+    "cinema",
+    "neon",
+    "minimal",
+    "organic",
+    "mono",
+    "gradient_mesh"
+  ],
+  "voiceStyles": [
+    {
+      "airDb": 1.0,
+      "compressDb": 3.0,
+      "deEssDb": 4.0,
+      "lowCutHz": 80.0,
+      "presenceDb": 1.5,
+      "roomReverb": 0.0,
+      "stereoWidth": 1.0,
+      "style": "natural"
+    },
+    {
+      "airDb": -2.0,
+      "compressDb": 4.0,
+      "deEssDb": 2.0,
+      "lowCutHz": 60.0,
+      "presenceDb": -1.0,
+      "roomReverb": 0.05,
+      "stereoWidth": 0.9,
+      "style": "warm"
+    },
+    {
+      "airDb": 3.0,
+      "compressDb": 3.0,
+      "deEssDb": 5.0,
+      "lowCutHz": 85.0,
+      "presenceDb": 3.5,
+      "roomReverb": 0.0,
+      "stereoWidth": 1.05,
+      "style": "bright"
+    },
+    {
+      "airDb": 2.0,
+      "compressDb": 4.0,
+      "deEssDb": 6.0,
+      "lowCutHz": 110.0,
+      "presenceDb": 4.0,
+      "roomReverb": 0.0,
+      "stereoWidth": 1.0,
+      "style": "crisp"
+    },
+    {
+      "airDb": 0.0,
+      "compressDb": 5.0,
+      "deEssDb": 3.0,
+      "lowCutHz": 55.0,
+      "presenceDb": 1.0,
+      "roomReverb": 0.0,
+      "stereoWidth": 0.85,
+      "style": "intimate"
+    },
+    {
+      "airDb": 0.5,
+      "compressDb": 6.0,
+      "deEssDb": 5.0,
+      "lowCutHz": 95.0,
+      "presenceDb": 3.0,
+      "roomReverb": 0.0,
+      "stereoWidth": 1.0,
+      "style": "broadcast"
+    },
+    {
+      "airDb": 1.5,
+      "compressDb": 3.5,
+      "deEssDb": 4.0,
+      "lowCutHz": 70.0,
+      "presenceDb": 2.0,
+      "roomReverb": 0.08,
+      "stereoWidth": 1.0,
+      "style": "story"
+    },
+    {
+      "airDb": 2.5,
+      "compressDb": 5.0,
+      "deEssDb": 5.0,
+      "lowCutHz": 85.0,
+      "presenceDb": 3.0,
+      "roomReverb": 0.03,
+      "stereoWidth": 1.1,
+      "style": "energetic"
+    }
+  ],
+  "voices": {
+    "byLanguage": {
+      "en-gb": [
+        "bf_alice",
+        "bf_emma",
+        "bf_isabella",
+        "bf_lily",
+        "bm_daniel",
+        "bm_fable",
+        "bm_george",
+        "bm_lewis"
+      ],
+      "en-us": [
+        "af_alloy",
+        "af_aoede",
+        "af_bella",
+        "af_heart",
+        "af_jessica",
+        "af_kore",
+        "af_nicole",
+        "af_nova",
+        "af_river",
+        "af_sarah",
+        "af_sky",
+        "am_adam",
+        "am_echo",
+        "am_eric",
+        "am_fenrir",
+        "am_liam",
+        "am_michael",
+        "am_onyx",
+        "am_puck",
+        "am_santa"
+      ],
+      "es": [
+        "ef_dora",
+        "em_alex",
+        "em_santa"
+      ],
+      "fr": [
+        "ff_siwis"
+      ],
+      "hi": [
+        "hf_alpha",
+        "hf_beta",
+        "hm_omega",
+        "hm_psi"
+      ],
+      "it": [
+        "if_sara",
+        "im_nicola"
+      ],
+      "ja": [
+        "jf_alpha",
+        "jf_gongitsune",
+        "jf_nezumi",
+        "jf_tebukuro",
+        "jm_kumo"
+      ],
+      "pt": [
+        "pf_dora",
+        "pm_alex",
+        "pm_santa"
+      ],
+      "zh": [
+        "zf_xiaobei",
+        "zf_xiaoni",
+        "zf_xiaoxiao",
+        "zf_xiaoyi",
+        "zm_yunjian",
+        "zm_yunxi",
+        "zm_yunxia",
+        "zm_yunyang"
+      ]
+    },
+    "kokoro": [
+      "af_alloy",
+      "af_aoede",
+      "af_bella",
+      "af_heart",
+      "af_jessica",
+      "af_kore",
+      "af_nicole",
+      "af_nova",
+      "af_river",
+      "af_sarah",
+      "af_sky",
+      "am_adam",
+      "am_echo",
+      "am_eric",
+      "am_fenrir",
+      "am_liam",
+      "am_michael",
+      "am_onyx",
+      "am_puck",
+      "am_santa",
+      "bf_alice",
+      "bf_emma",
+      "bf_isabella",
+      "bf_lily",
+      "bm_daniel",
+      "bm_fable",
+      "bm_george",
+      "bm_lewis",
+      "ef_dora",
+      "em_alex",
+      "em_santa",
+      "ff_siwis",
+      "hf_alpha",
+      "hf_beta",
+      "hm_omega",
+      "hm_psi",
+      "if_sara",
+      "im_nicola",
+      "jf_alpha",
+      "jf_gongitsune",
+      "jf_nezumi",
+      "jf_tebukuro",
+      "jm_kumo",
+      "pf_dora",
+      "pm_alex",
+      "pm_santa",
+      "zf_xiaobei",
+      "zf_xiaoni",
+      "zf_xiaoxiao",
+      "zf_xiaoyi",
+      "zm_yunjian",
+      "zm_yunxi",
+      "zm_yunxia",
+      "zm_yunyang"
+    ],
+    "languages": [
+      "en-gb",
+      "en-us",
+      "es",
+      "fr",
+      "hi",
+      "it",
+      "ja",
+      "pt",
+      "zh"
+    ]
+  }
+}

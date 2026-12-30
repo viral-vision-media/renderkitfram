@@ -15,7 +15,7 @@ set -euo pipefail
 
 REPO_URL="${RKF_REPO_URL:-https://github.com/viral-vision-media/renderkitfram.git}"
 BASE_DIR="/data/home/renderkitfram"
-ENGINE_VERSION="${RKF_ENGINE_VERSION:-2.0.0}"
+ENGINE_VERSION="${RKF_ENGINE_VERSION:-3.0.0}"
 MARKER="${RKF_MARKER:-$BASE_DIR/.bootstrap-ok}"
 KOKORO="${RKF_KOKORO:-1}"
 export KOKORO_MODEL_DIR="${KOKORO_MODEL_DIR:-$BASE_DIR/models/kokoro}"

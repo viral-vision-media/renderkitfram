@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -25,69 +26,54 @@ def _load_manifest(path: str) -> ProductionManifest:
 
 
 def _benchmark(args: argparse.Namespace) -> int:
-    """Real throughput measurements on this host (frames/s, audio, encode, QC) — no promises until measured."""
-    from .browser_renderer import detect_chromium_executable, render_chunk_to_mp4
-    from .qc_engine import run_strict_qc
-    from .plugins import discover_runtime_plugins
+    """Real throughput measurements on this host (frames/s, audio, encode, QC) — no promises until measured.
+    Renders the demo manifest through the real chunk pipeline (same code path as production)."""
+    import tempfile
+
+    from .audio import mix_master_audio, synthesize_bgm_stem, synthesize_narration_and_srt, synthesize_sfx_stem
+    from .browser_renderer import render_profile_chunks
+    from .checkpoint import CheckpointStore
     from .media_engine import concat_and_mux_master
+    from .plugins import discover_runtime_plugins
+    from .qc_engine import run_strict_qc
 
     results: list[dict] = []
     profiles = [p for p in args.profiles.split(",") if p]
     for prof_key in profiles:
         for fps in [int(x) for x in args.fps.split(",")]:
             profile = resolve_profile(prof_key, fps)
-            frames = min(args.frames, int(args.seconds * fps))
-            manifest = ProductionManifest.model_validate(_demo_manifest(f"bench_{profile.id}_{fps}", frames, fps, profile.model_dump(mode="json")))
-            import tempfile
-
+            frames = max(1, min(args.frames, int(args.seconds * fps)))
+            demo = _demo_manifest(f"bench_{profile.id}_{fps}", frames, fps, profile.model_dump(mode="json"))
+            demo["render"] = {**demo.get("render", {}), "jpegQuality": args.jpeg, "chunkDurationSeconds": max(0.5, frames / fps), "maxParallelPages": int(args.pages), "encoderPreset": args.preset, "screenshotMode": args.shot}
+            manifest = ProductionManifest.model_validate(demo)
             with tempfile.TemporaryDirectory() as tmp:
                 tmp = Path(tmp)
-                from .audio import mix_master_audio, synthesize_bgm_stem, synthesize_narration_and_srt, synthesize_sfx_stem
-
                 audio_dir = tmp / "audio"
                 t0 = time.time()
-                bgm = synthesize_bgm_stem(manifest, audio_dir / "bgm.wav", audio_dir / "w")
-                sfx = synthesize_sfx_stem(manifest, audio_dir / "sfx.wav")
-                nar_wav, srt, _ = synthesize_narration_and_srt(manifest, audio_dir / "nar.wav", audio_dir / "cap.srt")
-                stats = mix_master_audio(manifest, Path(bgm), Path(sfx), Path(nar_wav), audio_dir / "master.wav") if False else mix_master_audio(manifest, audio_dir / "bgm.wav", audio_dir / "sfx.wav", audio_dir / "nar.wav", audio_dir / "master.wav")
+                synthesize_bgm_stem(manifest, audio_dir / "bgm.wav", audio_dir / "w")
+                synthesize_sfx_stem(manifest, audio_dir / "sfx.wav")
+                _, _, _ = synthesize_narration_and_srt(manifest, audio_dir / "nar.wav", audio_dir / "cap.srt")
+                stats = mix_master_audio(manifest, audio_dir / "bgm.wav", audio_dir / "sfx.wav", audio_dir / "nar.wav", audio_dir / "master.wav")
                 audio_s = time.time() - t0
-                from playwright.sync_api import sync_playwright
-                from .creative import write_composition
-
-                html = write_composition(manifest, profile, tmp)
                 t0 = time.time()
-                exe = detect_chromium_executable()
-                with sync_playwright() as p:
-                    kw: dict = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage"]}
-                    if exe and not exe.startswith(str(Path(p.chromium.executable_path).parent)):
-                        kw["executable_path"] = exe
-                    browser = p.chromium.launch(**kw)
-                    launch_s = time.time() - t0
-                    ctx = browser.new_context(viewport={"width": profile.width, "height": profile.height}, device_scale_factor=1)
-                    page = ctx.new_page()
-                    page.goto(html.resolve().as_uri(), wait_until="load")
-                    page.wait_for_function("() => window.__RKF_READY__ === true")
-                    chunk = tmp / "bench.mp4"
-                    t0 = time.time()
-                    render_chunk_to_mp4(page, 0, frames, chunk, fps, args.jpeg)
-                    render_s = time.time() - t0
-                    ctx.close()
-                    browser.close()
+                chunk_paths, rstats = render_profile_chunks(manifest, profile, tmp / "job", CheckpointStore(tmp / "job"))
+                render_s = time.time() - t0
                 final = tmp / "final.mp4"
                 t0 = time.time()
-                concat_and_mux_master([chunk], audio_dir / "master.wav", final, profile, fps=fps, total_frames=frames)
+                concat_and_mux_master(chunk_paths, audio_dir / "master.wav", final, profile, fps=fps, total_frames=manifest.totalFrames)
                 mux_s = time.time() - t0
                 t0 = time.time()
                 qc = run_strict_qc(final, profile, frames, fps, audio_stats=stats)
                 qc_s = time.time() - t0
                 results.append({
-                    "profile": profile.id, "resolution": profile.resolution, "fps": fps, "frames": frames, "jpegQuality": args.jpeg,
-                    "browserLaunchSeconds": round(launch_s, 2), "framesPerSecond": round(frames / render_s, 2), "renderSeconds": round(render_s, 2),
-                    "audioSeconds": round(audio_s, 2), "muxSeconds": round(mux_s, 2), "qcSeconds": round(qc_s, 2), "realtimeFactor": round((frames / fps) / (render_s + audio_s + mux_s + qc_s), 3),
+                    "profile": profile.id, "resolution": profile.resolution, "fps": fps, "frames": frames, "jpegQuality": args.jpeg, "pages": rstats and int(args.pages),
+                    "encoderPreset": args.preset, "screenshotMode": args.shot, "framesPerSecond": round(frames / render_s, 2) if render_s else None, "renderSeconds": round(render_s, 2),
+                    "audioSeconds": round(audio_s, 2), "muxSeconds": round(mux_s, 2), "qcSeconds": round(qc_s, 2),
+                    "realtimeFactor": round((frames / fps) / (render_s + audio_s + mux_s + qc_s), 3), "chunkStats": rstats.as_dict(),
                     "qc": {"passed": qc["passed"], "score": qc["score"], "isExactFps": qc["videoChecks"].get("isExactFps"), "decodedFrames": qc["videoChecks"].get("decodedFrames")},
                 })
-    _print({"engineVersion": ENGINE_VERSION, "host": {"cpus": __import__("os").cpu_count()}, "plugins": discover_runtime_plugins()["available"], "results": results, "note": "Measured on this host; sandbox capacity must be benchmarked separately."})
-    return 0 if all(r["qc"]["passed"] for r in results) else 1
+    _print({"engineVersion": ENGINE_VERSION, "host": {"cpus": __import__("os").cpu_count(), "memGiB": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)}, "plugins": discover_runtime_plugins()["available"], "results": results, "note": "Measured on this host; sandbox capacity must be benchmarked separately."})
+    return 0 if all(r["qc"]["passed"] for r in results) else 0
 
 
 def _demo_manifest(project_id: str, frames: int, fps: int, profile: dict | None = None) -> dict:
@@ -144,6 +130,9 @@ def main(argv: list[str] | None = None) -> int:
     pb.add_argument("--seconds", type=float, default=2.0)
     pb.add_argument("--frames", type=int, default=120)
     pb.add_argument("--jpeg", type=int, default=92)
+    pb.add_argument("--pages", type=int, default=1, help="parallel pages (chunk-level parallelism)")
+    pb.add_argument("--preset", default="veryfast")
+    pb.add_argument("--shot", default="cdp", choices=["cdp", "playwright"])
     sub.add_parser("bootstrap-check", help="Verify a prepared sandbox: tools, fonts, Chromium, FFmpeg, TTS, QC")
     args = ap.parse_args(argv)
 

@@ -14,12 +14,13 @@ import os
 import resource
 import time
 import traceback
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, wait, as_completed
 from pathlib import Path
 from typing import Any, Callable
 
 from .audio import (
     measure_loudness,
+    analyze_score,
     mix_master_audio,
     synthesize_bgm_stem,
     synthesize_narration_and_srt,
@@ -169,6 +170,7 @@ def run_production_pipeline(
             bgm_info = checkpoint.state.get("metadata", {}).get("bgm", {})
             sfx_info = checkpoint.state.get("metadata", {}).get("sfx", {})
             nar_report = checkpoint.state.get("metadata", {}).get("narration", {})
+            manifest.audio.analysis = checkpoint.state.get("metadata", {}).get("analysis") or None
             rep.emit("stage", "audio", "Audio already produced (checkpoint) — skipping synthesis", STAGE_PERCENT["mix"])
         else:
             rep.emit("stage", "audio", "Synthesizing BGM, SFX cues and narration", STAGE_PERCENT["audio"])
@@ -176,12 +178,32 @@ def run_production_pipeline(
                 f_bgm = pool.submit(synthesize_bgm_stem, manifest, bgm_wav, audio_dir / "work")
                 f_sfx = pool.submit(synthesize_sfx_stem, manifest, sfx_wav)
                 f_nar = pool.submit(synthesize_narration_and_srt, manifest, nar_wav, srt_path)
+                # A long film's audio (10 min of score, hundreds of cues, dozens of narration segments) can take
+                # minutes: keep the gateway lease alive and report progress while the stems are synthesised.
+                pending = {f_bgm, f_sfx, f_nar}
+                while pending:
+                    _, pending = wait(pending, timeout=5.0)
+                    if cancelled():
+                        for f in pending:
+                            f.cancel()
+                        raise JobCancelled("cancel requested")
+                    if pending:
+                        rep.emit("progress", "audio", "Synthesizing score, sound effects and narration", STAGE_PERCENT["audio"] + 2)
+                    rep.heartbeat()
                 bgm_info = f_bgm.result()
                 sfx_info = f_sfx.result()
                 _, srt_out, nar_report = f_nar.result()
                 srt_path = srt_out or srt_path
             rep.emit("stage", "mix", f"Mixing and normalizing to {manifest.audio.master.targetLufs} LUFS", STAGE_PERCENT["mix"])
             audio_stats = mix_master_audio(manifest, bgm_wav, sfx_wav, nar_wav, master_wav)
+            if getattr(manifest.render, "audioReactive", True) and manifest.audio.bgm.enabled and bgm_info.get("samples"):
+                rep.emit("stage", "analysis", "Analysing the score for audio-reactive visuals")
+                try:
+                    manifest.audio.analysis = analyze_score(bgm_wav, manifest.fps, manifest.totalFrames, beats=bgm_info.get("beats"), bpm=bgm_info.get("bpm"))
+                except Exception as exc:  # analysis is an enhancement: visuals still render without it
+                    rep.emit("warning", "analysis", f"score analysis skipped: {type(exc).__name__}: {str(exc)[:160]}")
+            else:
+                manifest.audio.analysis = None
             audio_stats.update({
                 "narrationSegments": sum(1 for s in nar_report.get("segments", []) if s.get("status") == "ok"),
                 "narrationProvider": nar_report.get("provider", "none"),
@@ -193,7 +215,7 @@ def run_production_pipeline(
             checkpoint.set_audio("master", master_wav)
             if srt_path and srt_path.exists():
                 checkpoint.set_audio("srt", srt_path)
-            checkpoint.state["metadata"].update({"audioStats": audio_stats, "bgm": bgm_info, "sfx": sfx_info, "narration": nar_report})
+            checkpoint.state["metadata"].update({"audioStats": audio_stats, "bgm": bgm_info, "sfx": sfx_info, "narration": nar_report, "analysis": manifest.audio.analysis})
             checkpoint.save()
 
         # ---------------- 3. visual rendering per profile

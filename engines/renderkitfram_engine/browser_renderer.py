@@ -16,19 +16,21 @@ Robustness features
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import os
 import shutil
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 from .cache import ContentCache, sha256_file
 from .checkpoint import CheckpointStore
-from .creative import ASSETS, build_composition_html
+from .creative import build_composition_html, runtime_asset_paths
 from .manifest import AspectRatioProfile, ProductionManifest, build_timeline_chunks, engine_fingerprint
 
 CHROMIUM_ARGS = [
@@ -105,6 +107,18 @@ class RenderStats:
         }
 
 
+def _available_memory_gb() -> float | None:
+    """MemAvailable in GiB (Linux); None where /proc/meminfo is unavailable."""
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / 2**20
+    except Exception:
+        return None
+    return None
+
+
 class _BrowserLimiter:
     """Bounds the number of simultaneously open Chromium processes across threads/processes."""
 
@@ -135,45 +149,74 @@ def chunk_cache_key(manifest: ProductionManifest, profile: AspectRatioProfile, c
         "narration": manifest.audio.narration.model_dump(), "profiles": [profile.id, profile.width, profile.height],
     }
     runtime_fp = hashlib.sha256()
-    for name in ("runtime.js", "runtime.css"):
-        runtime_fp.update((ASSETS / name).read_bytes())
-    for f in sorted((ASSETS / "fonts").glob("*.woff2")):
+    for f in runtime_asset_paths(manifest):
         runtime_fp.update(f.read_bytes())
     payload = {"visual": visual, "chunk": [chunk["startFrame"], chunk["endFrame"]], "q": jpeg_quality,
                "runtime": runtime_fp.hexdigest(), "engine": engine_fingerprint()}
     return hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()[:40]
 
 
-def _ffmpeg_chunk_command(out_path: Path, fps: int, bitrate_kbps: int | None = None, crf: int = 20) -> list[str]:
+def _ffmpeg_chunk_command(out_path: Path, fps: int, bitrate_kbps: int | None = None, crf: int = 20, preset: str = "veryfast", threads: int = 0) -> list[str]:
     """Encode JPEG frames into a strict CFR H.264 chunk: limited-range BT.709 yuv420p (never the
     full-range yuvj that JPEG input would otherwise produce), capped bitrate so grain cannot explode
-    file size, GOP locked to 2 s so chunk boundaries are always keyframes."""
+    file size, GOP locked to 2 s so chunk boundaries are always keyframes. `veryfast` keeps the encoder
+    ahead of a 60 FPS capture on small machines at CRF 20 with a negligible quality cost for UI/graphic
+    content (the bitrate cap bounds size anyway)."""
     cmd = [
-        "ffmpeg", "-y", "-loglevel", "error",
+        "ffmpeg", "-y", "-loglevel", "error", "-threads", str(threads),
         "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", str(fps), "-i", "-",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
-        "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p",
         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-fps_mode", "cfr", "-r", str(fps), "-video_track_timescale", str(fps * 1000),
         "-x264-params", f"keyint={fps * 2}:min-keyint={fps}:scenecut=0", "-an",
     ]
+    if threads:
+        cmd += ["-threads", str(threads)]
     if bitrate_kbps:
         cmd += ["-maxrate", f"{int(bitrate_kbps * 1.6)}k", "-bufsize", f"{int(bitrate_kbps * 3.2)}k"]
     return cmd + [str(out_path)]
 
 
+class FrameCapture:
+    """Per-frame JPEG capture. `cdp` talks to Chromium's Page.captureScreenshot directly with
+    optimizeForSpeed (skips Playwright's per-call bookkeeping); `playwright` keeps the classic path."""
+
+    def __init__(self, page, quality: int, mode: str = "cdp") -> None:
+        self.page = page
+        self.quality = int(quality)
+        self.mode = mode or "cdp"
+        self.cdp = None
+        if self.mode == "cdp":
+            try:
+                self.cdp = page.context.new_cdp_session(page)
+            except Exception:
+                self.mode = "playwright"
+
+    def capture(self) -> bytes:
+        if self.cdp is not None:
+            shot = self.cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": self.quality, "optimizeForSpeed": True, "captureBeyondViewport": False})
+            return base64.b64decode(shot["data"])
+        return self.page.screenshot(type="jpeg", quality=self.quality, animations="allow", caret="hide")
+
+
+_SEEK_JS = "(f) => { window.__RKF_SEEK__(f); return (window.__RKF_ERRORS__ || []).length; }"
+
+
 def render_chunk(page, start_frame: int, end_frame: int, out_path: Path, fps: int, jpeg_quality: int,
                  cancel: threading.Event | None, heartbeat: Callable[[], None] | None = None,
-                 on_frame: Callable[[int, int], None] | None = None, bitrate_kbps: int | None = None) -> tuple[int, float]:
+                 on_frame: Callable[[int, int], None] | None = None, bitrate_kbps: int | None = None,
+                 capture: FrameCapture | None = None, preset: str = "veryfast", crf: int = 20, threads: int = 0) -> tuple[int, float]:
     """Seek to every frame in [start_frame, end_frame) and encode a CFR chunk. Returns (frames, seconds)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_out = out_path.with_suffix(".partial.mp4")
     for stale in (tmp_out, out_path):
         if stale.exists():
             stale.unlink()
-    cmd = _ffmpeg_chunk_command(tmp_out, fps, bitrate_kbps)
+    cmd = _ffmpeg_chunk_command(tmp_out, fps, bitrate_kbps, crf=crf, preset=preset, threads=threads)
     env = dict(os.environ, TMPDIR=os.environ.get("RKF_TMPDIR", os.environ.get("TMPDIR", "/tmp")))
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+    capture = capture or FrameCapture(page, jpeg_quality, "playwright")
     rendered, t0 = 0, time.time()
     last_beat = 0.0
     try:
@@ -185,14 +228,13 @@ def render_chunk(page, start_frame: int, end_frame: int, out_path: Path, fps: in
             if heartbeat and now - last_beat > 2.0:
                 heartbeat()
                 last_beat = now
-            page.evaluate("(f) => window.__RKF_SEEK__(f)", frame)
-            if frame % 30 == 0:
-                errors = page.evaluate("() => window.__RKF_ERRORS__ || []")
-                if errors:
-                    raise SceneScriptError(f"Scene JavaScript error: {errors[0][:400]}")
-                if on_frame:
-                    on_frame(frame - start_frame, end_frame - start_frame)
-            proc.stdin.write(page.screenshot(type="jpeg", quality=jpeg_quality, animations="allow", caret="hide"))
+            errors = page.evaluate(_SEEK_JS, frame)
+            if errors:
+                detail = page.evaluate("() => (window.__RKF_ERRORS__ || [])[0]")
+                raise SceneScriptError(f"Scene JavaScript error: {str(detail)[:400]}")
+            if on_frame and frame % 30 == 0:
+                on_frame(frame - start_frame, end_frame - start_frame)
+            proc.stdin.write(capture.capture())
             rendered += 1
         proc.stdin.close()
         stderr = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
@@ -231,6 +273,51 @@ def _open_page(browser, html_path: Path, profile: AspectRatioProfile):
     return context, page, errors
 
 
+class _ProfileSession:
+    """Everything the chunk workers of one profile share: stats, progress, the chunk queue and the abort flag."""
+
+    def __init__(self, manifest: ProductionManifest, profile: AspectRatioProfile, chunks: list[dict[str, Any]], cache: ContentCache | None, jpeg_quality: int) -> None:
+        self.manifest = manifest
+        self.profile = profile
+        self.chunks = chunks
+        self.cache = cache
+        self.jpeg_quality = jpeg_quality
+        self.lock = threading.RLock()
+        self.queue: list[dict[str, Any]] = []
+        self.stats = RenderStats(total_chunks=len(chunks))
+        self.abort = threading.Event()
+        self.first_error: BaseException | None = None
+        self.on_progress: Callable[[dict[str, Any]], None] | None = None
+        self.cancel: threading.Event | None = None
+        self.heartbeat: Callable[[], None] | None = None
+        self.stop_after_chunks: int | None = None
+        self.rendered_in_session = 0
+        self.restart_total = 0
+        self.browser_errors: list[str] = []
+
+    def emit(self, stage: str, **extra: Any) -> None:
+        with self.lock:
+            if self.on_progress:
+                self.on_progress({"stage": stage, "profileId": self.profile.id, "profile": self.profile.aspectRatio,
+                                 "completedChunks": self.stats.completed_chunks, "totalChunks": self.stats.total_chunks,
+                                 "resumedChunks": self.stats.resumed_chunks, "cachedChunks": self.stats.cached_chunks, **extra})
+
+    def next_chunk(self) -> dict[str, Any] | None:
+        with self.lock:
+            if self.abort.is_set() or not self.queue:
+                return None
+            if self.stop_after_chunks is not None and self.rendered_in_session >= self.stop_after_chunks:
+                self.queue.clear()
+                return None
+            return self.queue.pop(0)
+
+    def failed(self, err: BaseException) -> None:
+        with self.lock:
+            if self.first_error is None:
+                self.first_error = err
+            self.abort.set()
+
+
 def render_profile_chunks(
     manifest: ProductionManifest,
     profile: AspectRatioProfile,
@@ -244,8 +331,11 @@ def render_profile_chunks(
     cancel: threading.Event | None = None,
     heartbeat: Callable[[], None] | None = None,
     max_browser_restarts: int = 2,
+    parallel_pages: int | None = None,
 ) -> tuple[list[Path], RenderStats]:
-    """Render one aspect-ratio profile in resumable chunks. Returns (ordered chunk paths, stats)."""
+    """Render one aspect-ratio profile in resumable chunks. Chunks are independent, so `maxParallelPages`
+    pages (each with its own Chromium + FFmpeg) can render different chunks concurrently; the checkpoint
+    and the stats are updated under a lock. Returns (ordered chunk paths, stats)."""
     from playwright.sync_api import sync_playwright  # type: ignore
 
     jpeg_quality = jpeg_quality or manifest.render.jpegQuality
@@ -254,29 +344,45 @@ def render_profile_chunks(
     chunks_dir.mkdir(parents=True, exist_ok=True)
     html_path = profile_dir / "composition.html"
     html_path.write_text(build_composition_html(manifest, profile), encoding="utf-8")
+    preset = getattr(manifest.render, "encoderPreset", None) or "veryfast"
+    crf = int(getattr(manifest.render, "encoderCrf", 20) or 20)
+    threads = int(getattr(manifest.render, "encoderThreads", 0) or 0)
+    shot_mode = getattr(manifest.render, "screenshotMode", "cdp") or "cdp"
 
     chunks = build_timeline_chunks(manifest.totalFrames, manifest.render.chunkDurationSeconds, manifest.fps)
-    stats = RenderStats(total_chunks=len(chunks))
-    limiter = browser_limiter(manifest.render.maxParallelBrowsers)
-    rendered_in_session = 0
-    restarts_total = 0
-    browser_errors: list[str] = []
+    sess = _ProfileSession(manifest, profile, chunks, cache, jpeg_quality)
+    sess.on_progress = on_progress
+    sess.cancel = cancel
+    sess.heartbeat = heartbeat
+    sess.stop_after_chunks = stop_after_chunks
+    cpu = os.cpu_count() or 2
+    wanted = int(parallel_pages if parallel_pages is not None else getattr(manifest.render, "maxParallelPages", 1) or 1)
+    try:
+        mem_gb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except Exception:
+        mem_gb = 4.0
+    # each page is its own Chromium (+ FFmpeg); small machines stay sequential — and so do machines whose RAM is
+    # mostly taken by other processes (the clamp reads MemAvailable, not just the physical total)
+    by_mem = max(1, int(mem_gb / 3.5)) if mem_gb < 7 else 4
+    avail = _available_memory_gb()
+    if avail is not None:
+        by_mem = min(by_mem, max(1, int(avail / 0.75)))
+    workers = max(1, min(wanted, cpu, 8, by_mem))
+    if stop_after_chunks is not None:  # bounded session (checkpoint/resume control): render strictly sequentially
+        workers = 1
+    limiter = browser_limiter(max(manifest.render.maxParallelBrowsers, workers))
+    sess.emit("preparing_browser")
 
-    def emit(stage: str, **extra: Any) -> None:
-        if on_progress:
-            on_progress({"stage": stage, "profileId": profile.id, "profile": profile.aspectRatio,
-                         "completedChunks": stats.completed_chunks, "totalChunks": stats.total_chunks,
-                         "resumedChunks": stats.resumed_chunks, "cachedChunks": stats.cached_chunks, **extra})
-
-    with limiter, sync_playwright() as p:
+    def chunk_worker(worker_index: int) -> None:
         browser = None
         context = None
         page = None
         page_errors: list[str] = []
         executable = detect_chromium_executable()
+        local_restarts = 0
 
-        def launch():
-            nonlocal browser, context, page, page_errors, restarts_total
+        def launch() -> None:
+            nonlocal browser, context, page, page_errors, local_restarts
             if context:
                 try:
                     context.close()
@@ -288,94 +394,121 @@ def render_profile_chunks(
                 except Exception:
                     pass
             kwargs: dict[str, Any] = {"headless": True, "args": list(CHROMIUM_ARGS)}
-            if executable and not executable.startswith(str(Path(p.chromium.executable_path).parent)):
+            if executable and not executable.startswith(str(Path(p_.chromium.executable_path).parent)):
                 kwargs["executable_path"] = executable
-            browser = p.chromium.launch(**kwargs)
+            browser = p_.chromium.launch(**kwargs)
             context, page, page_errors = _open_page(browser, html_path, profile)
-            restarts_total += 1
+            local_restarts += 1
 
-        emit("preparing_browser")
-        launch()
-        restarts_total = 0  # first launch is not a restart
-        try:
-            for c in chunks:
-                idx = c["index"]
-                existing = checkpoint.get_chunk(profile.id, idx)
-                chunk_path = chunks_dir / f"chunk_{idx:04d}.mp4"
-                if existing:
-                    stats.completed_chunks += 1
-                    stats.resumed_chunks += 1
-                    emit("resuming_chunks")
-                    continue
-                if stop_after_chunks is not None and rendered_in_session >= stop_after_chunks:
-                    break
-                if cancel is not None and cancel.is_set():
-                    raise JobCancelled("cancel signal observed before chunk")
-
-                # Content-addressed cache (exact same visuals, profile, runtime & frame range).
-                served_from_cache = False
-                if cache is not None:
-                    key = chunk_cache_key(manifest, profile, c, jpeg_quality)
-                    hit = cache.lookup("chunks", key, ".mp4")
-                    if hit and hit.stat().st_size > 0:
-                        shutil.copy2(hit, chunk_path)
-                        stats.cached_chunks += 1
-                        served_from_cache = True
-                        count = c["frameCount"]
-
-                if not served_from_cache:
-                    attempts = 0
-                    while True:
-                        attempts += 1
-                        if heartbeat:
-                            heartbeat()
-                        try:
-                            emit("rendering_chunk", chunkIndex=idx)
-                            count, secs = render_chunk(page, c["startFrame"], c["endFrame"], chunk_path, manifest.fps, jpeg_quality, cancel, heartbeat,
-                                                       on_frame=(lambda done, total, idx=idx: emit("rendering_chunk", chunkIndex=idx, chunkProgress=round(done / max(total, 1), 3))), bitrate_kbps=profile.bitrateKbps)
-                            late = page.evaluate("() => (window.__RKF_ERRORS__ || []).concat(window.__RKF_PAGEERRORS__ || [])")
-                            if late:
-                                raise SceneScriptError(f"Scene JavaScript error: {str(late[0])[:400]}")
-                            if page_errors and any("pageerror" in e or "Error" in e for e in page_errors):
-                                raise SceneScriptError(f"Page error during chunk: {page_errors[0][:400]}")
-                            stats.frames += count
-                            stats.render_seconds += secs
-                            break
-                        except (JobCancelled, SceneScriptError):
-                            raise
-                        except Exception as err:  # browser crash / pipe break → relaunch and retry chunk
-                            if attempts > max_browser_restarts:
-                                raise BrowserCrash(f"Chromium crashed repeatedly while rendering chunk {idx}: {err}") from err
-                            browser_errors.append(str(err)[:200])
-                            stats.browser_restarts += 1
-                            restarts_total += 1
-                            emit("browser_restarted", attempt=attempts, error=str(err)[:120])
-                            time.sleep(0.5 * attempts)
-                            launch()
-
-                digest = sha256_file(chunk_path)
-                checkpoint.mark_chunk_done(profile.id, idx, chunk_path, digest, count)
-                stats.completed_chunks += 1
-                if served_from_cache:
-                    pass
-                else:
-                    stats.rendered_chunks += 1
-                    rendered_in_session += 1
+        with limiter, sync_playwright() as p_:
+            try:
+                launch()
+                local_restarts = 0
+                while True:
+                    if sess.abort.is_set():
+                        break
+                    if cancel is not None and cancel.is_set():
+                        raise JobCancelled("cancel signal observed before chunk")
+                    c = sess.next_chunk()
+                    if c is None:
+                        break
+                    idx = c["index"]
+                    if checkpoint.get_chunk(profile.id, idx):
+                        with sess.lock:
+                            sess.stats.completed_chunks += 1
+                            sess.stats.resumed_chunks += 1
+                        sess.emit("resuming_chunks")
+                        continue
+                    chunk_path = chunks_dir / f"chunk_{idx:04d}.mp4"
+                    # Content-addressed cache (exact same visuals, profile, runtime & frame range).
+                    served_from_cache = False
+                    count = c["frameCount"]
                     if cache is not None:
+                        key = chunk_cache_key(manifest, profile, c, jpeg_quality)
+                        hit = cache.lookup("chunks", key, ".mp4")
+                        if hit and hit.stat().st_size > 0:
+                            shutil.copy2(hit, chunk_path)
+                            with sess.lock:
+                                sess.stats.cached_chunks += 1
+                            served_from_cache = True
+                    if not served_from_cache:
+                        attempts = 0
+                        while True:
+                            attempts += 1
+                            if heartbeat:
+                                heartbeat()
+                            try:
+                                sess.emit("rendering_chunk", chunkIndex=idx)
+                                count, secs = render_chunk(page, c["startFrame"], c["endFrame"], chunk_path, manifest.fps, jpeg_quality, cancel, heartbeat,
+                                                           on_frame=(lambda done, total, idx=idx: sess.emit("rendering_chunk", chunkIndex=idx, chunkProgress=round(done / max(total, 1), 3))),
+                                                           bitrate_kbps=profile.bitrateKbps, capture=FrameCapture(page, jpeg_quality, shot_mode), preset=preset, crf=crf, threads=threads)
+                                late = page.evaluate("() => (window.__RKF_ERRORS__ || []).concat(window.__RKF_PAGEERRORS__ || [])")
+                                if late:
+                                    raise SceneScriptError(f"Scene JavaScript error: {str(late[0])[:400]}")
+                                if page_errors and any("pageerror" in e or "Error" in e for e in page_errors):
+                                    raise SceneScriptError(f"Page error during chunk: {page_errors[0][:400]}")
+                                with sess.lock:
+                                    sess.stats.frames += count
+                                    sess.stats.render_seconds += secs
+                                break
+                            except (JobCancelled, SceneScriptError):
+                                raise
+                            except Exception as err:  # browser crash / pipe break → relaunch and retry chunk
+                                if attempts > max_browser_restarts:
+                                    raise BrowserCrash(f"Chromium crashed repeatedly while rendering chunk {idx}: {err}") from err
+                                with sess.lock:
+                                    sess.browser_errors.append(str(err)[:200])
+                                    sess.stats.browser_restarts += 1
+                                local_restarts += 1
+                                sess.emit("browser_restarted", attempt=attempts, error=str(err)[:120])
+                                time.sleep(0.5 * attempts)
+                                launch()
+                    digest = sha256_file(chunk_path)
+                    checkpoint.mark_chunk_done(profile.id, idx, chunk_path, digest, count)
+                    with sess.lock:
+                        sess.stats.completed_chunks += 1
+                        if not served_from_cache:
+                            sess.stats.rendered_chunks += 1
+                            sess.rendered_in_session += 1
+                    if cache is not None and not served_from_cache:
                         cache.store("chunks", chunk_cache_key(manifest, profile, c, jpeg_quality), ".mp4", chunk_path)
-                emit("chunk_complete", chunkIndex=idx)
-        finally:
-            if context:
-                try:
-                    context.close()
-                except Exception:
-                    pass
-            if browser:
-                try:
-                    browser.close()
-                except Exception:
-                    pass
+                    sess.emit("chunk_complete", chunkIndex=idx)
+                    with sess.lock:
+                        sess.restart_total += local_restarts
+                        local_restarts = 0
+            except BaseException as err:
+                sess.failed(err)
+            finally:
+                if context:
+                    try:
+                        context.close()
+                    except Exception:
+                        pass
+                if browser:
+                    try:
+                        browser.close()
+                    except Exception:
+                        pass
 
+    # queue only chunks that still need rendering (checkpoint + cache are consulted by the workers)
+    done_chunks = [c for c in chunks if checkpoint.get_chunk(profile.id, c["index"])]
+    sess.queue = [c for c in chunks if c not in done_chunks]
+    sess.stats.resumed_chunks = len(done_chunks)
+    sess.stats.completed_chunks = len(done_chunks)
+    if sess.queue and done_chunks:
+        sess.emit("resuming_chunks", resumedChunks=len(done_chunks))
+    try:
+        if workers <= 1 or len(sess.queue) <= 1:
+            chunk_worker(0)
+        else:
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="rkf-page") as pool:
+                futures = [pool.submit(chunk_worker, i) for i in range(workers)]
+                for f in futures:
+                    f.result()
+    finally:
+        pass
+    if sess.first_error is not None:
+        raise sess.first_error
     ordered: list[Path] = []
     for c in chunks:
         entry = checkpoint.get_chunk(profile.id, c["index"])
@@ -383,6 +516,6 @@ def render_profile_chunks(
             ordered.append(Path(entry["path"]))
         else:
             break
-    stats.browser_restarts = restarts_total
-    stats.errors = browser_errors + browser_errors
+    stats = sess.stats
+    stats.errors = list(sess.browser_errors)
     return ordered, stats

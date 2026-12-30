@@ -17,6 +17,11 @@ function safeName(s: string): string { return s.replace(/[^a-zA-Z0-9._-]+/g, "-"
 function workerRole(r?: string): WorkerInfo["role"] { return (["visual", "audio", "media", "qc", "general"] as const).includes(r as never) ? (r as WorkerInfo["role"]) : "general"; }
 
 /** Pull-based production worker protocol. Worker keys can only claim/report/upload — nothing else. */
+const MAX_PART_BYTES = 90 * 1024 * 1024; // below the 100 MB request-body limit of the Workers free plan
+/** A Worker can send at most 100 MiB per outbound request (Cloudflare limit, independent of the zone's upload size),
+ * so a film above this size is kept as release parts and served as one file by GET /files/{jobId}/{filename}. */
+export const MAX_ASSEMBLE_BYTES = 95 * 1024 * 1024; // below the 100 MB request-body limit of the Workers free plan
+
 export class WorkerApi {
   constructor(readonly env: Env, readonly db: ControlPlaneDb, readonly github: GitHubClient, readonly scheduler: Scheduler) {}
 
@@ -99,7 +104,8 @@ export class WorkerApi {
       await this.db.setJobStatus(job.jobId, mapped);
       await this.db.pushStage(job.jobId, mapped, workerId);
     }
-    await this.db.appendEvent(job.jobId, job.tenantId, workerId, type, stage || null, String(ev.message || type), { percent, ...(ev.metadata ? { metadata: ev.metadata as Record<string, unknown> } : {}) });
+    // Lease keep-alives renew the lease and the worker heartbeat but are not written to the render log.
+    if (type !== "heartbeat") await this.db.appendEvent(job.jobId, job.tenantId, workerId, type, stage || null, String(ev.message || type), { percent, ...(ev.metadata ? { metadata: ev.metadata as Record<string, unknown> } : {}) });
     return Response.json({ cancel: job.cancelRequested });
   }
 
@@ -119,6 +125,18 @@ export class WorkerApi {
     if (!allowedKinds.has(kind)) throw new RenderKitError("VALIDATION_ERROR", `Unsupported artifact kind "${kind}".`, { httpStatus: 400 });
     const tag = releaseTagForJob(job.jobId);
     const release = await this.scheduler.ensureJobRelease(job, true); // draft until the job is finalized; exactly one release per job
+    // Large artifacts arrive as parts (each under the request-body limit) and are assembled by /assemble.
+    const part = url.searchParams.get("part"), of = url.searchParams.get("of");
+    if (part != null || of != null) {
+      const partIndex = Number(part), partCount = Number(of);
+      if (!Number.isInteger(partIndex) || !Number.isInteger(partCount) || partIndex < 1 || partCount < 2 || partIndex > partCount || partCount > 64) throw new RenderKitError("VALIDATION_ERROR", "part/of must be integers with 1 ≤ part ≤ of (of ≥ 2, ≤ 64).", { httpStatus: 400 });
+      if (length > MAX_PART_BYTES) throw new RenderKitError("VALIDATION_ERROR", `Part uploads must stay under ${MAX_PART_BYTES / 1048576} MiB.`, { httpStatus: 413 });
+      const partName = `${safeName(profile || "master")}__${filename}.part${String(partIndex).padStart(2, "0")}`;
+      const partAsset = await this.github.uploadAsset(release, partName, request.body, length, "application/octet-stream");
+      await this.db.appendEvent(job.jobId, job.tenantId, workerId, "artifact.part", "publish", `Part ${partIndex}/${partCount} of ${filename} stored (${partAsset.size} bytes)`, { part: partIndex, of: partCount, assetId: partAsset.id });
+      return Response.json({ ok: true, part: partIndex, of: partCount, assetId: partAsset.id, filename: partAsset.name, sizeBytes: partAsset.size });
+    }
+    if (length > MAX_PART_BYTES) throw new RenderKitError("VALIDATION_ERROR", `Artifact is ${length} bytes; uploads over ${MAX_PART_BYTES / 1048576} MiB must be sent as parts (?part=&of=) and assembled with POST /v1/jobs/{id}/assemble.`, { httpStatus: 413 });
     const assetName = `${safeName(profile || "master")}__${filename}`;
     const asset = await this.github.uploadAsset(release, assetName, request.body, length, mime);
     const record: ArtifactRecord = {
@@ -127,6 +145,164 @@ export class WorkerApi {
     };
     await this.db.replaceArtifacts(job.jobId, [...(await this.db.listArtifacts(job.jobId)).filter((a) => a.id !== record.id), record], job.tenantId);
     return Response.json({ ok: true, id: record.id, url: asset.downloadUrl, filename: asset.name, sizeBytes: asset.size, sha256: record.sha256, releaseTag: tag, storage: "github_release" });
+  }
+
+  /** Concatenate uploaded parts (streamed part → final asset, never buffered) into one release asset. */
+  async assemble(jobId: string, request: Request): Promise<Response> {
+    const workerId = await this.auth(request, null);
+    const job = await this.requireAssigned(jobId, workerId);
+    const url = new URL(request.url);
+    const kind = url.searchParams.get("kind") || "video";
+    const profile = url.searchParams.get("profile") || undefined;
+    const filename = safeName(url.searchParams.get("filename") || `${kind}.bin`);
+    const mime = url.searchParams.get("mime") || "application/octet-stream";
+    const size = Number(url.searchParams.get("size") || 0);
+    const parts = Number(url.searchParams.get("parts") || 0);
+    const sha = url.searchParams.get("sha256") || undefined;
+    if (!allowedKinds.has(kind)) throw new RenderKitError("VALIDATION_ERROR", `Unsupported artifact kind "${kind}".`, { httpStatus: 400 });
+    if (!Number.isInteger(parts) || parts < 2 || parts > 64) throw new RenderKitError("VALIDATION_ERROR", "assemble needs parts (2..64).", { httpStatus: 400 });
+    if (!size) throw new RenderKitError("VALIDATION_ERROR", "assemble needs the total ?size=.", { httpStatus: 411 });
+    const release = await this.scheduler.ensureJobRelease(job, true);
+    const base = `${safeName(profile || "master")}__${filename}`;
+    const partAssets = Array.from({ length: parts }, (_, i) => release.assets.find((a) => a.name === `${base}.part${String(i + 1).padStart(2, "0")}`));
+    const missing = partAssets.findIndex((a) => !a);
+    if (missing >= 0) throw new RenderKitError("VALIDATION_ERROR", `Part ${missing + 1} of ${parts} is missing from the draft release (upload every part first).`, { httpStatus: 400 });
+    const sum = partAssets.reduce((n, a) => n + (a?.size || 0), 0);
+    if (sum !== size) throw new RenderKitError("VALIDATION_ERROR", `Parts total ${sum} bytes but ?size= says ${size}.`, { httpStatus: 400 });
+    const github = this.github;
+    const ids = partAssets.map((a) => a!.id) as number[];
+    let cursor = 0;
+    let forwarded = 0;
+    let pending: Promise<ReadableStreamDefaultReader<Uint8Array>> | null = null;
+    const started = Date.now();
+    const source = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        // sequentially forward each part's bytes; parts are fetched one at a time (bounded memory)
+        while (cursor < ids.length) {
+          pending ||= github.streamAsset(ids[cursor], "part").then((b) => b.getReader());
+          const reader = await pending;
+          const { done, value } = await reader.read();
+          if (done) { cursor++; pending = null; continue; }
+          forwarded += value.byteLength;
+          controller.enqueue(value);
+          return;
+        }
+        controller.close();
+      },
+      cancel() { pending = null; }
+    });
+    if (size > MAX_ASSEMBLE_BYTES) {
+      // too large for one outbound upload: keep the parts in the release and publish one streaming URL instead
+      const baseUrl = (this.env.BASE_URL || `https://${this.env.PROJECT_NAME}.workers.dev`).replace(/\/+$/, "");
+      const url = `${baseUrl}/files/${jobId}/${filename}`;
+      const meta = { parts: partAssets.map((a) => ({ id: a!.id, name: a!.name, size: a!.size })), releaseTag: release.tag, releaseId: release.id, reason: "above the 100 MiB outbound request limit of a Worker" };
+      const record: ArtifactRecord = {
+        id: `${job.jobId}:${profile || "master"}:${kind}`, jobId: job.jobId, kind: kind as ArtifactRecord["kind"], profileId: profile, filename,
+        mimeType: mime, sizeBytes: size, sha256: sha || "", url, storageBackend: "github_release_parts", createdAt: iso(), meta
+      };
+      await this.db.replaceArtifacts(job.jobId, [...(await this.db.listArtifacts(job.jobId)).filter((a) => a.id !== record.id), record], job.tenantId);
+      await this.db.appendEvent(job.jobId, job.tenantId, workerId, "artifact.parts_stored", "publish", `${filename} kept as ${parts} release parts (${size} bytes) and served as one file at ${url}`, { parts, size });
+      return Response.json({ ok: true, id: record.id, url, filename, sizeBytes: size, sha256: sha || "", parts, storage: "github_release_parts", note: `Over the 100 MiB outbound request limit of a Worker — stored as ${parts} release parts; the URL serves one contiguous file (HTTP Range supported).` });
+    }
+    let asset;
+    try {
+      asset = await github.uploadAsset(release, base, source, size, mime);
+    } catch (err) {
+      const detail = { parts, size, forwarded, partsRead: cursor, seconds: Math.round((Date.now() - started) / 1000) };
+      await this.db.appendEvent(job.jobId, job.tenantId, workerId, "artifact.assemble_failed", "publish", `assembly of ${filename} failed after ${forwarded}/${size} bytes: ${err instanceof Error ? err.message : String(err)}`, detail).catch(() => undefined);
+      throw new RenderKitError("PUBLISHING_ERROR", `${err instanceof Error ? err.message : String(err)} (forwarded ${forwarded} of ${size} bytes from ${cursor}/${parts} parts in ${detail.seconds}s; parts kept — retry)`, { httpStatus: 502, retryable: true, details: detail });
+    }
+    for (const id of ids) await github.deleteAsset(id).catch(() => null);
+    const record: ArtifactRecord = {
+      id: `${job.jobId}:${profile || "master"}:${kind}`, jobId: job.jobId, kind: kind as ArtifactRecord["kind"], profileId: profile, filename,
+      mimeType: mime, sizeBytes: asset.size || size, sha256: sha || (asset.digest?.replace("sha256:", "") ?? ""), url: asset.downloadUrl, storageBackend: "github_release", createdAt: iso()
+    };
+    await this.db.replaceArtifacts(job.jobId, [...(await this.db.listArtifacts(job.jobId)).filter((a) => a.id !== record.id), record], job.tenantId);
+    await this.db.appendEvent(job.jobId, job.tenantId, workerId, "artifact.assembled", "publish", `${filename} assembled from ${parts} parts (${size} bytes)`, { parts, size, assetId: asset.id });
+    return Response.json({ ok: true, id: record.id, url: asset.downloadUrl, filename: asset.name, sizeBytes: asset.size, sha256: record.sha256, parts, storage: "github_release" });
+  }
+
+  /** Public download of one artefact of a COMPLETED, published job. Large films stored as release parts are
+   * streamed as one contiguous file (HTTP Range supported for seeking); single release assets redirect. */
+  async download(jobId: string, filename: string, request: Request): Promise<Response> {
+    const job = await this.db.getJob(jobId);
+    if (!job || job.status !== "COMPLETED" || job.publishingStatus !== "published") throw new RenderKitError("NOT_FOUND", "No published file for this job.", { httpStatus: 404 });
+    const record = (await this.db.listArtifacts(jobId)).find((a) => a.filename === filename);
+    if (!record) throw new RenderKitError("NOT_FOUND", `No artefact named ${filename}.`, { httpStatus: 404 });
+    if (record.storageBackend !== "github_release_parts") {
+      if (!record.url) throw new RenderKitError("NOT_FOUND", "Artefact has no public URL.", { httpStatus: 404 });
+      return Response.redirect(record.url, 302);
+    }
+    const parts = (record.meta?.parts || []) as Array<{ id: number; name: string; size: number }>;
+    const total = record.sizeBytes;
+    const mime = record.mimeType || "application/octet-stream";
+    let start = 0, end = total - 1, partial = false;
+    const range = request.headers.get("range");
+    const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
+    if (m && (m[1] || m[2])) {
+      if (!m[1]) { start = Math.max(0, total - Number(m[2])); end = total - 1; }
+      else { start = Number(m[1]); end = m[2] ? Math.min(total - 1, Number(m[2])) : total - 1; }
+      partial = true;
+      if (start > end || start >= total) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${total}`, "Accept-Ranges": "bytes" } });
+    }
+    const length = end - start + 1;
+    const headers: Record<string, string> = {
+      "Content-Type": mime, "Content-Length": String(length), "Accept-Ranges": "bytes", "Content-Disposition": `inline; filename="${filename}"`,
+      "Cache-Control": "public, max-age=3600", ...(partial ? { "Content-Range": `bytes ${start}-${end}/${total}` } : {}),
+      ...(record.sha256 ? { "ETag": `"${record.sha256.slice(0, 32)}"` } : {}),
+    };
+    if (request.method === "HEAD") return new Response(null, { status: partial ? 206 : 200, headers });
+    const { readable, writable } = new FixedLengthStream(length);
+    // The data path stays native (pipeTo copies without touching JS per chunk): the Workers free plan allows 10 ms of
+    // CPU per request and a JS loop over every chunk of a 200+ MB film exceeds it (observed on production as an
+    // "exceededCpu" abort). A range that starts inside a part is resolved by the storage with an upstream Range header.
+    void (async () => {
+      try {
+        let cursor = start;
+        let offset = 0;
+        for (const part of parts) {
+          if (cursor > end) break;
+          const partEnd = offset + part.size;
+          if (partEnd <= cursor) { offset += part.size; continue; }
+          // ask the storage for exactly the bytes this part contributes (a bounded range): the upstream body then ends
+          // by itself and the native pipe completes normally instead of overflowing the fixed-length stream
+          const localStart = cursor - offset;
+          const localEnd = Math.min(partEnd, end + 1) - 1 - offset;
+          const partialRange = localStart > 0 || localEnd < part.size - 1;
+          const res = await this.github.streamAssetRange(part.id, partialRange ? `${localStart}-${localEnd}` : undefined);
+          if (!res.ok || !res.body) throw new Error(`reading release part failed (${res.status})`);
+          cursor = Math.min(partEnd, end + 1);
+          if (partialRange && res.status !== 206) {
+            // the storage ignored the Range: bounded copy in JS (rare fallback; costs CPU)
+            const reader = res.body.getReader();
+            const writer = writable.getWriter();
+            let drop = localStart;
+            let remaining = localEnd - localStart + 1;
+            try {
+              while (remaining > 0) {
+                const { done, value } = await reader.read();
+                if (done || !value) throw new Error("release part ended early");
+                let chunk: Uint8Array = value;
+                if (drop > 0) { const n = Math.min(drop, chunk.byteLength); chunk = chunk.subarray(n); drop -= n; }
+                if (chunk.byteLength > remaining) chunk = chunk.subarray(0, remaining);
+                if (chunk.byteLength) { await writer.write(chunk); remaining -= chunk.byteLength; }
+              }
+              await reader.cancel().catch(() => undefined);
+            } finally {
+              writer.releaseLock();
+            }
+          } else {
+            await res.body.pipeTo(writable, { preventClose: true }).catch(() => undefined);
+          }
+          offset += part.size;
+        }
+        await writable.close().catch(() => undefined);
+      } catch (err) {
+        console.error(JSON.stringify({ level: "error", msg: "files stream aborted", error: err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 300) : String(err).slice(0, 300) }));
+        await writable.abort(err instanceof Error ? err : new Error(String(err))).catch(() => undefined);
+      }
+    })();
+    return new Response(readable, { status: partial ? 206 : 200, headers });
   }
 
   async done(jobId: string, request: Request): Promise<Response> {

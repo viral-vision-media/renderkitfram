@@ -1,17 +1,16 @@
 import { resolveRenderProfile, dedupeProfiles } from "./profiles.ts";
 import { secondsToFrames, samplesPerFrame } from "./timeline.ts";
-import type { CreateVideoProjectInput, GenerateStoryboardInput } from "./schemas.ts";
-import {
-  BGM_MOODS, PLATFORM_FPS, SCENE_KINDS, SCHEMA_VERSION, SFX_KINDS, VISUAL_SYSTEMS,
-  type BgmMood, type ColorPalette, type NarrationSegment, type ProductionManifest,
-  type SceneKind, type SceneSpec, type SfxCue, type SfxKind, type TransitionType, type VisualSystem,
-} from "./types.ts";
+import type { CreativeInput } from "./schemas.ts";
+import { BGM_MOODS, SCENE_DOCS, SFX_KINDS, sceneKindOrError, describeSfx } from "./catalogue.ts";
+import { PLATFORM_FPS } from "./types.ts";
+import type { ColorPalette, NarrationSegment, ProductionManifest, SceneSpec, SfxCue, SfxDesign, TransitionSpec, VisualSystem } from "./types.ts";
 
-export const SCENE_LIBRARY = SCENE_KINDS;
-export const VISUAL_SYSTEM_LIST = VISUAL_SYSTEMS;
-export const SFX_LIBRARY = SFX_KINDS;
+export const SCENE_LIBRARY = Object.keys(SCENE_DOCS);
+export const VISUAL_SYSTEM_LIST: VisualSystem[] = ["aurora", "paper", "blueprint", "cinema", "neon", "minimal", "organic", "mono", "gradient_mesh"];
 export const COMMON_T = 0.34; // must match the scene runtime's entrance window
+export const MAX_DURATION_SECONDS = 1800;
 
+/** Named palettes stay available for explicit requests; by default the palette is generated from the brief. */
 export const PALETTES: Record<string, ColorPalette> = {
   obsidian_neon: { name: "Obsidian Neon", background: "#07090F", surface: "#111625", primary: "#38BDF8", secondary: "#818CF8", accent: "#2DD4BF", text: "#F8FAFC", muted: "#94A3B8" },
   solar_editorial: { name: "Solar Editorial", background: "#0C0A09", surface: "#1C1917", primary: "#F59E0B", secondary: "#FB7185", accent: "#FBBF24", text: "#FAFAF9", muted: "#A8A29E" },
@@ -29,17 +28,56 @@ export const PALETTES: Record<string, ColorPalette> = {
   mesh_sunset: { name: "Mesh Sunset", background: "#12081F", surface: "#231036", primary: "#FB7185", secondary: "#A78BFA", accent: "#FDBA74", text: "#FFF7ED", muted: "#C4B5FD" },
   deep_forest: { name: "Deep Forest", background: "#07140D", surface: "#0E2417", primary: "#4ADE80", secondary: "#A3E635", accent: "#FDE047", text: "#F0FDF4", muted: "#86B591" },
 };
+export const PALETTE_NAMES = Object.keys(PALETTES);
 
 export type Genre = "explainer" | "documentary" | "promo" | "tutorial" | "data_story" | "brand_story" | "product" | "cinematic_art" | "social_clip" | "presentation" | "narrative" | "event";
 export const GENRES: Genre[] = ["explainer", "documentary", "promo", "tutorial", "data_story", "brand_story", "product", "cinematic_art", "social_clip", "presentation", "narrative", "event"];
 
+// ---------------------------------------------------------------- color tools (generative palettes)
 function hashString(input: string): number {
   let h = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
+  for (let i = 0; i < input.length; i++) { h ^= input.charCodeAt(i); h = Math.imul(h, 16777619); }
   return Math.abs(h >>> 0);
+}
+function hslToHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => { const k = (n + h / 30) % 12; const c = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1); return Math.round(255 * c).toString(16).padStart(2, "0"); };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16); const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+function contrast(a: string, b: string): number { const la = luminance(a), lb = luminance(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); }
+function readable(fg: string, bg: string, min = 4.5): string {
+  let n = parseInt(fg.slice(1), 16); let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; const light = luminance(bg) > 0.4;
+  for (let i = 0; i < 40 && contrast(`#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0").toUpperCase()}`, bg) < min; i++) { r += light ? -6 : 6; g += light ? -6 : 6; b += light ? -6 : 6; r = Math.max(0, Math.min(255, r)); g = Math.max(0, Math.min(255, g)); b = Math.max(0, Math.min(255, b)); }
+  n = (r << 16) | (g << 8) | b;
+  return `#${n.toString(16).padStart(6, "0").toUpperCase()}`;
+}
+const HUE_WORDS: Array<[RegExp, number]> = [
+  [/space|cosmos|quantum|star|galaxy|astro|nebula|mystery|night/, 255], [/ocean|water|climate|marine|reef|rain|sea/, 192], [/forest|nature|eco|green|earth|sustain|garden/, 140],
+  [/finance|saas|enterprise|corporate|business|report|quarterly|bank/, 215], [/cinema|film|music|art|luxury|dream|fantasy|story/, 290], [/launch|promo|sport|fitness|gaming|alert|sale|energy/, 350],
+  [/warm|gold|founder|inspire|education|history|heritage|coffee|food|heritage/, 30], [/tech|code|ai\b|data|science|cloud|api|software|engineering|robot/, 200], [/retro|neon|synth|cyber|party|arcade/, 310],
+  [/health|wellness|bio|medical|care/, 160], [/fashion|beauty|jewel/, 320], [/sun|summer|travel|beach|festival/, 45], [/kids|play|fun|toys/, 80],
+];
+/** Generates a harmonious, contrast-safe palette from the brief's words + a seed (no fixed palette list). */
+export function generatePalette(seed: number, text: string, light: boolean, explicitHue?: number): ColorPalette {
+  const t = text.toLowerCase();
+  let hue = explicitHue ?? (seed * 47) % 360;
+  for (const [re, h] of HUE_WORDS) if (re.test(t)) { hue = h; break; }
+  hue = (hue + ((seed % 7) - 3) * 4 + 360) % 360;
+  const harmony = seed % 3; // 0 analogous, 1 complementary, 2 triadic
+  const h2 = (hue + (harmony === 1 ? 180 : harmony === 2 ? 120 : 24) + 360) % 360;
+  const h3 = (hue + (harmony === 2 ? 240 : harmony === 1 ? 150 : -28) + 360) % 360;
+  const bg = light ? hslToHex(hue, 0.22, 0.955) : hslToHex(hue, 0.42, 0.065 + (seed % 3) * 0.015);
+  const surface = light ? "#FFFFFF" : hslToHex(hue, 0.38, 0.14 + (seed % 2) * 0.02);
+  const primary = readable(hslToHex(hue, light ? 0.72 : 0.85, light ? 0.36 : 0.6), bg);
+  const secondary = readable(hslToHex(h2, light ? 0.62 : 0.75, light ? 0.4 : 0.64), bg);
+  const accent = readable(hslToHex(h3, light ? 0.85 : 0.92, light ? 0.42 : 0.62), bg);
+  const textColor = light ? "#1B1B1B" : "#F8FAFC";
+  const muted = readable(hslToHex(hue, 0.18, light ? 0.42 : 0.68), bg, 3);
+  return { name: `Generated H${Math.round(hue)}`, background: bg, surface, primary, secondary, accent, text: textColor, muted };
 }
 
 export function inferGenre(input: { brief?: string; topic?: string; style?: string; genre?: string }): Genre {
@@ -86,26 +124,7 @@ export function inferVisualSystem(genre: Genre, text: string, seed: number): Vis
   return opts[seed % opts.length];
 }
 
-function paletteFor(system: VisualSystem, text: string, seed: number, explicit?: string): ColorPalette {
-  if (explicit && PALETTES[explicit]) return PALETTES[explicit];
-  const t = text.toLowerCase();
-  const pick: Array<[RegExp, string]> = [
-    [/space|cosmos|quantum|star|galaxy|astro|nebula/, "mesh_sunset"], [/ocean|water|climate|marine|reef|rain/, "organic_lagoon"], [/forest|climate|nature|eco|green|earth|sustain/, "deep_forest"],
-    [/finance|saas|enterprise|corporate|business|report|quarterly|bank/, "slate_corporate"], [/cinema|film|documentary|story|music|art|luxury|dream|fantasy/, "velvet_cinema"],
-    [/launch|promo|sport|fitness|gaming|alert|sale|bold|energy drink/, "crimson_kinetic"], [/warm|gold|founder|inspire|education|history|heritage|coffee|food/, "solar_editorial"],
-    [/tech|code|ai\b|data|science|cloud|api|software|engineering/, "ink_blueprint"], [/retro|neon|synth|cyber|night|party/, "neon_grid"],
-  ];
-  for (const [re, name] of pick) if (re.test(t)) return PALETTES[name];
-  const bySystem: Record<VisualSystem, string[]> = {
-    aurora: ["obsidian_neon", "aurora_science", "velvet_cinema"], paper: ["paper_ivory", "paper_sage", "solar_editorial"], blueprint: ["ink_blueprint", "aurora_science", "obsidian_neon"],
-    cinema: ["velvet_cinema", "crimson_kinetic", "obsidian_neon"], neon: ["neon_grid", "crimson_kinetic", "obsidian_neon"], minimal: ["minimal_clay", "paper_ivory", "slate_corporate"],
-    organic: ["organic_lagoon", "deep_forest", "aurora_science"], mono: ["mono_ink"], gradient_mesh: ["mesh_sunset", "velvet_cinema", "aurora_science"],
-  };
-  const list = bySystem[system];
-  return PALETTES[list[seed % list.length]];
-}
-
-function selectBgmMood(genre: Genre, text: string, explicit?: BgmMood): BgmMood {
+function selectBgmMood(genre: Genre, text: string, explicit?: string): string {
   if (explicit) return explicit;
   const t = text.toLowerCase();
   if (/dark|tension|thriller|mystery|dramatic|horror|suspense/.test(t)) return "dark_tension";
@@ -115,14 +134,14 @@ function selectBgmMood(genre: Genre, text: string, explicit?: BgmMood): BgmMood 
   if (/lofi|study|chill|calm|relax|tutorial| explainer|learning/.test(t)) return "lofi_study";
   if (/playful|fun|social|short|viral|kids|party|lifestyle/.test(t)) return "playful_tech";
   if (/warm|inspire|story|human|documentary|education|founder|heritage|wellness/.test(t)) return "warm_inspirational";
-  const byGenre: Record<Genre, BgmMood> = {
+  const byGenre: Record<Genre, string> = {
     explainer: "lofi_study", documentary: "warm_inspirational", promo: "electronic_pulse", tutorial: "lofi_study", data_story: "corporate_clean", brand_story: "warm_inspirational",
     product: "corporate_clean", cinematic_art: "cinematic_ambient", social_clip: "playful_tech", presentation: "corporate_clean", narrative: "cinematic_ambient", event: "electronic_pulse",
   };
   return byGenre[genre];
 }
 
-const MOOD_BPM: Record<BgmMood, { bpm: number; key: string }> = {
+const MOOD_BPM: Record<string, { bpm: number; key: string }> = {
   cinematic_ambient: { bpm: 84, key: "Emin" }, electronic_pulse: { bpm: 124, key: "Dmin" }, corporate_clean: { bpm: 112, key: "Cmaj" },
   warm_inspirational: { bpm: 96, key: "Gmaj" }, dark_tension: { bpm: 88, key: "Amin" }, playful_tech: { bpm: 120, key: "Fmaj" },
   lofi_study: { bpm: 76, key: "Dmaj" }, epic_trailer: { bpm: 100, key: "Cmin" },
@@ -139,12 +158,10 @@ function keywords(text: string, n = 8): string[] {
   for (const w of words) freq.set(w, (freq.get(w) || 0) + 1);
   return [...freq.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([w]) => w);
 }
+function titleCase(s: string): string { return s.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()); }
+function titleOf(kw: string[], n = 3): string { return kw.length ? titleCase(kw.slice(0, n).join(" ")) : "The Big Picture"; }
 
-function titleCase(s: string): string {
-  return s.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
-}
-
-function inferKind(v: { metrics?: unknown[]; items?: unknown[]; steps?: unknown[]; milestones?: unknown[]; chart?: unknown; statValue?: unknown; attribution?: unknown; left?: unknown; right?: unknown; title?: string; body?: string; narration?: string }): SceneKind {
+function inferKind(v: Record<string, unknown>): string {
   if (v.chart) return "animated_chart";
   if (Array.isArray(v.metrics) && v.metrics.length) return "data_infographic";
   if (typeof v.statValue === "number") return "big_stat";
@@ -153,6 +170,7 @@ function inferKind(v: { metrics?: unknown[]; items?: unknown[]; steps?: unknown[
   if (v.left || v.right) return "split_comparison";
   if (Array.isArray(v.items) && v.items.length) return "bullet_list";
   if (v.attribution) return "editorial_quote";
+  for (const key of ["three", "shader", "physics", "sketch", "zdog", "d3", "echarts", "code", "math"]) if (v[key] != null) return `${key === "math" ? "formula" : key === "d3" ? "d3_viz" : key === "code" ? "code_block" : key === "echarts" ? "chart_scene" : `${key}_scene`}`;
   if (!v.title && v.body) return "headline_statement";
   return "kinetic_title";
 }
@@ -160,32 +178,101 @@ function inferKind(v: { metrics?: unknown[]; items?: unknown[]; steps?: unknown[
 const KIND_WEIGHT: Record<string, number> = {
   kinetic_title: 0.8, headline_statement: 1.0, typewriter: 1.0, lower_third: 0.7, bullet_list: 1.5, chapter_card: 0.6, data_infographic: 1.5, big_stat: 1.0,
   animated_chart: 1.6, process_diagram: 1.5, timeline_flow: 1.5, split_comparison: 1.5, editorial_quote: 1.2, particle_cosmos: 1.1, geometric_morph: 1.1,
-  wave_visualizer: 1.0, parallax_scene: 1.0, outro_cta: 1.0, custom: 1.0,
+  wave_visualizer: 1.0, parallax_scene: 1.0, outro_cta: 1.0, custom: 1.2,
+  three_scene: 1.2, shader_scene: 1.2, physics_scene: 1.2, sketch_scene: 1.3, flat_3d: 1.1, d3_viz: 1.4, chart_scene: 1.5, code_block: 1.4, formula: 1.2,
+  particle_text: 1.0, flow_field: 1.1, plexus: 1.1, voronoi: 1.0, liquid_blobs: 1.1, isometric_grid: 1.1, starfield_warp: 1.1, topography: 1.1, geometric_pattern: 1.0, kaleidoscope: 1.1,
+  fractal_zoom: 1.2, matrix_rain: 1.0, particle_weather: 1.1, bokeh: 1.0, circuit: 1.0, hud_dashboard: 1.3, split_flap: 1.0, countdown: 1.1, word_cloud: 1.1, table_scene: 1.3,
+  mind_map: 1.3, org_chart: 1.3, gauge_scene: 1.1, pyramid: 1.2, funnel_chart: 1.2, spectrum_dance: 1.1, text_scramble: 1.0, news_ticker: 1.0, radar_sweep: 1.1, terrain_wire: 1.1, orbit_diagram: 1.1, dna_helix: 1.1,
 };
-const KIND_ENERGY: Record<string, number> = {
-  kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9,
-  animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8,
-  wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7,
-};
-const SYSTEM_TRANSITIONS: Record<VisualSystem, TransitionType[]> = {
+const KIND_ENERGY: Record<string, number> = { kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9, animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8, wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7, three_scene: 0.9, shader_scene: 0.9, physics_scene: 0.85, sketch_scene: 0.6, flat_3d: 0.75, d3_viz: 0.75, chart_scene: 0.75, code_block: 0.5, formula: 0.55, particle_text: 0.9, flow_field: 0.6, plexus: 0.7, voronoi: 0.6, liquid_blobs: 0.6, isometric_grid: 0.7, starfield_warp: 0.9, topography: 0.6, geometric_pattern: 0.6, kaleidoscope: 0.8, fractal_zoom: 0.7, matrix_rain: 0.8, particle_weather: 0.6, bokeh: 0.5, circuit: 0.7, hud_dashboard: 0.75, split_flap: 0.8, countdown: 0.85, word_cloud: 0.7, table_scene: 0.7, mind_map: 0.7, org_chart: 0.7, gauge_scene: 0.8, pyramid: 0.7, funnel_chart: 0.7, spectrum_dance: 0.9, text_scramble: 0.85, news_ticker: 0.7, radar_sweep: 0.7, terrain_wire: 0.8, orbit_diagram: 0.7, dna_helix: 0.7 };
+const SYSTEM_TRANSITIONS: Record<VisualSystem, string[]> = {
   aurora: ["wipe_left", "morph_glow", "zoom_through", "wipe_up"], paper: ["fade", "wipe_up", "iris"], blueprint: ["wipe_left", "wipe_up", "slide_push"],
   cinema: ["fade", "iris", "morph_glow"], neon: ["slide_push", "zoom_through", "wipe_left", "cut"], minimal: ["fade", "wipe_up", "wipe_left"],
   organic: ["morph_glow", "fade", "iris"], mono: ["cut", "fade", "wipe_left"], gradient_mesh: ["morph_glow", "zoom_through", "fade"],
 };
+/** Extra parametrized transitions introduced by the runtime (direction / colour / intensity). */
+const RICH_TRANSITIONS: TransitionSpec[] = [
+  { type: "wipe", direction: "left" }, { type: "dip_to_color" }, { type: "slide", direction: "up" }, { type: "zoom", direction: "in", scale: 0.25 }, { type: "flip", axis: "x" },
+  { type: "whip", direction: "left" }, { type: "blur", amount: 2.5 }, { type: "flash", intensity: 0.6 }, { type: "glitch", intensity: 0.7 }, { type: "split" }, { type: "streaks", direction: "left" }, { type: "luma_fade" }, { type: "clock_wipe" },
+];
 
-type SceneDraft = { kind: SceneKind; title: string; subtitle?: string; body?: string; visual?: ProductionManifest["scenes"][number]["visual"]; narration?: string; durationFrames?: number; align?: "center" | "left" | "right" | "top" | "bottom"; transitionIn?: TransitionType; energy?: number };
+type SceneDraft = { kind: string; title: string; subtitle?: string; body?: string; visual?: Record<string, unknown>; narration?: string; durationFrames?: number; align?: "center" | "left" | "right" | "top" | "bottom"; transition?: TransitionSpec | string; transitionDurationFrames?: number; energy?: number; seed?: number; customHtml?: string; customCss?: string; customJs?: string; libs?: string[]; id?: string };
 
-function buildDrafts(input: { title: string; brief: string; topic?: string; script?: string; narrationScript?: string; scenes?: Array<Record<string, unknown>>; brandText?: string; genre: Genre; durationSeconds?: number }, seed: number): { drafts: SceneDraft[]; keywords: string[] } {
+type DraftInput = { title: string; brief: string; topic?: string; script?: string; narrationScript?: string; scenes?: Array<Record<string, unknown>>; brandText?: string; genre: Genre; durationSeconds?: number };
+
+/** Variety for long-form briefs: the same content re-staged through a different generative system (cycle ≥ 2). */
+const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> = {
+  bullet_list: [
+    (d) => ({ ...d, kind: "table_scene", visual: { columns: ["#", "Point"], rows: ((d.visual?.items as string[]) || []).slice(0, 10).map((x, i) => [String(i + 1), x]) } }),
+    (d, kw) => ({ ...d, kind: "d3_viz", visual: { d3: { type: "radial_tree", data: { name: d.title, children: ((d.visual?.items as string[]) || kw.slice(0, 5)).map((n) => ({ name: String(n).slice(0, 28) })) } } } }),
+    (d) => ({ ...d, kind: "pyramid", visual: { levels: ((d.visual?.items as string[]) || []).slice(0, 5).map((l) => ({ label: String(l).slice(0, 24) })) } }),
+    (d) => ({ ...d, kind: "word_cloud", visual: { words: ((d.visual?.items as string[]) || []).map((x, i) => ({ text: String(x).slice(0, 22), weight: 100 - i * 12 })) } }),
+    (d) => ({ ...d, kind: "mind_map", visual: { root: { name: d.title || "Ideas", children: ((d.visual?.items as string[]) || []).slice(0, 6).map((n) => ({ name: String(n).slice(0, 24) })) } } }),
+  ],
+  big_stat: [
+    (d) => ({ ...d, kind: "gauge_scene", visual: { value: Number(d.visual?.statValue ?? 60), label: d.visual?.statLabel ?? d.title, unit: d.visual?.statUnit } }),
+    (d) => ({ ...d, kind: "countdown", visual: { fromSeconds: Number(d.visual?.statValue ?? 60), toSeconds: 0, label: d.title } }),
+    (d) => ({ ...d, kind: "hud_dashboard", visual: { widgets: [{ type: "readout", label: d.visual?.statLabel ?? d.title, value: Number(d.visual?.statValue ?? 60), unit: d.visual?.statUnit }, { type: "sparkline", label: "trend", series: Array.from({ length: 40 }, (_, i) => Math.abs(Math.sin(i * 0.3) * 0.8 + 0.1)) }, { type: "gauge", label: "load", value: 62, unit: "%" }] } }),
+    (d) => ({ ...d, kind: "particle_text", visual: { text: `${d.visual?.statPrefix ?? ""}${d.visual?.statValue ?? 60}${d.visual?.statUnit ?? ""}` } }),
+  ],
+  animated_chart: [
+    (d) => { const c = (d.visual?.chart || {}) as Record<string, unknown>; const cats = ((c.categories as string[]) || ["A", "B"]).slice(0, 12); const series = ((c.series as Array<{ name?: string; values?: number[] }>) || [{ name: "Series", values: [40, 60] }]); return { ...d, kind: "chart_scene", visual: { echarts: { option: { xAxis: { type: "category", data: cats }, yAxis: { type: "value" }, series: series.map((s) => ({ type: "line", smooth: true, areaStyle: {}, name: s.name, data: s.values })) } } } }; },
+    (d) => { const c = (d.visual?.chart || {}) as Record<string, unknown>; const vals = ((c.series as Array<{ values?: number[] }>) || [{ values: [40, 35, 25] }])[0].values || [40, 35, 25]; return { ...d, kind: "chart_scene", visual: { echarts: { option: { series: [{ type: "pie", radius: "70%", data: vals.map((v, i) => ({ name: ((c.categories as string[]) || [])[i] || `Slice ${i + 1}`, value: v })), label: { show: true } }] } } } }; },
+    (d) => { const c = (d.visual?.chart || {}) as Record<string, unknown>; return { ...d, kind: "d3_viz", visual: { d3: { type: "treemap", data: { name: d.title || "Chart", children: ((c.categories as string[]) || []).slice(0, 8).map((name, i) => ({ name, value: ((c.series as Array<{ values?: number[] }>) || [{ values: [] }])[0].values?.[i] ?? i + 1 })) } } } }; },
+    (d) => { const c = (d.visual?.chart || {}) as Record<string, unknown>; return { ...d, kind: "funnel_chart", visual: { stages: ((c.categories as string[]) || []).slice(0, 6).map((label, i) => ({ label, value: ((c.series as Array<{ values?: number[] }>) || [{ values: [] }])[0].values?.[i] ?? 100 - i * 15 })) } }; },
+  ],
+  process_diagram: [
+    (d) => { const steps = ((d.visual?.steps as string[]) || []).slice(0, 5); const n = steps.length; const bw = 84 / Math.max(1, n); return { ...d, kind: "sketch_scene", visual: { sketch: { shapes: steps.flatMap((s, i) => [{ type: "rect", x: 6 + i * bw, y: 38, w: bw * 0.78, h: 14, label: String(s).slice(0, 18) }, ...(i < n - 1 ? [{ type: "arrow", x1: 6 + i * bw + bw * 0.8, y1: 45, x2: 6 + (i + 1) * bw - bw * 0.05, y2: 45 }] : [])]) } } }; },
+    (d) => ({ ...d, kind: "mind_map", visual: { root: { name: d.title || "Process", children: ((d.visual?.steps as string[]) || []).slice(0, 6).map((n) => ({ name: String(n).slice(0, 24) })) } } }),
+    (d) => ({ ...d, kind: "org_chart", visual: { root: { name: d.title || "Process", children: ((d.visual?.steps as string[]) || []).slice(0, 6).map((n) => ({ name: String(n).slice(0, 24) })) } } }),
+  ],
+  timeline_flow: [
+    (d) => ({ ...d, kind: "org_chart", visual: { root: { name: d.title || "Timeline", children: ((d.visual?.milestones as string[]) || []).slice(0, 6).map((n) => ({ name: String(n).slice(0, 24) })) } } }),
+    (d) => ({ ...d, kind: "news_ticker", visual: { items: ((d.visual?.milestones as string[]) || []).map((m) => String(m).toUpperCase()), headline: "MILESTONES" } }),
+    (d) => ({ ...d, kind: "split_flap", visual: { text: ((d.visual?.milestones as string[]) || []).slice(0, 3).map((m) => String(m).toUpperCase().slice(0, 20).padEnd(14, " ")), rows: 3 } }),
+  ],
+  split_comparison: [
+    (d) => { const L = (d.visual?.left || {}) as { title?: string; items?: string[] }; const R = (d.visual?.right || {}) as { title?: string; items?: string[] }; return { ...d, kind: "table_scene", visual: { columns: ["", L.title || "Before", R.title || "After"], rows: Math.max((L.items || []).length, (R.items || []).length) === 0 ? [["", "", ""]] : Array.from({ length: Math.max((L.items || []).length, (R.items || []).length) }, (_, i) => [`Aspect ${i + 1}`, (L.items || [])[i] || "", (R.items || [])[i] || ""]) } }; },
+    (d) => ({ ...d, kind: "d3_viz", visual: { d3: { type: "force", data: { nodes: [...((d.visual?.left as { items?: string[] })?.items || []).map((id) => ({ id: id.slice(0, 20), group: 0 })), { id: (d.visual?.left as { title?: string })?.title || "Before", group: 0 }, ...((d.visual?.right as { items?: string[] })?.items || []).map((id) => ({ id: id.slice(0, 20), group: 1 })), { id: (d.visual?.right as { title?: string })?.title || "After", group: 1 }], links: [] } } } }),
+  ],
+  particle_cosmos: [
+    (d) => ({ ...d, kind: "three_scene", visual: { three: { objects: [{ type: "torusKnot", color: 0, metalness: 0.6, roughness: 0.25, motion: { spin: [12, 30, 0] } }, { type: "icosahedron", position: [3, 0.5, -1], color: 1, emissive: 1, emissiveIntensity: 0.4, motion: { spin: [40, 10, 0] } }], stars: { count: 1200 }, bloom: { strength: 0.7 }, camera: { orbit: { radius: 7, height: 2.4, speed: 10 } } } } }),
+    (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "Studio", particleCount: 4500 } }),
+    (d) => ({ ...d, kind: "plexus", visual: { nodes: 54 } }), (d) => ({ ...d, kind: "voronoi", visual: { cells: 42 } }), (d) => ({ ...d, kind: "starfield_warp", visual: { stars: 420 } }),
+    (d) => ({ ...d, kind: "orbit_diagram", visual: { orbits: 6, planets: ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn"] } }), (d) => ({ ...d, kind: "dna_helix", visual: {} }), (d) => ({ ...d, kind: "terrain_wire", visual: {} }), (d) => ({ ...d, kind: "liquid_blobs", visual: { count: 8 } }),
+  ],
+  geometric_morph: [
+    (d) => ({ ...d, kind: "flat_3d", visual: { zdog: { shapes: [{ type: "cylinder", diameter: 12, length: 8, color: 0, translate: { z: -5 } }, { type: "cone", diameter: 10, length: 8, color: 1, translate: { z: 5 }, spin: [0, 40, 0] }], spin: [0, 25, 0] } } }),
+    (d) => ({ ...d, kind: "kaleidoscope", visual: { segments: 8 } }), (d) => ({ ...d, kind: "geometric_pattern", visual: { shape: "hexagons", grid: 10 } }), (d) => ({ ...d, kind: "fractal_zoom", visual: { type: "julia", c: [-0.8, 0.156] } }),
+    (d) => ({ ...d, kind: "isometric_grid", visual: { tiles: 16 } }), (d) => ({ ...d, kind: "topography", visual: {} }), (d) => ({ ...d, kind: "circuit", visual: {} }),
+  ],
+  parallax_scene: [
+    (d) => ({ ...d, kind: "flow_field", visual: { particles: 70 } }), (d) => ({ ...d, kind: "terrain_wire", visual: {} }), (d) => ({ ...d, kind: "bokeh", visual: { count: 26 } }), (d) => ({ ...d, kind: "particle_weather", visual: { type: "snow" } }),
+    (d) => ({ ...d, kind: "radar_sweep", visual: {} }), (d) => ({ ...d, kind: "matrix_rain", visual: {} }),
+  ],
+  typewriter: [
+    (d) => ({ ...d, kind: "code_block", visual: { code: { language: "python", filename: "pipeline.py", code: `# ${d.title || "pipeline"}\ndef run(brief):\n    plan = plan_from_brief(brief)\n    frames = [seek(scene, fps=60) for scene in plan.scenes]\n    return verify_cfr(frames, audio=mix_master(plan))` } } }),
+    (d) => ({ ...d, kind: "split_flap", visual: { text: String(d.title || "LOG").toUpperCase().slice(0, 14).padEnd(14, " ").split(/(?<=^.{14})/).filter(Boolean).slice(0, 3), rows: 3 } }),
+    (d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "DECODE" } }), (d) => ({ ...d, kind: "hud_dashboard", visual: { widgets: [{ type: "oscilloscope", label: "signal", series: Array.from({ length: 60 }, (_, i) => 0.5 + 0.45 * Math.sin(i * 0.5)) }, { type: "meter", label: "render", value: 72 }, { type: "readout", label: "frames", value: 3600 }] } }),
+  ],
+  headline_statement: [(d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "formula", visual: { math: { latex: ["E = mc^2", "\\int_0^T f(t)\\,dt = F(T)"] } } })],
+  editorial_quote: [(d, kw) => ({ ...d, kind: "word_cloud", visual: { words: (d.body || d.title || "").replace(/[“”".,]/g, "").split(/\s+/).filter((w) => w.length > 3).slice(0, 16).map((w, i) => ({ text: w, weight: 100 - i * 5 })) } }), (d) => ({ ...d, kind: "sketch_scene", visual: { sketch: { shapes: [{ type: "circle", x: 50, y: 45, d: 40 }, { type: "line", x1: 30, y1: 60, x2: 70, y2: 60 }], labels: [{ x: 50, y: 45, text: String(d.title || "Quote").slice(0, 20) }] } } })],
+  kinetic_title: [(d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "", particleCount: 5000 } }), (d) => ({ ...d, kind: "spectrum_dance", visual: { mode: "ring" } })],
+};
+
+function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; keywords: string[] } {
   const kw = keywords(`${input.title} ${input.brief}`);
   const narrationLines = input.narrationScript ? splitSentences(input.narrationScript) : [];
   if (Array.isArray(input.scenes) && input.scenes.length > 0) {
     const drafts: SceneDraft[] = input.scenes.map((raw, i) => {
       const v = (raw.visual || {}) as Record<string, unknown>;
-      const kind = (raw.kind as SceneKind) || inferKind({ ...v, title: typeof raw.title === "string" ? raw.title : undefined, body: typeof raw.body === "string" ? raw.body : undefined });
+      const kind = raw.kind ? sceneKindOrError(String(raw.kind)) : inferKind({ ...v, title: typeof raw.title === "string" ? raw.title : undefined, body: typeof raw.body === "string" ? raw.body : undefined });
       return {
-        kind, title: String(raw.title ?? (kind === "outro_cta" ? input.title : "")), subtitle: typeof raw.subtitle === "string" ? raw.subtitle : undefined, body: typeof raw.body === "string" ? raw.body : undefined,
-        visual: v as SceneDraft["visual"], narration: typeof raw.narration === "string" ? raw.narration : undefined, durationFrames: raw.durationSeconds ? Math.round(Number(raw.durationSeconds) * PLATFORM_FPS) : undefined,
-        align: raw.align as SceneDraft["align"], transitionIn: raw.transitionIn as TransitionType | undefined, energy: raw.energy as number | undefined,
+        kind, id: typeof raw.id === "string" ? raw.id : undefined, title: String(raw.title ?? (kind === "outro_cta" ? input.title : "")), subtitle: typeof raw.subtitle === "string" ? raw.subtitle : undefined, body: typeof raw.body === "string" ? raw.body : undefined,
+        visual: v, narration: typeof raw.narration === "string" ? raw.narration : undefined, durationFrames: raw.durationSeconds ? Math.round(Number(raw.durationSeconds) * PLATFORM_FPS) : undefined,
+        align: raw.align as SceneDraft["align"], transitionIn: typeof raw.transitionIn === "string" ? raw.transitionIn : undefined, transition: (raw.transition as TransitionSpec | undefined) || (typeof raw.transitionIn === "string" ? raw.transitionIn : undefined),
+        transitionDurationFrames: typeof raw.transitionDurationFrames === "number" ? raw.transitionDurationFrames : undefined, energy: typeof raw.energy === "number" ? raw.energy : undefined, seed: typeof raw.seed === "number" ? raw.seed : undefined,
+        customHtml: typeof raw.customHtml === "string" ? raw.customHtml : undefined, customCss: typeof raw.customCss === "string" ? raw.customCss : undefined, customJs: typeof raw.customJs === "string" ? raw.customJs : undefined, libs: Array.isArray(raw.libs) ? (raw.libs as string[]) : undefined,
       };
     });
     return { drafts, keywords: kw };
@@ -196,15 +283,16 @@ function buildDrafts(input: { title: string; brief: string; topic?: string; scri
     drafts.push({ kind: "kinetic_title", title: input.title, subtitle: input.topic?.toUpperCase() || "PRESENTS", narration: narrationLines[0] });
     script.forEach((s, i) => {
       const last = i === script.length - 1;
-      const kind: SceneKind = last && input.brandText ? "outro_cta" : i % 4 === 3 ? "bullet_list" : "headline_statement";
+      const kind: string = last && input.brandText ? "outro_cta" : i % 4 === 3 ? "bullet_list" : "headline_statement";
       drafts.push({
-        kind, title: kind === "outro_cta" ? input.title : s.length > 70 ? titleCase(kw.slice(0, 3).join(" ")) : s,
+        kind, title: kind === "outro_cta" ? input.title : s.length > 70 ? titleOf(kw, 3) : s,
         subtitle: `CHAPTER ${String(Math.min(i + 1, 99)).padStart(2, "0")}`,
         body: kind === "bullet_list" ? s : kind === "outro_cta" ? s : undefined,
         visual: kind === "bullet_list" ? { items: script.slice(Math.max(0, i - 2), i + 1).map((x) => (x.length > 60 ? x.slice(0, 57) + "…" : x)) } : undefined,
         narration: narrationLines[i + 1] || (kind === "headline_statement" ? s : undefined),
         energy: last ? 0.7 : 0.6 + ((seed + i * 17) % 30) / 100,
       });
+      if (i % 4 === 1 && script.length > 8) drafts.push(remix({ kind: "particle_cosmos", title: titleOf(kw, 2), subtitle: "IN CONTEXT", body: s, narration: narrationLines[i + 2] || undefined }, kw, seed + i));
     });
     if (!drafts.some((d) => d.kind === "outro_cta")) drafts[drafts.length - 1].narration = drafts[drafts.length - 1].narration || script[script.length - 1];
     return { drafts, keywords: kw };
@@ -217,55 +305,97 @@ function buildDrafts(input: { title: string; brief: string; topic?: string; scri
   const variant = seed % 6;
   const drafts: SceneDraft[] = [{ kind: "kinetic_title", title: input.title, subtitle: input.topic?.toUpperCase() || "A PURE-GENERATIVE FILM", visual: { keywords: kw.slice(0, 3) }, narration: narrationLines[0] || s0 }];
   const pools: SceneDraft[][] = [
-    [{ kind: "bullet_list", title: s0.length > 48 ? titleCase(kw.slice(0, 3).join(" ")) : s0, subtitle: "KEY POINTS", visual: { items: rest.slice(0, 4).map((x) => (x.length > 60 ? x.slice(0, 57) + "…" : x)).concat(rest.length ? [] : items) }, narration: narrationLines[1] || rest[0] }, { kind: "particle_cosmos", title: titleCase(kw.slice(0, 3).join(" ")), subtitle: "IN CONTEXT", body: rest[1] || s0, narration: narrationLines[2] }],
+    [{ kind: "bullet_list", title: s0.length > 48 ? titleOf(kw, 3) : s0, subtitle: "KEY POINTS", visual: { items: rest.slice(0, 4).map((x) => (x.length > 60 ? x.slice(0, 57) + "…" : x)).concat(rest.length ? [] : items) }, narration: narrationLines[1] || rest[0] }, { kind: "particle_cosmos", title: titleOf(kw, 3), subtitle: "IN CONTEXT", body: rest[1] || s0, narration: narrationLines[2] }],
     [{ kind: "process_diagram", title: "How it comes together", subtitle: "THE PROCESS", visual: { steps: kw.slice(0, 4).map((k) => titleCase(k)) }, narration: narrationLines[1] || rest[0] }, { kind: "editorial_quote", title: "Perspective", body: `“${rest[1] || s0}”`, visual: { attribution: input.topic }, narration: narrationLines[2] || rest[1] }],
     [{ kind: "timeline_flow", title: "Milestones", subtitle: "THE JOURNEY", visual: { milestones: kw.slice(0, 5).map((k) => titleCase(k)) }, narration: narrationLines[1] || rest[0] }, { kind: "big_stat", title: kw[0] ? titleCase(kw[0]) : "Impact", visual: { statValue: 60, statUnit: "FPS", statLabel: "DETERMINISTIC RENDERING" }, body: rest[1] || s0, narration: narrationLines[2] || rest[1] }],
-    [{ kind: "split_comparison", title: "Why it matters", subtitle: "COMPARISON", visual: { left: { title: "Before", items: [rest[0] || "Manual editing", "Hours of setup", "No verification"] }, right: { title: "After", items: [rest[1] || "One MCP request", "Minutes, not hours", "FFprobe-verified"] } }, narration: narrationLines[1] || rest[0] }, { kind: "geometric_morph", title: titleCase(kw.slice(0, 3).join(" ")), subtitle: "SYSTEMATIC", body: rest[1] || s0, narration: narrationLines[2] }],
-    [{ kind: "parallax_scene", title: titleCase(kw.slice(0, 3).join(" ")), subtitle: "DEPTH", body: rest[0] || s0, narration: narrationLines[1] || rest[0] }, { kind: "animated_chart", title: "By the numbers", visual: { chart: { kind: "bar", categories: kw.slice(0, 4).map((k) => k.toUpperCase()), series: [{ name: "Signal", values: [42, 58, 71, 88] }] } }, narration: narrationLines[2] || rest[1] }, { kind: "headline_statement", title: rest[1] || s0, narration: narrationLines[3] }],
-    [{ kind: "typewriter", title: "> " + s0.slice(0, 60), subtitle: "LOG", body: rest[0] || undefined, narration: narrationLines[1] || rest[0] }, { kind: "chapter_card", title: titleCase(kw.slice(0, 2).join(" ")), visual: { statLabel: "PART" }, narration: narrationLines[2] || rest[1] }],
+    [{ kind: "split_comparison", title: "Why it matters", subtitle: "COMPARISON", visual: { left: { title: "Before", items: [rest[0] || "Manual editing", "Hours of setup", "No verification"] }, right: { title: "After", items: [rest[1] || "One MCP request", "Minutes, not hours", "FFprobe-verified"] } }, narration: narrationLines[1] || rest[0] }, { kind: "geometric_morph", title: titleOf(kw, 3), subtitle: "SYSTEMATIC", body: rest[1] || s0, narration: narrationLines[2] }],
+    [{ kind: "parallax_scene", title: titleOf(kw, 3), subtitle: "DEPTH", body: rest[0] || s0, narration: narrationLines[1] || rest[0] }, { kind: "animated_chart", title: "By the numbers", visual: { chart: { kind: "bar", categories: kw.slice(0, 4).map((k) => k.toUpperCase()), series: [{ name: "Signal", values: [42, 58, 71, 88] }] } }, narration: narrationLines[2] || rest[1] }, { kind: "headline_statement", title: rest[1] || s0, narration: narrationLines[3] }],
+    [{ kind: "typewriter", title: "> " + s0.slice(0, 60), subtitle: "LOG", body: rest[0] || undefined, narration: narrationLines[1] || rest[0] }, { kind: "chapter_card", title: titleOf(kw, 2), visual: { statLabel: "PART" }, narration: narrationLines[2] || rest[1] }],
   ];
   drafts.push(...pools[variant % pools.length]);
-  // Longer films get a denser slate: one extra scene pool (~2 scenes) per extra 8 s, up to 4 pools.
-  const extraPools = Math.max(0, Math.min(4, Math.floor((input.durationSeconds ?? 15) / 8) - 1));
-  for (let k = 1; k <= extraPools; k++) drafts.push(...pools[(variant + k) % pools.length]);
+  // Longer films get a denser slate: one extra pool (~2–3 scenes) per extra 8 s, re-staged through other
+  // generative systems on every later cycle so a 10-minute film never repeats the same look twice.
+  const extraPools = Math.max(0, Math.min(80, Math.floor((input.durationSeconds ?? 15) / 8) - 1));
+  for (let k = 1; k <= extraPools; k++) {
+    const pool = pools[(variant + k) % pools.length];
+    const cycle = Math.floor(k / pools.length);
+    pool.forEach((d, j) => {
+      const variantIdx = (seed + k * 7 + j * 3) % 5;
+      drafts.push(cycle >= 1 ? remix(d, kw, variantIdx) : { ...d });
+    });
+  }
   const tail: SceneDraft = input.brandText ? { kind: "outro_cta", title: input.title, subtitle: "THANK YOU", body: rest[rest.length - 1] || s0, visual: { ctaText: input.brandText } } : { kind: "headline_statement", title: rest[rest.length - 1] || s0, subtitle: "IN SHORT" };
   tail.narration = narrationLines[narrationLines.length - 1];
+  // A narration script is shared proportionally by every scene and the tail, so a long script covers the whole
+  // film (never only the first few scenes); scenes without script lines speak their own on-screen copy.
+  const L = narrationLines.length;
+  if (L > 0) {
+    // A film with a script speaks only script lines (every other scene stays visual, carried by the score), and
+    // the script is shared proportionally: line 1 lands on the title, the last line on the tail, and the lines in
+    // between are spread evenly over the whole timeline (a 60-line script voices every third scene of a 10-min film).
+    const slots = drafts.length + 1;
+    drafts.forEach((d, i) => {
+      const from = Math.floor((i * L) / slots), to = Math.floor(((i + 1) * L) / slots);
+      d.narration = to > from ? narrationLines.slice(from, to).join(" ").slice(0, 320) : "";
+    });
+    tail.narration = narrationLines.slice(Math.floor((drafts.length * L) / slots)).join(" ").slice(0, 320) || undefined;
+  }
   drafts.push(tail);
   return { drafts, keywords: kw };
 }
 
-export function createProductionManifest(input: GenerateStoryboardInput & Partial<CreateVideoProjectInput>, projectId: string): ProductionManifest {
+function remix(d: SceneDraft, kw: string[], variantIdx: number): SceneDraft {
+  const list = REMIX[d.kind];
+  if (!list) return { ...d };
+  try { return list[variantIdx % list.length]({ ...d }, kw); } catch { return { ...d }; }
+}
+
+function deepMerge<T>(base: T, patch: unknown): T {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) return (patch === undefined ? base : patch) as T;
+  if (!base || typeof base !== "object" || Array.isArray(base)) return patch as T;
+  const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(patch as Record<string, unknown>)) out[k] = v !== undefined ? deepMerge(out[k], v) : out[k];
+  return out as T;
+}
+
+export function createProductionManifest(input: CreativeInput, projectId: string): ProductionManifest {
   const title = input.title || input.brief.slice(0, 80);
   const topic = input.topic?.trim() || title;
   const style = input.style?.trim() || "cinematic generative motion graphics";
   const seed = hashString(`${projectId}:${title}:${input.brief}:${style}`);
   const fps = (input.fps ?? PLATFORM_FPS) as number;
-  const durationSeconds = Math.max(1, Math.min(1800, input.durationSeconds));
+  const durationSeconds = Math.max(1, Math.min(MAX_DURATION_SECONDS, Number(input.durationSeconds) || 15));
   const totalFrames = secondsToFrames(durationSeconds, fps);
   const genre = inferGenre({ brief: input.brief, topic, style, genre: input.genre });
   const systemText = `${style} ${input.brief}`;
-  const visualSystem = (input.visualSystem || inferVisualSystem(genre, systemText, seed)) as VisualSystem;
-  const palette = paletteFor(visualSystem, `${systemText} ${topic}`, seed, input.palette);
-  const mood = selectBgmMood(genre, systemText, input.bgmMood as BgmMood | undefined);
-  const musical = MOOD_BPM[mood];
+  const visualSystem = (input.styleParams?.visualSystem || input.visualSystem || inferVisualSystem(genre, systemText, seed)) as VisualSystem;
+  // palette: explicit object → named palette when it exists → generated from the brief (never a fixed list by default)
+  const light = ["paper", "minimal"].includes(visualSystem);
+  const pal = input.palette;
+  const palette: ColorPalette = typeof pal === "object" && pal ? { ...pal, name: pal.name || "Custom" } : (typeof pal === "string" && PALETTES[pal]) ? { ...PALETTES[pal], name: pal } : generatePalette(seed, `${systemText} ${topic}`, light);
+  const mood = selectBgmMood(genre, systemText, input.bgm?.mood ?? input.bgmMood);
+  const musical = MOOD_BPM[mood] || { bpm: 96, key: "Amin" };
   const requestedRatios = Array.isArray(input.aspectRatios) && input.aspectRatios.length ? input.aspectRatios : (["16:9"] as unknown as typeof input.aspectRatios);
+  const kindOf = input.genre as string | undefined;
   const profiles = dedupeProfiles(requestedRatios.map((r) => resolveRenderProfile(r as string | { width: number; height: number; bitrateKbps?: number }, fps)));
   const { drafts, keywords: kw } = buildDrafts({ title, brief: input.brief, topic, script: input.script, narrationScript: input.narrationScript, scenes: input.scenes as Array<Record<string, unknown>> | undefined, brandText: input.brandText, genre, durationSeconds }, seed);
   const voiceover = Boolean(input.voiceoverEnabled);
+  const explicitScenes = Array.isArray(input.scenes);
 
-  // chaptering for long-form: insert a chapter card roughly every 7 content scenes
+  // chaptering for long-form: insert a chapter card roughly every 6 content scenes
   const draftsList: SceneDraft[] = [];
-  if (durationSeconds >= 75 && drafts.length >= 6 && !Array.isArray(input.scenes)) {
+  if (durationSeconds >= 75 && drafts.length >= 6 && !explicitScenes) {
+    let n = 0;
     drafts.forEach((d, i) => {
-      if (i > 0 && i % 6 === 0 && d.kind !== "outro_cta") draftsList.push({ kind: "chapter_card", title: d.title || "Chapter", visual: { statLabel: "PART" }, energy: 0.8 });
-      draftsList.push(d);
+      if (i > 0 && n > 0 && n % 6 === 0 && d.kind !== "outro_cta") draftsList.push({ kind: "chapter_card", title: d.title || "Chapter", visual: { statLabel: "PART" }, energy: 0.8 });
+      draftsList.push(d); n++;
     });
   } else draftsList.push(...drafts);
 
   // Short clips: every scene needs at least MIN_SCENE_FRAMES (≈0.35 s) to animate in, so trim the slate
   // (explicit agent-authored scenes are left alone and validated instead of silently dropped).
   const minSceneFrames = Math.max(6, Math.round(0.35 * fps));
-  if (!Array.isArray(input.scenes)) {
+  if (!explicitScenes) {
     const maxScenes = Math.max(1, Math.floor(totalFrames / minSceneFrames));
     if (draftsList.length > maxScenes) {
       const closing = draftsList[draftsList.length - 1];
@@ -279,11 +409,11 @@ export function createProductionManifest(input: GenerateStoryboardInput & Partia
   // allocate exact integer frames by weight (explicit durations win), zero drift
   const weights = draftsList.map((d) => d.durationFrames ?? KIND_WEIGHT[d.kind] ?? 1);
   const fixed = draftsList.reduce((a, d) => a + (d.durationFrames || 0), 0);
+  if (fixed > totalFrames) throw new Error(`Explicit scene durations sum to ${(fixed / fps).toFixed(2)} s but the video is ${durationSeconds} s (${totalFrames} frames).`);
   const remaining = Math.max(totalFrames - fixed, Math.ceil(draftsList.length * 0.5 * fps));
   const flexibleWeight = draftsList.reduce((a, d, i) => a + (d.durationFrames ? 0 : weights[i]), 0) || 1;
   const durations = draftsList.map((d, i) => d.durationFrames ?? Math.max(Math.round(0.5 * fps), Math.round(remaining * weights[i] / flexibleWeight)));
   let sum = durations.reduce((a, b) => a + b, 0);
-  // scale proportionally to land exactly on totalFrames
   if (sum !== totalFrames) {
     const scale = totalFrames / sum;
     durations.forEach((v, i) => (durations[i] = Math.max(Math.round(0.25 * fps), Math.round(v * scale))));
@@ -302,79 +432,137 @@ export function createProductionManifest(input: GenerateStoryboardInput & Partia
     sum = durations.reduce((a, b) => a + b, 0);
     if (sum !== totalFrames) durations[last] += totalFrames - sum;
   }
-  const transitions = SYSTEM_TRANSITIONS[visualSystem];
+  const transitions = SYSTEM_TRANSITIONS[visualSystem] || SYSTEM_TRANSITIONS.aurora;
   let cursor = 0;
+  const usedIds = new Set<string>();
   const scenes: SceneSpec[] = draftsList.map((d, i) => {
     const durationFrames = durations[i];
     const endFrame = cursor + durationFrames;
+    let id = d.id && /^[a-zA-Z0-9_-]{2,60}$/.test(d.id) && !usedIds.has(d.id) ? d.id : `scene_${String(i + 1).padStart(2, "0")}`;
+    usedIds.add(id);
+    const trIn: string = i === 0 ? "fade" : typeof d.transition === "object" ? d.transition.type : (d.transition as string | undefined) || transitions[(seed + i) % transitions.length];
+    const rich = RICH_TRANSITIONS[(seed + i * 3) % RICH_TRANSITIONS.length];
+    const transition: TransitionSpec | undefined = typeof d.transition === "object" ? d.transition : (durationFrames >= 2 * fps && !explicitScenes && (seed + i) % 5 === 0 ? { ...rich } : undefined);
     const sc: SceneSpec = {
-      id: `scene_${String(i + 1).padStart(2, "0")}`, index: i, kind: d.kind, title: d.title || "", subtitle: d.subtitle, body: d.body,
+      id, index: i, kind: d.kind, title: d.title || "", subtitle: d.subtitle, body: d.body,
       startFrame: cursor, durationFrames, endFrame,
-      transitionIn: i === 0 ? "fade" : d.transitionIn || transitions[(seed + i) % transitions.length],
-      transitionDurationFrames: Math.min(24, Math.floor(durationFrames / 4)),
-      energy: d.energy ?? KIND_ENERGY[d.kind] ?? 0.7, seed: (seed + i * 9973) >>> 0,
+      transitionIn: trIn, transition, transitionDurationFrames: Math.min(d.transitionDurationFrames ?? 24, Math.floor(durationFrames / 4)),
+      energy: d.energy ?? KIND_ENERGY[d.kind] ?? 0.7, seed: d.seed ?? ((seed + i * 9973) >>> 0),
       visual: d.visual, narration: d.narration, layout: d.align ? { align: d.align } : undefined, brandText: input.brandText && d.kind === "outro_cta" ? input.brandText : undefined,
+      customHtml: d.customHtml, customCss: d.customCss, customJs: d.customJs, libs: d.libs,
     };
     cursor = endFrame;
     return sc;
   });
 
-  // ---------------- narration (segment per scene; sentence text falls back to scene copy)
+  // ---------------- narration (explicit segments win; otherwise one segment per scene, text falls back to scene copy)
   const segments: NarrationSegment[] = [];
-  if (voiceover) {
+  const nar = input.narration;
+  if (voiceover && nar?.segments?.length) {
+    nar.segments.forEach((seg, i) => {
+      let start = seg.atSeconds != null ? secondsToFrames(seg.atSeconds, fps) : null;
+      const scene = seg.sceneId ? scenes.find((s) => s.id === seg.sceneId) : undefined;
+      if (scene && start != null) start += scene.startFrame;
+      if (start == null && scene) start = scene.startFrame + Math.min(12, Math.floor(scene.durationFrames * 0.06));
+      if (start == null) return;
+      const end = seg.durationSeconds != null ? start + secondsToFrames(seg.durationSeconds, fps) : scene ? scene.endFrame : start + Math.round(4 * fps);
+      if (end <= start || start >= totalFrames) return;
+      segments.push({ id: `nar_${String(i + 1).padStart(2, "0")}`, sceneId: seg.sceneId || "", text: seg.text.slice(0, 600), startFrame: Math.min(totalFrames - 1, start), endFrame: Math.min(totalFrames, end), voice: seg.voice || nar.voice || input.voice || "af_heart", speed: seg.speed ?? nar.speed ?? 1, pauseAfterSeconds: 0.25, pitchSemitones: seg.pitchSemitones, gainDb: seg.gainDb });
+    });
+  } else if (voiceover) {
+    const spoken = new Set<string>();
     scenes.forEach((s) => {
-      const text = (s.narration || s.body || s.title || "").trim();
+      // `narration: ""` marks a scene as intentionally silent (film with a script, no line for this scene).
+      const text = (s.narration !== undefined ? s.narration : s.body || s.title || "").trim();
       if (!text) return;
+      const norm = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (spoken.has(norm)) return; // never repeat the same line in one film (long slates remix the same copy)
+      spoken.add(norm);
       const pad = Math.min(12, Math.floor(s.durationFrames * 0.06));
       const end = Math.max(s.startFrame + pad + 10, s.endFrame - pad);
       if (end <= s.startFrame) return;
-      segments.push({ id: `nar_${s.id}`, sceneId: s.id, text: text.slice(0, 320), startFrame: s.startFrame + pad, endFrame: end, voice: input.voice || "af_heart", speed: 1, pauseAfterSeconds: 0.25 });
+      segments.push({ id: `nar_${s.id}`, sceneId: s.id, text: text.slice(0, 320), startFrame: s.startFrame + pad, endFrame: end, voice: input.voice || nar?.voice || "af_heart", speed: nar?.speed ?? 1, pauseAfterSeconds: 0.25 });
     });
   }
 
-  // ---------------- SFX aligned to the runtime's actual animation events
+  // ---------------- SFX aligned to the runtime's actual animation events (+ explicit sound-design cues)
   const sfx: SfxCue[] = [];
+  const sceneIds = new Set(scenes.map((s) => s.id));
   if (input.sfxEnabled !== false) {
-    const push = (kind: SfxKind, frame: number, reason: string, sceneId?: string, volumeDb = -8, durationSeconds = 0.45, pan = 0) => {
+    const push = (kind: string, frame: number, reason: string, sceneId?: string, volumeDb = -8, durationSeconds = 0.45, pan = 0, design?: SfxDesign) => {
       const f = Math.max(0, Math.min(totalFrames - 1, Math.round(frame)));
-      sfx.push({ id: `sfx_${String(sfx.length + 1).padStart(2, "0")}`, kind, frame: f, timestampSeconds: f / fps, durationSeconds, volumeDb, reason, sceneId, pan });
+      sfx.push({ id: `sfx_${String(sfx.length + 1).padStart(3, "0")}`, kind, frame: f, timestampSeconds: f / fps, durationSeconds, volumeDb, reason, sceneId, pan, design });
     };
     const revealFrame = (s: SceneSpec, t: number) => s.startFrame + Math.round(Math.min(1, t) * COMMON_T * (s.durationFrames - 1));
+    const T = (spec: TransitionSpec | string | undefined, s: SceneSpec) => (typeof spec === "object" ? spec.type : (spec as string) || s.transitionIn);
     scenes.forEach((s, i) => {
       const v = s.visual || {};
+      const tr = T(s.transition, s);
       if (i === 0) push("impact", 0, "Opening title impact", s.id, -6, 0.8);
-      else if (s.transitionIn !== "cut") {
-        if (s.transitionIn === "morph_glow" || s.transitionIn === "fade") push("transition_sweep", s.startFrame - 4, `${s.transitionIn} transition into "${s.title.slice(0, 30)}"`, s.id, -10, 0.6, 0);
-        else push("whoosh", s.startFrame - 6, `${s.transitionIn} transition into "${s.title.slice(0, 30)}"`, s.id, -8, 0.45, s.transitionIn === "wipe_left" || s.transitionIn === "slide_push" ? 0.5 : -0.5);
+      else if (tr !== "cut") {
+        if (tr === "morph_glow" || tr === "fade" || tr === "dip_to_color" || tr === "luma_fade" || tr === "blur") push("transition_sweep", s.startFrame - 4, `${tr} transition into "${s.title.slice(0, 30)}"`, s.id, -10, 0.6, 0);
+        else if (tr === "glitch") push("glitch", s.startFrame - 2, `glitch transition into "${s.title.slice(0, 30)}"`, s.id, -9, 0.4);
+        else if (tr === "flash") push("camera_shutter", s.startFrame - 2, `flash transition into "${s.title.slice(0, 30)}"`, s.id, -10, 0.3);
+        else if (tr === "whip") push("blade_swoosh", s.startFrame - 5, `whip transition into "${s.title.slice(0, 30)}"`, s.id, -9, 0.35);
+        else if (tr === "flip") push("toggle", s.startFrame - 3, `flip transition into "${s.title.slice(0, 30)}"`, s.id, -12, 0.2);
+        else push("whoosh", s.startFrame - 6, `${tr} transition into "${s.title.slice(0, 30)}"`, s.id, -8, 0.45, tr === "wipe_left" || tr === "slide_push" || tr === "wipe" ? 0.5 : -0.5);
       }
-      if (s.kind === "data_infographic" || s.kind === "big_stat") push("reveal_chime", revealFrame(s, 0.12), "Metric cards reveal", s.id, -9, 0.9, 0.2);
-      if (s.kind === "animated_chart") { push("riser", s.startFrame + 2, "Chart build-up riser", s.id, -12, Math.min(0.9, s.durationFrames / fps * 0.5)); push("sparkle", revealFrame(s, 0.4), "Chart reveals", s.id, -10, 0.9, -0.3); }
-      if (s.kind === "bullet_list") (v.items || []).slice(0, 6).forEach((_, k) => push("ui_click", revealFrame(s, k * 0.22), `List item ${k + 1} appears`, s.id, -12, 0.12, k % 2 ? 0.3 : -0.3));
-      if (s.kind === "process_diagram" || s.kind === "timeline_flow") (s.visual?.steps || s.visual?.milestones || []).slice(0, 5).forEach((_, k) => push("pop", revealFrame(s, k * 0.2), `Step ${k + 1} highlights`, s.id, -13, 0.18, (k - 2) * 0.25));
+      if (s.kind === "data_infographic" || s.kind === "big_stat" || s.kind === "hud_dashboard" || s.kind === "gauge_scene") push("reveal_chime", revealFrame(s, 0.12), "Metric cards reveal", s.id, -9, 0.9, 0.2);
+      if (s.kind === "animated_chart" || s.kind === "chart_scene" || s.kind === "d3_viz") { push("riser", s.startFrame + 2, "Chart build-up riser", s.id, -12, Math.min(0.9, s.durationFrames / fps * 0.5)); push("sparkle", revealFrame(s, 0.4), "Chart reveals", s.id, -10, 0.9, -0.3); }
+      if (s.kind === "bullet_list" || s.kind === "table_scene" || s.kind === "pyramid" || s.kind === "funnel_chart") (((v.items as string[]) || (v.rows as string[]) || []).slice(0, 6)).forEach((_, k) => push("ui_tap", revealFrame(s, k * 0.22), `Row ${k + 1} appears`, s.id, -14, 0.08, k % 2 ? 0.3 : -0.3));
+      if (s.kind === "process_diagram" || s.kind === "timeline_flow" || s.kind === "mind_map" || s.kind === "org_chart" || s.kind === "sketch_scene") (((v.steps || v.milestones) as string[]) || []).slice(0, 5).forEach((_, k) => push("pop", revealFrame(s, k * 0.2), `Step ${k + 1} highlights`, s.id, -13, 0.18, (k - 2) * 0.25));
       if (s.kind === "chapter_card") push("boom_soft", s.startFrame, "Chapter marker", s.id, -9, 1.0);
-      if (s.kind === "typewriter") for (let k = 0; k < 6; k++) push("typewriter_key", s.startFrame + Math.round((s.durationFrames * 0.72) * (k + 0.5) / 6), "Typing", s.id, -16, 0.09);
+      if (s.kind === "typewriter" || s.kind === "code_block" || s.kind === "matrix_rain") for (let k = 0; k < 6; k++) push("typewriter_key", s.startFrame + Math.round((s.durationFrames * 0.72) * (k + 0.5) / 6), "Typing", s.id, -16, 0.09);
+      if (s.kind === "split_flap") for (let k = 0; k < 5; k++) push("toggle", s.startFrame + Math.round(s.durationFrames * 0.1) + k * 7, "Flap", s.id, -14, 0.08);
       if (s.kind === "outro_cta") push("success_chime", revealFrame(s, 0.3), "Call-to-action lands", s.id, -8, 1.1);
-      if (s.kind === "split_comparison") push("swipe", revealFrame(s, 0.2), "Panels slide in", s.id, -11, 0.35, 0.4);
+      if (s.kind === "split_comparison" || s.kind === "split_comparison") push("swipe", revealFrame(s, 0.2), "Panels slide in", s.id, -11, 0.35, 0.4);
+      if (s.kind === "particle_text") push("riser_tight", s.startFrame, "Particles converge", s.id, -12, 0.8);
+      if (s.kind === "three_scene" || s.kind === "shader_scene") push("portal", s.startFrame, "3D scene opens", s.id, -13, 1.5);
+      if (s.kind === "physics_scene") push("thud", revealFrame(s, 0.25), "Bodies land", s.id, -10, 0.4);
+      if (s.kind === "countdown") push("clock_tick", s.startFrame, "Countdown ticks", s.id, -14, 0.5);
+      if (s.kind === "text_scramble") push("data_stream", s.startFrame, "Decode", s.id, -14, 0.8);
+      if (s.kind === "radar_sweep") push("robot_beep", revealFrame(s, 0.3), "Radar blip", s.id, -15, 0.3);
+      if (s.kind === "fractal_zoom") push("deep_rumble", s.startFrame, "Fractal dive", s.id, -13, 2.5);
+      if (s.kind === "word_cloud") push("sparkle", revealFrame(s, 0.5), "Words settle", s.id, -12, 0.8);
+      if (s.kind === "spectrum_dance") push("cymbal_swell", s.startFrame, "Spectrum opens", s.id, -13, 1.0);
     });
     if (totalFrames >= 3 * fps) push("sub_drop", totalFrames - Math.min(60, Math.round(1.1 * fps)), "Outro resolution", scenes[scenes.length - 1].id, -10, 0.9);
     if (sfx.length < 3) push("riser", Math.floor(totalFrames * 0.42), "Mid-film tension riser", scenes[0].id, -12, 0.9);
     if (sfx.length < 3) push("sparkle", Math.floor(totalFrames * 0.78), "Final highlight sparkle", scenes[scenes.length - 1].id, -10, 0.9);
-    sfx.sort((a, b) => a.frame - b.frame);
   }
+  if (Array.isArray(input.sfx) && input.sfx.length) {
+    for (const cue of input.sfx) {
+      const kind = describeSfx(cue.kind);
+      if (!kind) throw new Error(`Unknown SFX kind "${cue.kind}". Use list_sfx_kinds to see all ${SFX_KINDS.length} kinds.`);
+      let frame = cue.frame != null ? cue.frame : cue.atSeconds != null ? Math.round(cue.atSeconds * fps) : null;
+      if (cue.sceneId) {
+        if (!sceneIds.has(cue.sceneId)) throw new Error(`SFX cue "${cue.kind}" references unknown sceneId "${cue.sceneId}".`);
+        const scene = scenes.find((s) => s.id === cue.sceneId)!;
+        frame = (frame ?? 0) + scene.startFrame;
+      }
+      if (frame == null) throw new Error(`SFX cue "${cue.kind}" needs frame, atSeconds or sceneId.`);
+      const f = Math.max(0, Math.min(totalFrames - 1, frame));
+      sfx.push({ id: `sfx_x_${String(sfx.length + 1).padStart(3, "0")}`, kind: kind.kind, frame: f, timestampSeconds: f / fps, durationSeconds: cue.durationSeconds ?? kind.defaultSeconds, volumeDb: cue.volumeDb ?? -8, reason: cue.reason || "sound-design cue", sceneId: cue.sceneId, pan: cue.pan ?? 0, design: cue.design });
+    }
+  }
+  sfx.sort((a, b) => a.frame - b.frame);
 
   const editorial = visualSystem === "paper" || genre === "documentary" || genre === "narrative";
   const promo = ["promo", "product", "social_clip", "event"].includes(genre);
-  const typography = { display: editorial ? "playfair" : promo ? "bebas" : "inter", body: "inter", mono: visualSystem === "blueprint" || visualSystem === "neon" ? "jetbrains-mono" : "jetbrains-mono", displayWeight: editorial ? 700 : 800, bodyWeight: 400, scale: 1, letterSpacingEm: editorial ? -0.01 : -0.02 };
+  const typography = { display: editorial ? "playfair" : promo ? "bebas" : "inter", body: "inter", mono: "jetbrains-mono", displayWeight: editorial ? 700 : 800, bodyWeight: 400, scale: 1, letterSpacingEm: editorial ? -0.01 : -0.02, ...(input.typography || {}) };
   const long = durationSeconds > 90;
-  const narrationText = segments.map((s) => s.text).join(" ").length;
-  return {
-    schemaVersion: SCHEMA_VERSION, projectId, title, brief: input.brief, topic, genre,
+  const renderIn = input.render || {};
+  const bgmIn = input.bgm || {};
+  const manifest: ProductionManifest = {
+    schemaVersion: "1.1.0", projectId, title, brief: input.brief, topic, genre, libs: input.libs,
     style: {
       visualSystem,
       motionIntensity: Math.round((0.6 + 0.3 * (["promo", "social_clip", "product", "cinematic_art"].includes(genre) ? 1 : 0) + (seed % 10) / 100) * 100) / 100,
       grain: visualSystem !== "minimal" && visualSystem !== "paper",
       vignette: visualSystem !== "paper" && visualSystem !== "minimal",
       letterbox: visualSystem === "cinema",
+      audioReactivity: 0.35,
+      ...(input.styleParams || {}),
     },
     durationSeconds, totalFrames, totalAudioSamples: totalFrames * samplesPerFrame(fps), fps, profiles,
     palette, typography,
@@ -382,19 +570,36 @@ export function createProductionManifest(input: GenerateStoryboardInput & Partia
     scenes,
     audio: {
       sampleRate: 48000, channels: 2,
-      bgm: { enabled: input.bgmEnabled ?? true, mood, bpm: musical.bpm, key: musical.key, volumeDb: voiceover ? -14 : -9, fadeInSeconds: Math.min(1, durationSeconds * 0.1), fadeOutSeconds: Math.min(1.5, durationSeconds * 0.15), duckUnderVoiceDb: -9, source: input.bgmSource || "auto", externalUrl: input.bgmUrl, introSeconds: long ? 4 : 0, outroSeconds: long ? 5 : 0 },
+      bgm: { enabled: input.bgmEnabled ?? true, mood, bpm: bgmIn.bpm ?? musical.bpm, key: bgmIn.key ?? musical.key, volumeDb: bgmIn.volumeDb ?? (voiceover ? -14 : -9), fadeInSeconds: Math.min(1, durationSeconds * 0.1), fadeOutSeconds: Math.min(1.5, durationSeconds * 0.15), duckUnderVoiceDb: bgmIn.duckUnderVoiceDb ?? -9, source: input.bgmSource || "auto", externalUrl: input.bgmUrl, introSeconds: long ? 4 : 0, outroSeconds: long ? 5 : 0,
+        ...(bgmIn.instruments ? { instruments: bgmIn.instruments } : {}), ...(bgmIn.tracks ? { tracks: bgmIn.tracks } : {}), ...(bgmIn.mode ? { mode: bgmIn.mode } : {}), ...(bgmIn.progression ? { progression: bgmIn.progression } : {}), ...(bgmIn.drumStyle ? { drumStyle: bgmIn.drumStyle } : {}), ...(bgmIn.bassStyle ? { bassStyle: bgmIn.bassStyle } : {}), ...(bgmIn.density != null ? { density: bgmIn.density } : {}), ...(bgmIn.humanize != null ? { humanize: bgmIn.humanize } : {}), ...(bgmIn.leadRegister != null ? { leadRegister: bgmIn.leadRegister } : {}), ...(bgmIn.seed != null ? { seed: bgmIn.seed } : {}) },
       sfx,
-      narration: { enabled: voiceover, provider: voiceover ? "auto" : "none", voice: input.voice || "af_heart", language: input.language || "en", segments, generateSubtitles: voiceover, burnIn: Boolean(input.burnInCaptions) },
-      master: { targetLufs: input.targetLufs ?? -14, truePeakDb: -1.5, normalize: true, sfxPriorityDb: 0 },
+      narration: { enabled: voiceover, provider: nar?.provider ?? (voiceover ? "auto" : "none"), voice: nar?.voice || input.voice || "af_heart", language: nar?.language || input.language || "en", segments, generateSubtitles: nar?.generateSubtitles ?? voiceover, burnIn: nar?.burnIn ?? Boolean(input.burnInCaptions),
+        ...(nar?.style ? { style: nar.style } : {}), ...(nar && nar.pitchSemitones != null ? { pitchSemitones: nar.pitchSemitones } : {}), ...(nar && nar.speed != null ? { speed: nar.speed } : {}), ...(nar && nar.lowCutHz != null ? { lowCutHz: nar.lowCutHz } : {}), ...(nar && nar.presenceDb != null ? { presenceDb: nar.presenceDb } : {}), ...(nar && nar.airDb != null ? { airDb: nar.airDb } : {}), ...(nar && nar.compressDb != null ? { compressDb: nar.compressDb } : {}), ...(nar && nar.deEssDb != null ? { deEssDb: nar.deEssDb } : {}), ...(nar && nar.roomReverb != null ? { roomReverb: nar.roomReverb } : {}), ...(nar && nar.stereoWidth != null ? { stereoWidth: nar.stereoWidth } : {}) },
+      master: { targetLufs: input.master?.targetLufs ?? input.targetLufs ?? -14, truePeakDb: input.master?.truePeakDb ?? -1.5, normalize: input.master?.normalize ?? true, sfxPriorityDb: input.master?.sfxPriorityDb ?? 0 },
     },
     output: {
       format: "mp4", generateThumbnail: input.generateThumbnail ?? true, generatePreview: input.generatePreview ?? true, previewDurationSeconds: Math.min(5, durationSeconds),
       preserveStems: input.preserveStems ?? false, publishToGithubRelease: input.publishToGithubRelease ?? true, publishToGallery: input.publishToGallery ?? false, generateQaFrames: true,
       subtitlesFormat: ["srt", "vtt"],
     },
-    render: { chunkDurationSeconds: input.chunkDurationSeconds ?? 5, maxParallelBrowsers: input.maxParallelBrowsers ?? 1, jpegQuality: 92, deviceScaleFactor: 1, maxMemoryMiB: 2048 },
+    render: { chunkDurationSeconds: input.chunkDurationSeconds ?? renderIn.chunkDurationSeconds ?? 5, maxParallelBrowsers: input.maxParallelBrowsers ?? renderIn.maxParallelBrowsers ?? 1, maxParallelPages: renderIn.maxParallelPages ?? 2, jpegQuality: renderIn.jpegQuality ?? 92, deviceScaleFactor: 1, maxMemoryMiB: 2048, encoderPreset: renderIn.encoderPreset ?? "veryfast", encoderCrf: renderIn.encoderCrf ?? 20, encoderThreads: renderIn.encoderThreads ?? 0, screenshotMode: renderIn.screenshotMode ?? "cdp", audioReactive: renderIn.audioReactive ?? true },
     createdAt: new Date().toISOString(),
   };
+  const patched = input.manifestPatch ? deepMerge(manifest, input.manifestPatch) : manifest;
+  validateManifestShape(patched);
+  return patched;
 }
 
-export { PLATFORM_FPS, BGM_MOODS };
+/** Structural checks the engine would otherwise fail on late: scenes must tile the timeline exactly. */
+export function validateManifestShape(m: ProductionManifest): void {
+  if (!Array.isArray(m.scenes) || !m.scenes.length) throw new Error("The manifest needs at least one scene.");
+  let cursor = 0;
+  m.scenes.forEach((s, i) => {
+    if (s.startFrame !== cursor) throw new Error(`Scene ${i + 1} (${s.id}) starts at frame ${s.startFrame}, expected ${cursor}: scenes must tile the timeline without gaps.`);
+    if (!(s.durationFrames > 0) || s.endFrame !== s.startFrame + s.durationFrames) throw new Error(`Scene ${i + 1} (${s.id}) must have a positive durationFrames and endFrame = startFrame + durationFrames.`);
+    cursor = s.endFrame;
+  });
+  if (cursor !== m.totalFrames) throw new Error(`Scenes end at frame ${cursor} but totalFrames is ${m.totalFrames}.`);
+  if (m.fps * m.scenes.length < 0) throw new Error("invalid fps");
+}
+

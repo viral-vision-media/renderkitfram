@@ -184,3 +184,40 @@ body[data-layout="square"] .chart-canvas-wrap { padding-bottom: 70%; }
 #custom { z-index: 12; pointer-events: none; }
 #custom * { pointer-events: none; }
 #content, #captions, #curtain, #hud, #brand, #custom, #geo, #vignette, #letterbox { will-change: transform, opacity; }
+
+/* ---- v3/v4 scene kinds (framework + generative canvas) ------------------ */
+.full-wrap { position: absolute; top: calc(-1 * var(--safe-top)); left: calc(-1 * var(--safe-left)); width: var(--w); height: var(--h); overflow: hidden; }
+canvas.full { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.svg-host { position: absolute; inset: 0; } .svg-host svg { width: 100%; height: 100%; display: block; }
+.lib-missing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-family: var(--mono); font-size: calc(var(--u) * 2); background: var(--bg); }
+.custom-canvas { position: absolute; inset: 0; pointer-events: none; }
+.cap-block { position: absolute; left: var(--safe-left); right: var(--safe-right); z-index: 3; pointer-events: none; }
+.cap-block.bottom { bottom: var(--safe-bottom); } .cap-block.top { top: var(--safe-top); }
+.cap-block.center { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); text-align: center; }
+.cap-block.center .stack { align-items: center; text-align: center; }
+.cap-block .stack { position: relative; }
+.cap-block .h, .cap-block .body { text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35); }
+.cap-scrim { position: absolute; left: calc(-1 * var(--safe-left)); right: calc(-1 * var(--safe-right)); top: -40%; bottom: -40%; z-index: -1; pointer-events: none; }
+.cap-block.bottom .cap-scrim { bottom: calc(-1 * var(--safe-bottom)); }
+.cap-block.top .cap-scrim { top: calc(-1 * var(--safe-top)); }
+/* code editor */
+.editor { background: #0e1118; border: 1px solid rgba(127, 127, 127, 0.25); border-radius: calc(var(--u) * 1.6); overflow: hidden; box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 6) rgba(0, 0, 0, 0.35); width: 100%; }
+.editor.light { background: #fafaf8; }
+.editor-bar { display: flex; align-items: center; gap: calc(var(--u) * 0.6); padding: calc(var(--u) * 1) calc(var(--u) * 1.6); background: rgba(127, 127, 127, 0.08); border-bottom: 1px solid rgba(127, 127, 127, 0.15); }
+.tl { width: calc(var(--u) * 0.8); height: calc(var(--u) * 0.8); border-radius: 50%; display: inline-block; } .tl.r { background: #ff5f57; } .tl.y { background: #febc2e; } .tl.g { background: #28c840; }
+.editor-name { margin-left: calc(var(--u) * 1); font-family: var(--mono); font-size: calc(var(--u) * 1.4); color: var(--text); opacity: 0.85; }
+.editor-lang { margin-left: auto; font-family: var(--mono); font-size: calc(var(--u) * 1.2); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.editor-body { position: relative; padding: calc(var(--u) * 2) calc(var(--u) * 2.4); display: flex; gap: calc(var(--u) * 1.6); }
+.code-pre { font-family: var(--mono); white-space: pre; overflow: hidden; color: #e6edf3; } .editor.light .code-pre { color: #1f2328; }
+.code-nums { font-family: var(--mono); white-space: pre; text-align: right; color: var(--muted); opacity: 0.6; user-select: none; }
+.code-lines { position: absolute; left: 0; right: 0; top: calc(var(--u) * 2); bottom: calc(var(--u) * 2); pointer-events: none; }
+.code-hl { position: absolute; left: 0; right: 0; background: rgba(255, 214, 0, 0.14); border-left: 3px solid var(--accent); }
+/* highlight.js classes → palette */
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-section, .hljs-doctag, .hljs-type { color: var(--secondary); }
+.hljs-string, .hljs-title.class_, .hljs-attr, .hljs-regexp, .hljs-template-tag { color: var(--accent); }
+.hljs-title, .hljs-title.function_, .hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--primary); }
+.hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
+.hljs-variable, .hljs-params, .hljs-built_in, .hljs-operator { color: #f0c674; }
+.hljs-meta, .hljs-name, .hljs-tag { color: var(--accent); }
+/* math */
+.math-stack { gap: calc(var(--u) * 3); } .math-line { color: var(--text); } .katex { font-size: inherit; }

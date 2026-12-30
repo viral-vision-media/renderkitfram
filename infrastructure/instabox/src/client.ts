@@ -111,6 +111,10 @@ export class InstaboxClient {
   }
 
   // ---- account ---------------------------------------------------------
+  /** Generic call to a documented endpoint (MCP `instabox_api` resolves it against endpoints.json). */
+  async call<T = Record<string, unknown>>(method: string, path: string, options?: { body?: unknown; idempotencyKey?: string; confirmDelete?: string; timeoutMs?: number }): Promise<T> {
+    return this.request<T>(method, path, options);
+  }
   async getMe(): Promise<Record<string, unknown>> { return this.request("GET", "/v1/me"); }
   async listOrgs(): Promise<{ orgs: Array<{ id: string; name: string; tier: string; cardRequired?: boolean; allowedSpecs?: InstaboxMachineSpec[] }> }> { return this.request("GET", "/v1/orgs"); }
   async listTemplates(): Promise<{ templates: Array<{ id: string; version: string; os?: string; creatable?: boolean; description?: string; defaultSpec?: InstaboxMachineSpec }> }> { return this.request("GET", "/v1/templates"); }

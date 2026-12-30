@@ -2,6 +2,7 @@ packages:
   - "core"
   - "infrastructure/*"
   - "apps/gateway"
+  - "engines/renderkitfram_engine/vendor"
 
 onlyBuiltDependencies:
   - esbuild

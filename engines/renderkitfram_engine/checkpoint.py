@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ class CheckpointStore:
         self.path = job_dir / "checkpoint.json"
         self.job_dir.mkdir(parents=True, exist_ok=True)
         self.state: dict[str, Any] = self._load()
+        self._lock = threading.RLock()  # parallel pages within one process mark chunks concurrently
 
     def _load(self) -> dict[str, Any]:
         if self.path.exists():
@@ -27,6 +29,10 @@ class CheckpointStore:
         return {"completedChunks": {}, "audioStems": {}, "completedFormats": {}, "metadata": {}}
 
     def save(self) -> None:
+        with self._lock:
+            self._save_locked()
+
+    def _save_locked(self) -> None:
         tmp = self.path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(self.state, indent=2, sort_keys=True), encoding="utf-8")
         os.replace(tmp, self.path)
@@ -43,9 +49,10 @@ class CheckpointStore:
         return entry
 
     def mark_chunk_done(self, profile_id: str, chunk_index: int, chunk_path: Path, sha256: str, frame_count: int) -> None:
-        prof = self.state.setdefault("completedChunks", {}).setdefault(profile_id, {})
-        prof[str(chunk_index)] = {"path": str(chunk_path), "sha256": sha256, "frameCount": frame_count}
-        self.save()
+        with self._lock:
+            prof = self.state.setdefault("completedChunks", {}).setdefault(profile_id, {})
+            prof[str(chunk_index)] = {"path": str(chunk_path), "sha256": sha256, "frameCount": frame_count}
+            self._save_locked()
 
     def chunks_for(self, profile_id: str) -> list[dict[str, Any]]:
         prof = self.state.get("completedChunks", {}).get(profile_id, {})

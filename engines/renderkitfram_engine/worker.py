@@ -64,6 +64,8 @@ class GatewayClient:
         except (urllib.error.URLError, TimeoutError, OSError) as err:
             return 0, {"error": {"code": "network", "message": str(err)}}
 
+    PART_BYTES = 80 * 1024 * 1024
+
     def poll(self, capabilities: list[str], max_concurrency: int, load: float, worker_id: str, name: str, engine: dict | None = None) -> tuple[int, Any]:
         return self._request("POST", "/v1/workers/poll", body={"capabilities": capabilities, "maxConcurrency": max_concurrency, "load": load, "workerId": worker_id, "name": name, "engine": engine or {"version": ENGINE_VERSION}})
 
@@ -71,12 +73,48 @@ class GatewayClient:
         return self._request("POST", f"/v1/jobs/{job_id}/events", body=event, timeout=20)
 
     def upload_artifact(self, job_id: str, path: Path, *, kind: str, profile: str | None, mime: str, sha256: str | None = None, timeout: int = 900) -> tuple[int, Any]:
+        """Stream an artifact to the gateway. Files above PART_BYTES go as numbered parts (each under the
+        request-body limit) and are assembled server-side into one release asset."""
         import urllib.parse
 
-        digest = sha256 or hashlib.sha256(path.read_bytes()).hexdigest()
-        q = urllib.parse.urlencode({"filename": path.name, "kind": kind, "profile": profile or "", "mime": mime, "sha256": digest, "size": path.stat().st_size})
+        size = path.stat().st_size
+        digest = sha256 or self._sha256(path)
+        common = {"filename": path.name, "kind": kind, "profile": profile or "", "mime": mime, "sha256": digest}
+        if size <= self.PART_BYTES:
+            q = urllib.parse.urlencode({**common, "size": size})
+            with path.open("rb") as fh:
+                return self._request("POST", f"/v1/jobs/{job_id}/artifacts?{q}", raw=iter(lambda: fh.read(1024 * 512), b""), content_type=mime, timeout=timeout)
+        parts = -(-size // self.PART_BYTES)
+        for i in range(parts):
+            start = i * self.PART_BYTES
+            end = min(size, start + self.PART_BYTES)
+            q = urllib.parse.urlencode({**common, "size": end - start, "part": i + 1, "of": parts})
+            with path.open("rb") as fh:
+                fh.seek(start)
+                remaining = end - start
+                def chunks() -> Any:
+                    nonlocal remaining
+                    while remaining > 0:
+                        n = min(1024 * 512, remaining)
+                        data = fh.read(n)
+                        if not data:
+                            break
+                        remaining -= len(data)
+                        yield data
+                st, body = self._request("POST", f"/v1/jobs/{job_id}/artifacts?{q}", raw=chunks(), content_type="application/octet-stream", timeout=timeout)
+            if st != 200:
+                return st, body
+            self.event(job_id, {"type": "publish", "stage": "publish", "message": f"uploaded part {i + 1}/{parts} of {path.name}", "metadata": {"part": i + 1, "of": parts}})
+        q = urllib.parse.urlencode({**common, "size": size, "parts": parts})
+        return self._request("POST", f"/v1/jobs/{job_id}/assemble?{q}", timeout=timeout)
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        h = hashlib.sha256()
         with path.open("rb") as fh:
-            return self._request("POST", f"/v1/jobs/{job_id}/artifacts?{q}", raw=iter(lambda: fh.read(1024 * 512), b""), content_type=mime, timeout=timeout)
+            for block in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(block)
+        return h.hexdigest()
 
     def done(self, job_id: str, payload: dict[str, Any]) -> tuple[int, Any]:
         return self._request("POST", f"/v1/jobs/{job_id}/done", body=payload, timeout=60)
@@ -115,7 +153,8 @@ class WorkerDaemon:
                 status, body = self.client.poll(self.capabilities, self.max_concurrency, load, self.worker_id, self.name)
                 backoff = 1.0
                 if status == 200 and body and body.get("job"):
-                    job = body["job"]
+                    job = dict(body["job"])
+                    job["heartbeatSeconds"] = body.get("heartbeatSeconds")
                     t = threading.Thread(target=self.run_job, args=(job,), name=f"job-{job.get('jobId')}", daemon=True)
                     with self.active_lock:
                         self.active += 1
@@ -145,6 +184,10 @@ class WorkerDaemon:
         log_path = job_dir / "worker.log"
         cancel_event = threading.Event()
         last_progress = [0.0]
+        last_stage = ["planning"]
+        last_percent = [0.0]
+        last_message = [""]
+        keepalive_stop = threading.Event()
 
         def log(level: str, msg: str, **extra: Any) -> None:
             rec = {"ts": time.time(), "level": level, "msg": msg, "jobId": job_id, **extra}
@@ -152,22 +195,72 @@ class WorkerDaemon:
                 fh.write(json.dumps(rec) + "\n")
             print(json.dumps(rec), flush=True)
 
-        def on_event(ev: dict[str, Any]) -> None:
-            nonlocal last_progress
-            try:
-                kind = ev.get("type")
-                if kind == "progress":
-                    now = time.time()
-                    if now - last_progress[0] < 1.5:
+        # Events are delivered by a sender thread: a synchronous HTTPS round trip per event (~1.3 s to the gateway)
+        # would otherwise stall the pipeline between stages — ~15 s per short clip. Order is kept (FIFO); progress
+        # events are coalesced; everything is flushed before `done`.
+        event_q: "queue_mod.Queue[dict[str, Any] | None]" = queue_mod.Queue()
+        progress_pending = [False]
+
+        def sender() -> None:
+            while True:
+                ev = event_q.get()
+                try:
+                    if ev is None:
                         return
-                    last_progress[0] = now
-                status, body = self.client.event(job_id, ev)
-                if status == 200 and body and body.get("cancel"):
-                    (job_dir / "CANCEL").write_text("cancel", encoding="utf-8")
-                    cancel_event.set()
-                    log("info", "cancel requested by gateway")
-            except Exception as err:
-                log("warn", f"event delivery failed: {err}")
+                    kind = ev.get("type")
+                    if ev.get("stage"):
+                        last_stage[0] = str(ev["stage"])
+                    if isinstance(ev.get("percent"), (int, float)):
+                        last_percent[0] = float(ev["percent"])
+                    if ev.get("message"):
+                        last_message[0] = str(ev["message"])
+                    if kind == "progress":
+                        progress_pending[0] = False
+                        now = time.time()
+                        if now - last_progress[0] < 1.5:
+                            continue
+                        last_progress[0] = now
+                    status, body = self.client.event(job_id, ev)
+                    if status == 200 and body and body.get("cancel"):
+                        (job_dir / "CANCEL").write_text("cancel", encoding="utf-8")
+                        cancel_event.set()
+                        log("info", "cancel requested by gateway")
+                except Exception as err:
+                    log("warn", f"event delivery failed: {err}")
+
+        def on_event(ev: dict[str, Any]) -> None:
+            if ev.get("type") == "progress":
+                if progress_pending[0] or event_q.qsize() > 8:
+                    return  # one progress event in flight is enough; checkpoints and stages are never dropped
+                progress_pending[0] = True
+            event_q.put(ev)
+
+        def flush_events() -> None:
+            """Deliver every event queued so far (checkpoints, stages) before the job is closed."""
+            event_q.put(None)  # sentinel: the sender exits after everything queued before it
+            sender_thread.join(timeout=120)
+
+        sender_thread = threading.Thread(target=sender, name=f"events-{job_id}", daemon=True)
+        sender_thread.start()
+
+        def keepalive() -> None:
+            # Lease keep-alive: long phases (minutes of narration synthesis, QC of a 10-minute master, large
+            # uploads) would otherwise look like a dead worker to the gateway's stale-heartbeat reconciler.
+            hb = job.get("heartbeatSeconds")
+            interval = max(5.0, float(hb) * 0.25) if hb else 20.0
+            while not keepalive_stop.wait(interval):
+                if cancel_event.is_set():
+                    return
+                try:
+                    status, body = self.client.event(job_id, {"type": "heartbeat", "stage": last_stage[0], "percent": last_percent[0], "message": last_message[0] or "worker keep-alive"})
+                    if status == 200 and body and body.get("cancel"):
+                        (job_dir / "CANCEL").write_text("cancel", encoding="utf-8")
+                        cancel_event.set()
+                        log("info", "cancel requested by gateway")
+                except Exception as err:
+                    log("warn", f"keep-alive delivery failed: {err}")
+
+        threading.Thread(target=keepalive, name=f"keepalive-{job_id}", daemon=True).start()
 
         try:
             manifest = ProductionManifest.model_validate(job["manifest"])
@@ -178,18 +271,25 @@ class WorkerDaemon:
             )
             status = report.get("status")
             if status == "CANCELLED":
-                self.client.done(job_id, {"status": "CANCELLED", "report": report})
+                flush_events(); self.client.done(job_id, {"status": "CANCELLED", "report": report})
                 log("info", "job cancelled")
                 return
             if status in ("PARTIAL_CHECKPOINT", "PARTIALLY_COMPLETED"):
                 # checkpoint test or interruption: report checkpoint, leave for resume
                 cp = CheckpointStore(job_dir).snapshot()
                 self.client.event(job_id, {"type": "checkpoint", "stage": "render", "checkpoint": cp, "message": "partial render checkpointed"})
-                self.client.done(job_id, {"status": "PARTIALLY_COMPLETED", "report": report, "checkpoint": cp})
+                flush_events(); self.client.done(job_id, {"status": "PARTIALLY_COMPLETED", "report": report, "checkpoint": cp})
                 log("info", "job partially completed (checkpoint saved)")
                 return
             artifacts, errors = [], []
-            for pid, entry in report.get("formats", {}).items():
+            publish = bool(manifest.output.publishToGithubRelease)
+            if not publish:
+                # no release storage requested: keep the masters on the worker and report their local paths
+                for pid, entry in report.get("formats", {}).items():
+                    if entry.get("videoPath") and Path(entry["videoPath"]).exists():
+                        artifacts.append({"id": f"{job_id}:{pid}:video", "kind": "video", "profileId": pid, "filename": Path(entry["videoPath"]).name, "sizeBytes": Path(entry["videoPath"]).stat().st_size, "localPath": entry["videoPath"], "sha256": GatewayClient._sha256(Path(entry["videoPath"]))})
+                self.client.event(job_id, {"type": "publish", "stage": "publish", "message": "publishToGithubRelease=false — masters kept locally, nothing uploaded"})
+            for pid, entry in ([] if not publish else report.get("formats", {}).items()):
                 uploads = [("videoPath", "video", "video/mp4"), ("thumbnailPath", "thumbnail", "image/jpeg"), ("previewPath", "preview", "video/mp4"), ("qcReportPath", "qc_report", "application/json")]
                 if manifest.output.preserveStems:
                     uploads += [("audioMaster", "audio_master", "audio/wav")]
@@ -210,11 +310,11 @@ class WorkerDaemon:
                     else:
                         errors.append(f"upload failed for {p.name}: HTTP {st} {body}")
             captions = Path(report["captionsPath"]) if report.get("captionsPath") else None  # Path("") would be "." — never upload a directory
-            if captions and captions.is_file() and not any(a["kind"] == "subtitles" for a in artifacts):
+            if publish and captions and captions.is_file() and not any(a["kind"] == "subtitles" for a in artifacts):
                 st, body = self.client.upload_artifact(job_id, captions, kind="subtitles", profile=None, mime="text/plain")
                 if st == 200 and body and body.get("url"):
                     artifacts.append({**body, "kind": "subtitles", "profileId": None, "filename": captions.name, "sizeBytes": captions.stat().st_size})
-            if report.get("audioMasterPath") and manifest.output.preserveStems and not any(a["kind"] == "audio_master" for a in artifacts):
+            if publish and report.get("audioMasterPath") and manifest.output.preserveStems and not any(a["kind"] == "audio_master" for a in artifacts):
                 master = Path(report["audioMasterPath"])
                 st, body = self.client.upload_artifact(job_id, master, kind="audio_master", profile=None, mime="audio/wav")
                 if st == 200 and body and body.get("url"):
@@ -223,19 +323,23 @@ class WorkerDaemon:
             qc = {pid: {"passed": e.get("qc", {}).get("passed"), "score": e.get("qc", {}).get("score"), "hardFailures": e.get("qc", {}).get("hardFailures"), "videoChecks": e.get("qc", {}).get("videoChecks"), "audioChecks": e.get("qc", {}).get("audioChecks")} for pid, e in report.get("formats", {}).items()}
             payload = {"status": final_status, "report": report, "qcReports": qc, "artifacts": artifacts,
                        "errorDetails": None if final_status == "COMPLETED" else {"code": "QC_FAILED" if status == "QC_FAILED" else "PUBLISHING_ERROR", "message": "; ".join(errors)[:500] or "Quality control did not pass", "retryable": bool(errors)}}
+            flush_events()
             st, body = self.client.done(job_id, payload)
             log("info" if st == 200 else "error", f"job finished: {final_status}; artifacts={len(artifacts)}; gateway responded {st}")
             self.cleanup(job_dir, keep_report=True)
         except Exception as err:
             log("error", f"job failed: {type(err).__name__}: {err}", trace=traceback.format_exc()[-1200:])
             try:
-                self.client.done(job_id, {"status": "FAILED", "errorDetails": {"code": "ENGINE_ERROR", "message": f"{type(err).__name__}: {str(err)[:400]}", "retryable": False}})
+                flush_events(); self.client.done(job_id, {"status": "FAILED", "errorDetails": {"code": "ENGINE_ERROR", "message": f"{type(err).__name__}: {str(err)[:400]}", "retryable": False}})
             except Exception:
                 pass
         finally:
+            keepalive_stop.set()
+            if sender_thread.is_alive() and event_q.unfinished_tasks == 0 and not event_q.full():
+                event_q.put(None)
+                sender_thread.join(timeout=30)
             with self.active_lock:
                 self.active -= 1
-
     def cleanup(self, job_dir: Path, keep_report: bool = True) -> None:
         import shutil
 

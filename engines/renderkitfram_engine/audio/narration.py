@@ -26,14 +26,22 @@ import soundfile as sf
 
 from .. import SAMPLE_RATE as SR
 from ..manifest import NarrationConfig, NarrationSegment, ProductionManifest, format_srt_timestamp
+from . import voicefx
 
 log = logging.getLogger("renderkitfram.audio.narration")
 
 KOKORO_DIR = Path(os.environ.get("KOKORO_MODEL_DIR", Path.home() / ".cache" / "renderkitfram" / "kokoro"))
-KOKORO_MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
+# model-files-v1.1 re-exports the same v1.0 model WITH a duration output, so the engine returns real phoneme
+# timings (captions follow the voice instead of a proportional estimate).
+KOKORO_MODEL_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx"
+KOKORO_MODEL_TAG = "model-files-v1.1"  # bump to force an upgrade of cached models
 KOKORO_VOICES_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
 KOKORO_CONFIG_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/config.json"
 KOKORO_LANG = {"en": "a", "en-us": "a", "en-gb": "b", "es": "e", "fr": "f", "hi": "h", "it": "i", "ja": "j", "pt": "p", "zh": "z"}
+
+
+def err_exc(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {exc}"
 
 
 def _has_module(name: str) -> bool:
@@ -92,6 +100,49 @@ def _kokoro_model_files() -> tuple[Path, Path, Path]:
     return d / "kokoro-v1.0.onnx", d / "voices-v1.0.bin", d / "config.json"
 
 
+# Voice names shipped with Kokoro v1.0 (American a/, British b/ × female f/ male m/). Used for discovery
+# when the voices file cannot be read locally; the model remains the single source of truth.
+KOKORO_VOICES: tuple[str, ...] = (
+    # American (a) / British (b) × female (f) / male (m)
+    "af_alloy", "af_aoede", "af_bella", "af_heart", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky",
+    "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck", "am_santa",
+    "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis",
+    # other languages shipped with the v1.0 voices file (es, fr, hi, it, ja, pt, zh)
+    "ef_dora", "em_alex", "em_santa", "ff_siwis", "hf_alpha", "hf_beta", "hm_omega", "hm_psi", "if_sara", "im_nicola",
+    "jf_alpha", "jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo", "pf_dora", "pm_alex", "pm_santa",
+    "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang",
+)
+VOICE_LANG: dict[str, str] = {  # voice prefix → kokoro language code (KOKORO_LANG for pipeline codes)
+    "af": "en-us", "am": "en-us", "bf": "en-gb", "bm": "en-gb", "ef": "es", "em": "es", "ff": "fr", "hf": "hi", "hm": "hi", "if": "it", "im": "it",
+    "jf": "ja", "jm": "ja", "pf": "pt", "pm": "pt", "zf": "zh", "zm": "zh",
+}
+ESPEAK_VARIANTS: tuple[str, ...] = ("en-us", "en-gb", "de", "es", "fr", "it", "hi", "ja", "pt", "zh", "ru", "ar", "ko", "nl", "pl", "sv", "tr")
+
+
+def voice_catalogue() -> dict:
+    """Voices the worker can actually use right now (read from the provisioned Kokoro voices file when present)."""
+    avail = provider_availability()
+    model, voices, _cfg = _kokoro_model_files()
+    names: list[str] = list(KOKORO_VOICES)
+    source = "kokoro-v1.0 (built-in list)"
+    try:
+        if voices.exists():
+            with np.load(str(voices)) as vf:
+                files = sorted(vf.files) if hasattr(vf, "files") else []
+            if files:
+                names, source = files, str(voices.name)
+    except Exception as exc:  # unreadable voices file → built-in list
+        log.debug("voices file not readable: %s", exc)
+    return {
+        "kokoro": {"available": bool(avail["kokoro"]["available"]), "voices": list(KOKORO_VOICES), "source": "kokoro v1.0 voices", "languages": sorted(set(VOICE_LANG.values())),
+                   "byLanguage": {lang: [v for v in KOKORO_VOICES if VOICE_LANG.get(v[:2]) == lang] for lang in sorted(set(VOICE_LANG.values()))}},
+        "espeak-ng": {"available": bool(avail["espeak-ng"]["available"]), "voices": list(ESPEAK_VARIANTS)},
+        "piper": {"available": bool(avail["piper"]["available"]), "voices": []},
+        "styles": voicefx.style_catalogue(),
+        "params": {k: list(v) for k, v in voicefx.PARAM_BOUNDS.items()},
+    }
+
+
 # Minimum sizes that distinguish real model files from truncated/HTML error responses.
 _KOKORO_MIN_BYTES = {"kokoro-v1.0.onnx": 80_000_000, "voices-v1.0.bin": 20_000_000, "config.json": 100}
 
@@ -109,6 +160,13 @@ def ensure_kokoro_model(model_dir: Path | str | None = None, timeout: int = 600)
         import urllib.request
 
         d.mkdir(parents=True, exist_ok=True)
+        tag_file = d / ".model-tag"
+        if tag_file.exists() and tag_file.read_text(encoding="utf-8").strip() == KOKORO_MODEL_TAG:
+            tag_ok = True
+        else:
+            tag_ok = False
+            # a cache written by an older engine (model without the duration output) is upgraded once
+            (d / "kokoro-v1.0.onnx").unlink(missing_ok=True)
         for name, url in wanted:
             target = d / name
             if target.exists() and target.stat().st_size >= _KOKORO_MIN_BYTES[name]:
@@ -122,6 +180,8 @@ def ensure_kokoro_model(model_dir: Path | str | None = None, timeout: int = 600)
                 log.warning("kokoro download of %s too small (%d bytes); ignored", name, part.stat().st_size)
                 return None
             part.replace(target)
+        if not tag_ok:
+            tag_file.write_text(KOKORO_MODEL_TAG + "\n", encoding="utf-8")
         return d
     except Exception as exc:  # network failure must never break a render: narration falls back to espeak
         log.warning("kokoro model download failed: %s", exc)
@@ -140,7 +200,10 @@ def _kokoro_engine() -> object:
     return engine
 
 
-def _lang_code(language: str) -> str:
+def _lang_code(language: str, voice: str | None = None) -> str:
+    """kokoro-onnx language code: the voice's own language wins (a British voice must be phonemised as en-gb)."""
+    if voice and len(voice) > 3 and voice[:2] in VOICE_LANG:
+        return VOICE_LANG[voice[:2]]
     lang = (language or "en").lower()
     if lang.startswith("en") and "gb" in lang:
         return "en-gb"
@@ -153,9 +216,11 @@ def _synthesize_kokoro(text: str, voice: str, speed: float, language: str, out_w
     if _has_module("kokoro_onnx") and model.exists() and voices.exists():
         engine = _kokoro_engine()
         try:
-            audio, sr, timings = engine.create_timed(text, voice=voice or "af_heart", speed=float(np.clip(speed, 0.6, 1.5)), lang=_lang_code(language))
+                # natural pauses between sentences/clauses; continuous windows keep prosody across joins on long lines (≈1.4× work)
+            pauses = {"sentence_pause": 0.26, "clause_pause": 0.12, "continuous": len(text) > 100}
+            audio, sr, timings = engine.create_timed(text, voice=voice or "af_heart", speed=float(np.clip(speed, 0.6, 1.5)), lang=_lang_code(language, voice), **pauses)
         except TypeError:  # older kokoro-onnx without create_timed
-            audio, sr = engine.create(text, voice=voice or "af_heart", speed=float(np.clip(speed, 0.6, 1.5)), lang=_lang_code(language))
+            audio, sr = engine.create(text, voice=voice or "af_heart", speed=float(np.clip(speed, 0.6, 1.5)), lang=_lang_code(language, voice))
             timings = []
         audio = np.asarray(audio, dtype=np.float32)
         if audio.size == 0:
@@ -166,10 +231,10 @@ def _synthesize_kokoro(text: str, voice: str, speed: float, language: str, out_w
         raw.unlink(missing_ok=True)
         spans: list[tuple[float, float, str]] = []
         for t in timings or []:
-            text_piece = getattr(t, "text", None) or getattr(t, "token", None) or getattr(t, "label", None)
+            text_piece = getattr(t, "text", None) or getattr(t, "token", None) or getattr(t, "label", None) or getattr(t, "phoneme", None)
             start = getattr(t, "start", None) or getattr(t, "start_seconds", None) or getattr(t, "start_s", None)
             end = getattr(t, "end", None) or getattr(t, "end_seconds", None) or getattr(t, "end_s", None)
-            if text_piece is not None and start is not None and end is not None:
+            if text_piece is not None and start is not None and end is not None and isinstance(start, (int, float)):
                 spans.append((float(start), float(end), str(text_piece)))
         return spans
     from kokoro import KPipeline  # type: ignore
@@ -226,6 +291,53 @@ def _split_sentences(text: str) -> list[str]:
     return parts or [text or ""]
 
 
+def _caption_lines(text: str, max_chars: int = 42) -> list[str]:
+    """Subtitle-length lines at word boundaries (never mid-word)."""
+    lines: list[str] = []
+    cur: list[str] = []
+    for w in text.split():
+        if cur and len(" ".join(cur + [w])) > max_chars:
+            lines.append(" ".join(cur))
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(" ".join(cur))
+    # never leave a one-word orphan line when it fits on the previous line
+    if len(lines) >= 2 and " " not in lines[-1] and len(lines[-2] + " " + lines[-1]) <= max_chars + 8:
+        lines[-2:] = [lines[-2] + " " + lines[-1]]
+    return lines
+
+
+def _calibrated_captions(text: str, spans: list[tuple[float, float, str]], atempo: float, cursor: float, spoken: float) -> list[tuple[float, float, str]]:
+    """Caption timing from the real phoneme timeline: a character position maps to its proportional phoneme, so
+    clause/sentence pauses (which a linear estimate cannot see) move the caption boundaries with the voice."""
+    starts = np.array([a for a, b, _ in spans], dtype=np.float64) / atempo
+    ends = np.array([b for _, b, _ in spans], dtype=np.float64) / atempo
+    n_ph = len(starts)
+    n = max(len(text), 1)
+
+    def at(char_i: int, arr: np.ndarray) -> float:
+        k = int(np.clip(round(char_i / n * (n_ph - 1)), 0, n_ph - 1))
+        return float(arr[k])
+
+    out: list[tuple[float, float, str]] = []
+    pos = 0
+    for line in _caption_lines(text):
+        i0 = text.find(line, pos)
+        if i0 < 0:
+            break
+        pos = i0 + len(line)
+        a = cursor + min(at(i0, starts), spoken)
+        # the line's end: the end of the phoneme ~3 characters past the last letter (the rest of the last word)
+        b = cursor + min(max(at(i0 + len(line) - 1, ends), at(i0 + len(line) + 3, ends)), spoken)
+        out.append((a, max(a, b), line))
+    # a caption never overlaps the next one and never outlives the segment window
+    for i in range(len(out) - 1):
+        out[i] = (out[i][0], min(out[i][1], out[i + 1][0] - 0.02), out[i][2])
+    return [(a, b, t) for a, b, t in out if b > a]
+
+
 def _atempo_factor(src: Path, factor: float, dst: Path) -> None:
     _run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-filter:a", f"atempo={factor:.4f}", "-ar", str(SR), "-ac", "2", str(dst)])
 
@@ -252,8 +364,11 @@ def synthesize_narration(manifest: ProductionManifest, out_wav: Path, out_srt: P
     provider, reason = choose_provider(nar.provider)
     report["provider"] = provider
     report["providerNote"] = reason
-    bus = np.zeros((n_samples, 2), dtype=np.float64)
+    direction = voicefx.resolve_voice_params(nar)
+    report["voiceDirection"] = direction
+    bus = np.zeros((n_samples, 2), dtype=np.float32)  # float32 bus: ~230 MB for a 10-minute film instead of ~460 MB
     captions: list[tuple[float, float, str]] = []
+    report["captionTiming"] = "none"
     spoken_total = 0.0
 
     for i, seg in enumerate(nar.segments):
@@ -264,6 +379,8 @@ def synthesize_narration(manifest: ProductionManifest, out_wav: Path, out_srt: P
             report["segments"].append(entry)
             continue
         seg_wav = seg_dir / f"{i:02d}_{seg.id}.wav"
+        speed = float(seg.speed) if (seg.speed or 1.0) != 1.0 else float(nar.speed or 1.0)
+        pitch = float(seg.pitchSemitones or 0.0) + float(nar.pitchSemitones or 0.0)
         status = "failed"
         engine_spans: list[tuple[float, float, str]] | None = None
         if provider != "none":
@@ -276,7 +393,7 @@ def synthesize_narration(manifest: ProductionManifest, out_wav: Path, out_srt: P
                 if prov == "piper" and not provider_availability()["piper"]["available"]:
                     continue
                 try:
-                    engine_spans = _SYNTH[prov](seg.text, seg.voice, seg.speed, nar.language, seg_wav)
+                    engine_spans = _SYNTH[prov](seg.text, seg.voice or nar.voice, speed, nar.language, seg_wav)
                     status = "ok"
                     if prov != provider:
                         report.setdefault("fallbacks", []).append({"id": seg.id, "from": provider, "to": prov})
@@ -290,6 +407,13 @@ def synthesize_narration(manifest: ProductionManifest, out_wav: Path, out_srt: P
             report.setdefault("missingSegments", []).append(seg.id)
             spoken_total += 0.0
             continue
+        if abs(pitch) > 0.01:
+            pitched = seg_wav.with_suffix(".pitch.wav")
+            try:
+                voicefx.pitch_shift_file(seg_wav, pitch, pitched)
+                pitched.replace(seg_wav)
+            except Exception as exc:  # keep the un-shifted voice; never lose the line
+                entry.setdefault("warnings", []).append(f"pitch shift failed: {str(err_exc(exc))[:120]}")
         data, sr = sf.read(str(seg_wav), always_2d=True)
         dur = len(data) / SR
         atempo = 1.0
@@ -307,6 +431,11 @@ def synthesize_narration(manifest: ProductionManifest, out_wav: Path, out_srt: P
         peak = float(np.max(np.abs(clip))) if clip.size else 0.0
         if peak > 1e-5:
             clip = clip / peak * 0.72
+        try:
+            clip = voicefx.polish_voice(clip, direction)
+        except Exception as exc:  # the direction chain must never remove a spoken line
+            entry.setdefault("warnings", []).append(f"voice polish skipped: {str(err_exc(exc))[:120]}")
+        clip = clip * 10 ** (float(seg.gainDb or 0.0) / 20.0)
         fade = min(take // 2, int(0.015 * SR))
         if fade > 0:
             clip[:fade] *= np.linspace(0, 1, fade)[:, None]
@@ -319,17 +448,27 @@ def synthesize_narration(manifest: ProductionManifest, out_wav: Path, out_srt: P
         # caption timing: real engine timings when available (scaled by the tempo fit), else proportional
         cursor = seg.startFrame / manifest.fps
         if engine_spans:
-            for a, b, s in engine_spans:
-                captions.append((cursor + a / atempo, cursor + min(b / atempo, spoken), s))
+            captions.extend(_calibrated_captions(seg.text, engine_spans, atempo, cursor, spoken))
+            report["captionTiming"] = "engine"  # real phoneme timings from the model's duration output
         else:
-            sents = _split_sentences(seg.text)
-            total_chars = sum(len(s) for s in sents) or 1
-            for s in sents:
-                length = spoken * (len(s) + 1) / total_chars
-                captions.append((cursor, cursor + length, s))
-                cursor += length
+            # no engine timings: proportional estimate, always inside the segment window
+            if report["captionTiming"] == "none":
+                report["captionTiming"] = "proportional"
+            pos = 0
+            for line in _caption_lines(seg.text):
+                i0 = seg.text.find(line, pos)
+                if i0 < 0:
+                    break
+                a = cursor + spoken * i0 / max(len(seg.text), 1)
+                b = cursor + spoken * min(1.0, (i0 + len(line)) / max(len(seg.text), 1))
+                captions.append((a, max(a, b), line))
+                pos = i0 + len(line)
         report["segments"].append(entry)
 
+    try:
+        bus = voicefx.add_room(bus, float(direction.get("roomReverb", 0.0)))
+    except Exception as exc:
+        report.setdefault("warnings", []).append(f"room send skipped: {str(err_exc(exc))[:120]}")
     sf.write(str(out_wav), bus.astype(np.float32), SR)
     report["spokenSeconds"] = round(spoken_total, 3)
     report["timelineSeconds"] = round(n_samples / SR, 3)

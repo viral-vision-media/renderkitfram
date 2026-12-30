@@ -32,8 +32,26 @@ curl -s https://renderkitfram-gateway.renderkitfram.workers.dev/health
 node scripts/mcp-client.mjs            # see scripts/verify-deployment.mjs for the full live check
 ```
 
-`scripts/verify-deployment.mjs` checks, without printing secrets: `/health`, MCP `initialize` + `tools/list`,
-`health_check` (Instabox status, storage, workers), and that unauthenticated calls are rejected.
+```bash
+RKF_ADMIN_TOKEN=<admin key> node scripts/verify-deployment.mjs     # 21 live checks against the deployed Worker
+node scripts/acceptance.mjs --gateway <url> --token-file <agent key> --tests A,B,C,E,G,H   # real renders, FFprobe-verified
+```
+
+`scripts/verify-deployment.mjs` checks, without printing secrets: `/`, `/health`, MCP `initialize` + `tools/list`
+(54 tools), rejection of unauthenticated calls, `health_check` (Instabox status, storage, workers), the v3 creative
+catalogue (`list_scene_kinds`, `list_instruments`, `list_sfx_kinds`, `list_voices`, `get_manifest_schema`,
+`get_queue_stats`, `instabox_list_endpoints`), error handling and the live release list.
+
+Before deploying engine changes, keep the generated artefacts in sync (CI enforces both):
+
+```bash
+node scripts/sync-engine-catalogue.mjs --write      # after changing scene kinds / instruments / SFX / voices / manifest
+pnpm sync:bootstrap                                # after editing scripts/setup-instabox-worker.sh
+pnpm --filter @renderkitfram/vendor-libs build      # after changing engines/renderkitfram_engine/vendor
+```
+
+A deploy takes ~20 s to propagate everywhere; a verifier run immediately after a deploy may still reach the old
+version for some requests.
 
 ## Gallery (GitHub Pages)
 

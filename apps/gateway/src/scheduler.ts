@@ -46,11 +46,21 @@ export class Scheduler {
   async queueTimeoutSeconds(): Promise<number> { return Number((await this.db.getSetting("queue.timeoutSeconds")) || this.env.QUEUE_TIMEOUT_SECONDS || 1800); }
   async staleSeconds(): Promise<number> { return Number((await this.db.getSetting("job.staleHeartbeatSeconds")) || this.env.STALE_HEARTBEAT_SECONDS || 120); }
 
-  async enqueue(job: JobRecord): Promise<void> {
-    const timeout = await this.queueTimeoutSeconds();
-    await this.db.updateJob(job.jobId, { leaseUntil: undefined });
+  /** Queue a job. `queueSeconds` overrides the base queue timeout (batch jobs get a deadline that grows with their position). */
+  async enqueue(job: JobRecord, queueSeconds?: number): Promise<void> {
+    const timeout = queueSeconds ?? (await this.queueTimeoutSeconds());
     await this.db.db.prepare("UPDATE jobs SET queue_deadline_at = ? WHERE job_id = ?").bind(new Date(Date.now() + timeout * 1000).toISOString(), job.jobId).run();
     await this.env.JOB_QUEUE.send({ type: "job.submitted", jobId: job.jobId, tenantId: job.tenantId, attempt: 0 } satisfies QueueMessage);
+  }
+
+  /** Queue many already-persisted jobs with one upstream call per 100 messages. */
+  async enqueueBatch(messages: QueueMessage[]): Promise<number> {
+    let sent = 0;
+    for (let i = 0; i < messages.length; i += 100) {
+      await this.env.JOB_QUEUE.sendBatch(messages.slice(i, i + 100).map((body) => ({ body })));
+      sent += Math.min(100, messages.length - i);
+    }
+    return sent;
   }
 
   // ---- Instabox status (cached) ------------------------------------------------------
@@ -163,12 +173,12 @@ export class Scheduler {
     if (!(await pool.isBootstrapped(machine))) {
       await this.db.appendEvent(job.jobId, job.tenantId, null, "sandbox.bootstrap", "gateway", `Bootstrapping Instabox sandbox ${machine.name} (FFmpeg, Chromium, audio engines)…`);
       const script = await this.loadBootstrapScript();
-      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "2.0.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
+      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.0.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
       const result = await pool.waitBootstrap(machine, 9 * 60_000);
       if (!result.ok) throw new RenderKitError("SANDBOX_TIMEOUT", `Sandbox ${machine.name} bootstrap did not complete: ${result.log.slice(-300)}`, { retryable: true });
       await pool.snapshotIfMissing(machine, bootstrapTag).catch(() => null);
     }
-    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "2.0.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
+    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.0.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
     await this.db.updateWorkerState(workerId, "idle", 0);
     return (await this.db.getWorker(workerId)) ?? null;
   }
@@ -206,7 +216,7 @@ export class Scheduler {
   }
 
   // ---- finalization (idempotent; used by worker `done`, publish_video and the reconciler) ----
-  async finalizeCompleted(job: JobRecord, uploaded: Array<{ kind: string; profileId?: string; filename: string; url?: string; qc?: Record<string, unknown> }> = [], qcReportsIn: Record<string, QcReport> = {}): Promise<{ releaseUrl?: string; galleryUrl?: string; artifacts: number }> {
+  async finalizeCompleted(job: JobRecord, uploaded: Array<{ kind: string; profileId?: string; filename: string; url?: string; qc?: Record<string, unknown>; sizeBytes?: number; sha256?: string; localPath?: string }> = [], qcReportsIn: Record<string, QcReport> = {}): Promise<{ releaseUrl?: string; galleryUrl?: string; artifacts: number }> {
     const qcReports: Record<string, QcReport> = { ...(job.qcReports || {}), ...qcReportsIn };
     for (const a of uploaded) {
       if (a.qc) qcReports[a.profileId || "master"] = a.qc as unknown as QcReport;
@@ -215,6 +225,19 @@ export class Scheduler {
     await this.db.updateJob(job.jobId, { qcReports, checkpoint: undefined });
     const tag = releaseTagForJob(job.jobId);
     let releaseUrl: string | undefined; let galleryUrl: string | undefined;
+    if (job.manifest.output?.publishToGithubRelease === false) {
+      // no release storage requested: record the worker-local masters and finish without publishing
+      const now = iso();
+      const local: ArtifactRecord[] = uploaded.map((a, i) => ({ id: `${job.jobId}:${a.profileId || "master"}:${a.kind}`, jobId: job.jobId, kind: a.kind as ArtifactRecord["kind"], profileId: a.profileId, filename: a.filename, mimeType: a.kind === "video" ? "video/mp4" : "application/octet-stream", sizeBytes: a.sizeBytes || 0, sha256: a.sha256 || "", storageBackend: "local", createdAt: now, ...(a.localPath ? { url: undefined, localPath: a.localPath } : {}) }));
+      const kept = artifacts.filter((a) => a.storageBackend !== "local");
+      await this.db.replaceArtifacts(job.jobId, [...kept, ...local], job.tenantId);
+      await this.db.updateJob(job.jobId, { publishingStatus: "skipped" });
+      await this.db.appendEvent(job.jobId, job.tenantId, null, "publish.skipped", "publish", "publishToGithubRelease=false — masters stay on the worker; nothing was uploaded.");
+      await this.db.setJobStatus(job.jobId, "COMPLETED", { completedAt: now, clearLease: true });
+      await this.db.pushStage(job.jobId, "COMPLETED", "gateway");
+      await this.db.audit(job.jobId, "job.completed", "gateway", `COMPLETED (release publishing skipped) with ${local.length} local artifact(s)`);
+      return { artifacts: local.length };
+    }
     try {
       // Publish the draft first: asset download URLs only carry the real tag once the release is public.
       const release = await this.ensureJobRelease(job, false);

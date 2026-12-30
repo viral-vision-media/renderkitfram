@@ -29,6 +29,38 @@ Error contract: `{ "error": { "code", "message", "requestId", "retryable", "docs
   3 starts per minute, and **a verification card is required to create any sandbox** (`403 card_required`).
 - Default template `agent-browser` (Linux, Python 3.13, desktop Chromium).
 
+## Adding an Instabox API without touching gateway code (endpoint registry)
+
+Every endpoint this integration knows lives in **`infrastructure/instabox/endpoints.json`** — a data registry:
+
+```json
+{ "id": "machines.create", "method": "POST", "path": "/v1/machines", "purpose": "Create a machine",
+  "adminOnly": true, "idempotencyKey": true, "body": ["name", "templateId", "snapshotId", "metadata", "deleteAfterSeconds"] }
+```
+
+Registry ids: `me`, `orgs`, `usage`, `templates`, `machines.list|create|get|patch|delete|fork|start|suspend|resume|stop|logs|exec`,
+`machines.files.get|content|put`, `machines.leases.put|delete`, `machines.snapshots.create`, `snapshots.list|delete`, `operations.get`.
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable name used by `InstaboxClient.call(method, path, …)`, the pool and the MCP tool `instabox_api`. |
+| `method`, `path` | The documented REST v1 route; `{param}` segments are filled from `pathParams`. |
+| `adminOnly` | `instabox_api` requires the admin scope for these (machines, snapshots, delete). |
+| `idempotencyKey` | The client attaches `Idempotency-Key` automatically (and replays it on retries). |
+| `confirmDelete` | `DELETE` calls must carry `X-Confirm-Delete: <id or name>` — the MCP tool takes `confirmDelete: "true"`. |
+| `body` / `query` | Documented field names (surfaced to agents; not enforced client-side beyond validation). |
+
+**To support a newly published Instabox endpoint:** add one JSON entry → `pnpm typecheck` (the client's `call()`
+is generic) → redeploy the gateway. It is immediately listed by `instabox_list_endpoints` and callable through
+`instabox_api` (`{ id, pathParams, body, query, confirmDelete }`), with results redacted and an audit trail. The
+25 registered endpoints cover auth, org/templates/usage, machines (create, list, get, start/resume/suspend/stop,
+delete), exec, files, activity leases, snapshots, operations and pool-level helpers.
+
+| MCP tool | Scope | Purpose |
+|---|---|---|
+| `instabox_list_endpoints` | `workers:read` | The registry (method, path, body fields, docs URL) — agents read this before calling anything. |
+| `instabox_api` | admin | Call one registered endpoint by `id`; path params are validated, secrets never leave the gateway, every call is audited. |
+
 ## Flow when a job is queued
 
 ```text

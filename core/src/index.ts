@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export * from "./catalogue.ts";
 export * from "./profiles.ts";
 export * from "./timeline.ts";
 export * from "./errors.ts";

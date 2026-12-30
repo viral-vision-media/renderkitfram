@@ -1,317 +1,523 @@
-"""Procedural BGM composer — an original, deterministic score synthesized bar-by-bar (bounded
-memory, works for arbitrarily long timelines) at 48 kHz stereo.
+"""Procedural BGM composer v3 — a multi-track, multi-instrument score generated from the brief and
+synthesised bar-by-bar at 48 kHz stereo (bounded memory, works for arbitrarily long timelines).
 
-Musical structure
------------------
-* A chord progression in the requested key (minor/major) chosen by mood.
-* Layered voices whose presence depends on the mood: pad, sub bass, arpeggio/pluck, lead motif,
-  drums (kick / hat / clap), textural noise.
-* Per-scene intensity automation driven by scene `energy` so the music follows the edit.
-* Optional intro (pad swell only) and outro (mellow landing) sections.
+For every job the arrangement engine derives the mode, chord progression, song form (sections with energy
+arcs that follow the scene `energy`), the instrument line-up per role (keys, pad, arpeggio, bass, lead,
+counter-melody, drums, hand percussion, textures — 41 instruments + 36 percussion voices), melodic motifs,
+bass/arp patterns and drum grooves. Notes are humanised (micro-timing, velocity accents, swing), each track
+gets EQ/pan/reverb/delay sends, the master bus is glued and limited. Everything is deterministic per seed and
+can be steered through the manifest (`audio.bgm`: instruments per role, mode, progression, drum style, density).
 """
 from __future__ import annotations
 
 import math
-from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, sosfilt
+from scipy.signal import butter, sosfilt, sosfilt_zi
 
 from .. import SAMPLE_RATE as SR
 from ..manifest import ProductionManifest
+from . import arrangement as A
+from . import drums as D
+from . import dsp
+from . import instruments as I
 
-MOODS: tuple[str, ...] = (
-    "cinematic_ambient", "electronic_pulse", "corporate_clean", "warm_inspirational", "dark_tension",
-    "playful_tech", "lofi_study", "epic_trailer",
-)
+MOODS: tuple[str, ...] = tuple(A.MOODS.keys())
+# kept for the SuperCollider / Csound / FAUST adapters (score builders)
+def _adapter_style(mood: str) -> dict:
+    """Compact style descriptor for the SuperCollider / Csound / FAUST adapters (derived from the arrangement mood)."""
+    d = A.MOODS.get(mood) or A.MOODS["cinematic_ambient"]
+    roles = d.get("instruments", {}) or {}
+    dens = float(d.get("density", 0.6))
+    return {"mode": d["modes"][0], "div": 8, "lowpass": 12000, "bass": 1.0 if roles.get("bass") else 0.4,
+            "drums": dens if d.get("drums") else 0.0, "arp": 0.7 if roles.get("arp") else 0.0, "hat": dens, "density": dens}
 
-NOTE_HZ = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
+
+MOOD_STYLE = {m: _adapter_style(m) for m in A.MOODS}
+PROGRESSIONS = {"minor": [(0, 3, 7, 10), (-4, 0, 3, 7), (-2, 2, 5, 10), (-5, -2, 2, 5)], "major": [(0, 4, 7, 11), (-3, 2, 4, 9), (-5, 0, 4, 7), (-7, -3, 0, 4)], "modal": [(0, 3, 7, 10), (3, 7, 10, 14), (-2, 2, 5, 10), (0, 3, 7, 12)]}
+SUSTAINED = {"string_ensemble", "solo_violin", "cello", "choir_aah", "analog_pad", "soft_pad", "strings_synth", "organ", "flute", "pan_flute", "clarinet", "brass_section", "french_horn", "trumpet", "drone", "air_texture", "shimmer", "warm_sine_keys", "synth_keys"}
+DUCKABLE = {"pad", "keys", "arp", "bass", "texture"}  # pumped by the kick in electronic styles
+FILL_VOICES = {"snare", "snare_soft", "tom_hi", "tom_mid", "tom_low", "taiko", "timpani"}
+BASS_FLOOR = 28  # E1
 
 
 def resolve_mood(mood: str) -> str:
-    return mood if mood in MOODS else "cinematic_ambient"
+    return mood if mood in A.MOODS else "cinematic_ambient"
 
 
 def root_hz(key: str) -> float:
-    key = (key or "Emin").strip()
-    minor = key.lower().endswith("min") or key.lower().endswith("m")
-    name = key[:-3] if key.lower().endswith("min") else key[:-1] if key.lower().endswith("maj") else key[:-1] if key.lower().endswith("m") else key
-    name = name[0].upper() + name[1:]
-    semis = NOTE_HZ.get(name, 4)
-    return 440.0 * 2 ** ((semis - 9) / 12) / 2  # one octave below A4-region for a deep root (~C3)
+    pc, _ = A.parse_key(key)
+    return 440.0 * 2 ** ((pc - 9) / 12) / 2  # one octave below A4-region for a deep root (~C3)
 
 
-# (semitone offsets from root) progressions — chords as tuples of scale degrees in semitones
-PROGRESSIONS: dict[str, list[tuple[int, ...]]] = {
-    "minor": [(0, 3, 7, 10), (-4, 0, 3, 7), (-2, 2, 5, 10), (-5, -2, 2, 5), (0, 3, 7, 12), (3, 7, 10, 14), (-4, 0, 3, 8), (-2, 2, 5, 7)],
-    "major": [(0, 4, 7, 11), (-3, 2, 4, 9), (-5, 0, 4, 7), (-7, -3, 0, 4), (0, 4, 7, 12), (-3, 2, 4, 7), (-5, 0, 4, 9), (-7, -3, 0, 4)],
-    "modal": [(0, 3, 7, 10), (3, 7, 10, 14), (-2, 2, 5, 10), (0, 3, 7, 12)],
-}
-MOOD_STYLE: dict[str, dict] = {
-    "cinematic_ambient": {"mode": "modal", "pad": 1.0, "bass": 0.7, "arp": 0.35, "lead": 0.3, "drums": 0.0, "hat": 0.0, "texture": 0.6, "lowpass": 4200, "div": 4},
-    "electronic_pulse": {"mode": "minor", "pad": 0.55, "bass": 0.9, "arp": 0.8, "lead": 0.45, "drums": 0.8, "hat": 0.5, "texture": 0.25, "lowpass": 9000, "div": 8},
-    "corporate_clean": {"mode": "major", "pad": 0.7, "bass": 0.75, "arp": 0.6, "lead": 0.5, "drums": 0.45, "hat": 0.35, "texture": 0.15, "lowpass": 8000, "div": 8},
-    "warm_inspirational": {"mode": "major", "pad": 0.9, "bass": 0.6, "arp": 0.45, "lead": 0.6, "drums": 0.3, "hat": 0.2, "texture": 0.2, "lowpass": 7000, "div": 4},
-    "dark_tension": {"mode": "minor", "pad": 1.0, "bass": 0.9, "arp": 0.3, "lead": 0.2, "drums": 0.25, "hat": 0.15, "texture": 0.7, "lowpass": 3200, "div": 4},
-    "playful_tech": {"mode": "major", "pad": 0.5, "bass": 0.7, "arp": 0.9, "lead": 0.65, "drums": 0.5, "hat": 0.55, "texture": 0.1, "lowpass": 11000, "div": 16},
-    "lofi_study": {"mode": "major", "pad": 0.85, "bass": 0.6, "arp": 0.4, "lead": 0.35, "drums": 0.4, "hat": 0.3, "texture": 0.35, "lowpass": 3600, "div": 8},
-    "epic_trailer": {"mode": "minor", "pad": 1.0, "bass": 1.0, "arp": 0.5, "lead": 0.55, "drums": 0.9, "hat": 0.3, "texture": 0.6, "lowpass": 6500, "div": 8},
-}
+def _lin(db: float) -> float:
+    return 10 ** (db / 20)
 
 
-def _lowpass(x: np.ndarray, cutoff: float) -> np.ndarray:
-    sos = butter(2, min(cutoff, SR * 0.45) / (SR * 0.5), btype="low", output="sos")
-    return sosfilt(sos, x, axis=0)
+def _bucket(dur: float) -> float:
+    for b in (0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0):
+        if dur <= b:
+            return b
+    return dur
 
 
-def _highpass(x: np.ndarray, cutoff: float) -> np.ndarray:
-    sos = butter(2, max(20.0, cutoff) / (SR * 0.5), btype="high", output="sos")
-    return sosfilt(sos, x, axis=0)
+# ---------------------------------------------------------------- block FX
+class _BlockFx:
+    """Per-block processing: convolution reverb and feedback delay whose tails carry across blocks."""
+
+    def __init__(self, arr: A.Arrangement, seed: int, block_samples: int):
+        rng = np.random.default_rng(seed ^ 0x5A17)
+        self.block = block_samples
+        self.ir = dsp.make_ir(arr.reverb_s, predelay_ms=14.0 + 6 * (arr.reverb_s > 2.5), brightness_hz=7000 if arr.reverb_s < 2 else 5200, rng=rng)
+        self.rev_tail = np.zeros((self.ir.shape[0] - 1, 2), dtype=np.float32)
+        self.delay_s = 60.0 / arr.bpm * (0.75 if arr.pump else 1.5)  # dotted-8th for electronic, dotted-quarter otherwise
+        self.carry_len = int(2.5 * SR)
+        self.del_carry = np.zeros((self.carry_len, 2), dtype=np.float32)
+        self.pump_tau = 60.0 / arr.bpm * 0.45
+
+    def process(self, dry: np.ndarray, rev_send: np.ndarray, del_send: np.ndarray) -> np.ndarray:
+        rev_out = np.empty_like(rev_send)
+        tail_in = self.rev_tail.shape[0]
+        for ch in range(2):
+            y = dsp.convolve(rev_send[:, ch].astype(np.float64), self.ir[:, ch], trim=False).astype(np.float32)
+            y[:tail_in] += self.rev_tail[:, ch]
+            rev_out[:, ch] = y[: self.block]
+            self.rev_tail[:, ch] = y[self.block : self.block + tail_in]
+        del_out = np.empty_like(del_send)
+        for ch in range(2):
+            joined = np.concatenate([self.del_carry[:, ch], del_send[:, ch]])
+            y = dsp.echo(joined, self.delay_s, 0.32)
+            y = y[: self.carry_len + self.block + self.carry_len]
+            del_out[:, ch] = y[self.carry_len : self.carry_len + self.block]
+            tail = y[self.carry_len + self.block :]
+            pad = np.zeros(self.carry_len, dtype=np.float32)
+            take = min(len(tail), self.carry_len)
+            pad[:take] = tail[:take]
+            self.del_carry[:, ch] = pad
+        pingpong = 0.5 * del_out + 0.5 * del_out[:, ::-1]  # echoes alternate sides
+        return (dry + dsp.widen(rev_out, 1.25) * 0.9 + pingpong * 0.8).astype(np.float32)
 
 
-def _scene_gain_curve(manifest: ProductionManifest, n_samples: int, bars: int, bar_sec: float) -> np.ndarray:
-    spf = manifest.samples_per_frame
-    curve = np.ones(bars, dtype=np.float32)
-    extra = manifest.audio.bgm.intensityCurve
-    for b in range(bars):
-        mid_frame = int((b + 0.5) * bar_sec * manifest.fps)
-        sc = manifest.scene_at(min(mid_frame, manifest.totalFrames - 1))
-        e = float(sc.energy)
-        if extra and sc.index < len(extra):
-            e = float(np.clip(e * float(extra[sc.index]), 0.0, 1.5))
-        curve[b] = 0.72 + 0.45 * e
-    return curve
+def _pump_env(n: int, kick_times: list[float], tau: float, depth: float) -> np.ndarray:
+    env = np.ones(n, dtype=np.float32)
+    span = int(tau * SR * 5)
+    for t in kick_times:
+        s = max(0, int(t * SR))
+        if s >= n:
+            continue
+        length = min(n - s, span)
+        env[s : s + length] -= depth * np.exp(-np.arange(length) / (tau * SR))
+    return np.clip(env, 0.25, 1.0)
 
 
-def compose_bgm(manifest: ProductionManifest, out_path: Path, *, seed: int | None = None) -> dict:
+def _riser(n: int, rng: np.random.Generator) -> np.ndarray:
+    """Section-transition riser: noise bands cross-fading upward plus a rising sine."""
+    t = np.arange(n) / SR
+    dur = n / SR
+    env = (t / dur) ** 2
+    noise = dsp.noise(n, rng)
+    low = dsp.bandpass(noise, 200.0, 600.0) * np.clip(1 - t / dur * 2, 0, 1)
+    mid = dsp.bandpass(noise, 800.0, 2500.0)
+    high = dsp.bandpass(noise, 2500.0, 9000.0) * np.clip(t / dur * 1.5, 0, 1)
+    y = (low + mid + high) * env + 0.3 * np.sin(2 * np.pi * np.cumsum(np.geomspace(110, 880, n)) / SR) * env
+    return dsp.fade_edges(y.astype(np.float32), 5.0, 2.0)
+
+
+def _frame_rms(chunk: np.ndarray, fps: int) -> list[float]:
+    spf = SR / fps
+    n = int(len(chunk) // spf)
+    if n <= 0:
+        return []
+    m = chunk[: int(n * spf)].reshape(n, int(spf), 2)
+    return [float(v) for v in np.sqrt(np.mean(m**2, axis=(1, 2)))]
+
+
+# ---------------------------------------------------------------- note placement
+def _human_offset(ms: float, rng: np.random.Generator, humanize: bool, swing: float, step: int, beat_sec: float) -> float:
+    off = float(rng.normal(0, ms / 1000.0)) if humanize and ms else 0.0
+    if swing and step % 4 == 2:  # off-beat 8th in a 16-step grid
+        off += swing * 0.17 * beat_sec
+    return off
+
+
+def _add(buf, note, start, gain, pan=0.0, rev=None, rev_amt=0.0, dly=None, dly_amt=0.0) -> None:
+    n = len(note)
+    if start >= buf.shape[0]:
+        return
+    end = min(buf.shape[0], start + n)
+    if start < 0:
+        note = note[-start:]
+        start = 0
+        end = min(buf.shape[0], start + len(note))
+    seg = note[: end - start]
+    if seg.ndim == 1:
+        seg = dsp.stereo(seg, pan)
+    g = gain * seg
+    buf[start:end] += g
+    if rev is not None and rev_amt:
+        rev[start:end] += g * rev_amt
+    if dly is not None and dly_amt:
+        dly[start:end] += g * dly_amt
+
+
+def _note(inst: str, midi: int, dur: float, vel: float, seed: int) -> tuple[np.ndarray, float]:
+    dq = _bucket(dur)
+    note = I.play(inst, midi, dq, vel, seed, cache=dq <= 4.0)
+    return note, I.instrument_gain(inst)
+
+
+def _chord_tones(chord: A.Chord, arr: A.Arrangement, octave: int = 0) -> list[int]:
+    return [int(arr.tonic + t + 12 * octave) for t in chord.tones]
+
+
+def _place_chord(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, energy, rng, humanize, pan, *, sustained=False, rhythm=None, gate=1.0) -> None:
+    tones = _chord_tones(chord, arr, 0)
+    root = tones[0]
+    voicing = tones[:3] + ([tones[3]] if len(tones) > 3 and rng.random() < 0.6 else [])
+    g = _lin(track.gain_db) * gate
+    if sustained:
+        start = bar_offset + int(_human_offset(arr.humanize_ms, rng, humanize, 0, 0, bar_sec / 4) * SR)
+        vel = 0.55 + 0.25 * energy
+        for v in voicing:
+            note, ng = _note(inst, v, bar_sec * (0.95 if inst in SUSTAINED else 0.85), vel, arr.seed)
+            _add(buf, note, start, g * ng, track.pan + (v - root) / 36, rev, track.reverb, dly, track.delay)
+        return
+    for step, length in rhythm or [(0, 4), (4, 4), (8, 4), (12, 4)]:
+        off = _human_offset(arr.humanize_ms, rng, humanize, arr.swing, step, bar_sec / 4)
+        start = bar_offset + int(step / 16 * bar_sec * SR + off * SR)
+        vel = (0.62 + 0.18 * (step % 8 == 0) + float(rng.uniform(-0.05, 0.05))) * (0.75 + 0.25 * energy)
+        sel = voicing if rng.random() < 0.85 else voicing[:2]
+        for v in sel:
+            note, ng = _note(inst, v, length / 16 * bar_sec * 0.9, vel, arr.seed)
+            _add(buf, note, start, g * ng, track.pan + (v - root) / 36, rev, track.reverb, dly, track.delay)
+
+
+def _keys_rhythm(rng: np.random.Generator, density: float) -> list[tuple[int, int]]:
+    r = rng.random()
+    if density < 0.5:
+        return [(0, 8), (8, 8)] if r < 0.6 else [(0, 16)]
+    if r < 0.5:
+        return [(0, 4), (6, 2), (8, 8)]
+    if r < 0.75:
+        return [(0, 3), (3, 3), (6, 2), (8, 4), (12, 4)]
+    return [(0, 2), (2, 2), (4, 4), (8, 2), (10, 2), (12, 4)]
+
+
+def _place_arp(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, energy, rng, humanize, pan, *, gate=1.0) -> None:
+    tones = _chord_tones(chord, arr, 0)
+    seq = [tones[p % len(tones)] for p in arr.arp_pattern]
+    rate = 16 if (arr.arp_rate == 16 and energy > 0.65) else 8
+    step_sec = bar_sec / rate
+    g = _lin(track.gain_db) * gate
+    pidx = int(rng.integers(0, max(1, len(seq))))
+    for s in range(rate):
+        if energy < 0.5 and s % 2 == 1 and rng.random() < 0.5:
+            continue
+        off = _human_offset(arr.humanize_ms, rng, humanize, arr.swing, s * (16 // rate), bar_sec / 4)
+        start = bar_offset + int(s * step_sec * SR + off * SR)
+        v = seq[pidx % len(seq)] + track.octaves
+        pidx += 1
+        vel = (0.55 + 0.25 * (s % 4 == 0) + 0.1 * (s == rate - 1)) * (0.7 + 0.3 * energy)
+        note, ng = _note(inst, v, step_sec * 0.9, vel, arr.seed)
+        _add(buf, note, start, g * ng, pan + (0.3 if s % 2 else -0.3), rev, track.reverb, dly, track.delay)
+
+
+def _place_bass(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, energy, rng, humanize, pan, *, chord_seq, bar: int, gate=1.0) -> None:
+    root = arr.tonic + chord.root - 12
+    while root < BASS_FLOOR:
+        root += 12
+    beat = bar_sec / 4
+    evs: list[tuple[float, int, float, float]] = []
+    style = arr.bass_style
+    if style == "sustained":
+        evs = [(0.0, root, bar_sec * 0.95, 0.7)]
+    elif style == "root_pulse":
+        evs = [(k * beat, root, beat * 0.8, 0.75 + 0.15 * (k % 2 == 0)) for k in range(4)]
+    elif style == "root_eighths":
+        evs = [(k * beat / 2, root + (12 if k % 2 == 1 and rng.random() < 0.5 else 0), beat / 2 * 0.85, 0.7 + 0.15 * (k % 2 == 0)) for k in range(8)]
+    elif style == "octave_bounce":
+        evs = [(k * beat / 2, root + (12 if k % 2 else 0), beat / 2 * 0.8, 0.8 if k % 2 == 0 else 0.6) for k in range(8)]
+    elif style == "walking":
+        tones = _chord_tones(chord, arr, 0)
+        nxt = chord_seq[(bar + 1) % len(chord_seq)]
+        line = [root, tones[1] - 12, tones[2] - 12, arr.tonic + nxt.root - 12 + (-1 if rng.random() < 0.5 else 1)]
+        evs = [(k * beat, max(BASS_FLOOR, line[k]), beat * 0.9, 0.65 + 0.15 * (k % 2 == 0)) for k in range(4)]
+    else:  # root_syncopated
+        grid = [0, 3, 6, 10, 12, 14] if rng.random() < 0.6 else [0, 6, 8, 11]
+        for i, s in enumerate(grid):
+            nxt = (grid[i + 1] if i + 1 < len(grid) else 16) - s
+            evs.append((s / 16 * bar_sec, root + (12 if s in (6, 14) and rng.random() < 0.4 else 0), nxt / 16 * bar_sec * 0.85, 0.8 if s in (0, 8) else 0.6))
+    g = _lin(track.gain_db) * gate
+    for t, midi, dur, vel in evs:
+        off = _human_offset(arr.humanize_ms, rng, humanize, arr.swing, int(t / beat * 4), beat)
+        note, ng = _note(inst, midi, dur, vel * (0.8 + 0.2 * energy), arr.seed)
+        _add(buf, note, bar_offset + int(t * SR + off * SR), g * ng, pan, rev, track.reverb, dly, track.delay)
+
+
+def _place_melody(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, energy, rng, humanize, pan, *, phrases, bar_in_phrase, register, section_name, gate=1.0, sparse=False) -> None:
+    """Melodic phrases in scale degrees; strong beats lean on chord tones; the motif lifts in climax sections."""
+    if not phrases:
+        return
+    phrase = phrases[int(rng.integers(0, len(phrases))) % len(phrases)]
+    bar_notes = [n for n in phrase if (n[0] // 16) == bar_in_phrase] or phrase
+    if sparse and len(bar_notes) > 3 and rng.random() < 0.5:
+        bar_notes = bar_notes[::2]
+    tones = set(_chord_tones(chord, arr, 1))
+    lift = 1 if section_name in ("a2", "b2") else 0
+    g = _lin(track.gain_db) * gate
+    for step, degree, length, vel in bar_notes:
+        s = step % 16
+        midi = arr.tonic + 12 + A.degree_to_semitone(arr.scale, degree + lift) + track.octaves
+        while midi < register - 7:
+            midi += 12
+        while midi > register + 9:
+            midi -= 12
+        if s % 8 == 0 and (midi - arr.tonic) % 12 not in tones:
+            cands = sorted(_chord_tones(chord, arr, 1), key=lambda t: abs(t - midi))
+            if cands and abs(cands[0] - midi) <= 3:
+                midi = cands[0]
+        off = _human_offset(arr.humanize_ms, rng, humanize, arr.swing, s, bar_sec / 4)
+        start = bar_offset + int(s / 16 * bar_sec * SR + off * SR)
+        dur = length / 16 * bar_sec * (0.95 if inst in SUSTAINED else 0.9)
+        v = vel * (0.75 + 0.25 * energy) * (1.0 + 0.08 * (s in (0, 8)))
+        note, ng = _note(inst, midi, dur, v, arr.seed)
+        _add(buf, note, start, g * ng, pan + float(rng.uniform(-0.04, 0.04)), rev, track.reverb, dly, track.delay)
+
+
+def _place_texture(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, energy, pan, *, gate=1.0) -> None:
+    midi = int(arr.tonic + chord.root + 12)
+    note, ng = _note(inst, midi, bar_sec * 0.98, 0.5 + 0.2 * energy, arr.seed)
+    _add(buf, note, bar_offset, _lin(track.gain_db) * ng * gate, pan, rev, track.reverb, dly, track.delay)
+
+
+def _place_drums(buf, rev, dly, arr, bar_offset, bar_sec, energy, rng, humanize, kick_times, *, fill=False) -> None:
+    beat = bar_sec / 4
+    for track in arr.drums:
+        if not track.role.startswith("drums:"):
+            continue
+        voice = track.instrument
+        if voice in ("crash",):
+            continue
+        base = A.drum_hits_for(arr.drum_style, voice)
+        if not base:
+            continue
+        hits = list(base)
+        if fill and voice in FILL_VOICES:
+            hits = sorted(set(base) | {10, 12, 13, 14, 15})  # roll into the next section
+        if voice == "hat_closed" and energy < 0.45 and arr.drum_style in ("four_on_floor", "trap", "rock"):
+            hits = base[::2]
+        for step in hits:
+            off = _human_offset(arr.humanize_ms * 0.6, rng, humanize, arr.swing, step, beat)
+            start = bar_offset + int(step / 16 * bar_sec * SR + off * SR)
+            vel = (0.5 + 0.4 * (step % 8 == 0)) * (0.65 + 0.35 * energy) * float(rng.uniform(0.9, 1.05))
+            if step in (4, 12) and voice in ("snare", "snare_soft", "clap"):
+                vel = 0.85 * (0.7 + 0.3 * energy)
+            if voice in ("kick", "kick_soft", "kick_808"):
+                kick_times.append(start / SR)
+            hit = D.hit(voice, min(1.0, vel), arr.seed + step)
+            _add(buf, hit, start, _lin(track.gain_db), track.pan, rev, track.reverb)
+
+
+def _place_perc(buf, rev, dly, arr, bar_offset, bar_sec, energy, rng) -> None:
+    beat = bar_sec / 4
+    for track in arr.drums:
+        if not track.role.startswith("perc:"):
+            continue
+        voice = track.instrument
+        grid = [0, 4, 8, 12] if voice in ("woodblock", "snap", "rimshot", "cabasa", "guiro") else [2, 6, 10, 14]
+        if energy > 0.65 and rng.random() < 0.5:
+            grid = [0, 2, 4, 6, 8, 10, 12, 14]
+        for s in grid:
+            if rng.random() > 0.35 + 0.65 * energy:
+                continue
+            off = _human_offset(arr.humanize_ms * 0.8, rng, True, arr.swing, s, beat)
+            start = bar_offset + int(s / 16 * bar_sec * SR + off * SR)
+            hit = D.hit(voice, float(rng.uniform(0.5, 0.8)) * (0.6 + 0.4 * energy), arr.seed + s)
+            _add(buf, hit, start, _lin(track.gain_db), track.pan, rev, track.reverb)
+
+
+# ---------------------------------------------------------------- composer
+def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = None, progress=None) -> dict:  # noqa: ANN001
     """Render the BGM stem to `out_path` (float32 WAV, 48 kHz stereo, exactly totalAudioSamples)."""
     bgm = manifest.audio.bgm
     n_samples = manifest.totalFrames * manifest.samples_per_frame
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if not bgm.enabled:
-        sf.write(out_path, np.zeros((n_samples, 2), dtype=np.float32), SR)
-        return {"enabled": False, "samples": n_samples}
+        sf.write(str(out_path), np.zeros((n_samples, 2), dtype=np.float32), SR)
+        return {"enabled": False, "samples": n_samples, "source": "procedural"}
 
     mood = resolve_mood(bgm.mood)
-    st = MOOD_STYLE[mood]
-    root = root_hz(bgm.key)
-    minor = bgm.key.lower().endswith("min") or bgm.key.lower().endswith("m")
-    prog = PROGRESSIONS[st["mode"]] if st["mode"] != "major" or not minor else PROGRESSIONS["major"]
-    if st["mode"] == "major" and minor:
-        prog = PROGRESSIONS["minor"]
+    seconds = n_samples / SR
     bpm = int(bgm.bpm)
-    beat_sec = 60.0 / bpm
-    bar_sec = beat_sec * 4
-    n_bars = max(1, math.ceil(n_samples / SR / bar_sec))
-    rng = np.random.default_rng(seed if seed is not None else (bpm * 131 + int(root * 10) + len(bgm.key)) % 2**31)
-    gain_curve = _scene_gain_curve(manifest, n_samples, n_bars, bar_sec)
-    intro_s = int(bgm.introSeconds * SR)
-    outro_s = int(bgm.outroSeconds * SR)
-    ovl = int(0.06 * SR)
-    div = st["div"]
-    step_sec = bar_sec / div  # note grid
-    motif_seed = int(rng.integers(0, 2**31))
+    bar_sec = 60.0 / bpm * 4
+    energies = [float(sc.energy) for sc in manifest.scenes] or [0.75]
+    starts = [sc.startFrame / manifest.fps / bar_sec for sc in manifest.scenes] or [0.0]
+    seed = int(seed if seed is not None else (bpm * 131 + int(root_hz(bgm.key) * 10) + len(bgm.key) + manifest.totalFrames) % 2**31)
+    override: dict = {}
+    for key in ("mode", "progression", "drumStyle", "bassStyle", "density", "leadRegister"):
+        val = getattr(bgm, key, None)
+        if val:
+            override[key] = val
+    if getattr(bgm, "instruments", None):
+        override["instruments"] = {k: v for k, v in bgm.instruments.items() if v}
+    arr = A.plan_arrangement(mood, seconds, bgm.key, bpm, seed, scene_energy=energies, scene_bars=starts, override=override)
+    for xt in getattr(bgm, "tracks", None) or []:
+        inst = xt.get("instrument") if isinstance(xt, dict) else xt.instrument
+        if inst in I.INSTRUMENTS:
+            opt = (lambda k, d: xt.get(k, d)) if isinstance(xt, dict) else (lambda k, d: getattr(xt, k, d))
+            arr.tracks.append(A.TrackSpec("extra", inst, float(opt("gainDb", -12)), float(opt("pan", 0.0)), 0.3, 0.0, octaves=int(opt("octaves", 0))))
+    n_bars = arr.total_bars
+    bar_n = int(round(bar_sec * SR))
+    bars_per_block = max(1, round(16.0 / bar_sec))
+    block_n = bar_n * bars_per_block
+    tail_n = int(5.0 * SR)
+    fx = _BlockFx(arr, seed, block_n + tail_n)
+    humanize = bool(getattr(bgm, "humanize", True))
 
-    with sf.SoundFile(str(out_path), "w", samplerate=SR, channels=2, subtype="FLOAT") as w:
-        pending = np.zeros((ovl * 2, 2), dtype=np.float64)
-        written = 0
-        for b in range(n_bars):
-            s = int(round(b * bar_sec * SR))
-            L = min(n_samples - s, int(round(bar_sec * SR)))
-            if L <= 0:
-                break
-            chord = prog[b % len(prog)]
-            g = float(gain_curve[b])
-            # intro/outro shaping: intro pad-only swell, outro mellow
-            bar_start_sec = b * bar_sec
-            in_intro = intro_s > 0 and s + L < intro_s + int(bar_sec * SR) and s < intro_s
-            in_outro = outro_s > 0 and s + L > n_samples - outro_s
-            layer_gain = lambda name, base: base * (0.0 if (in_intro and name != "pad" and name != "texture") else (0.35 if (in_outro and name in ("drums", "hat", "arp")) else 1.0))  # noqa: E731
-            block = np.zeros((L + 2 * ovl, 2), dtype=np.float64)
-            lt_all = np.arange(L + 2 * ovl) / SR
-            # --- pad (overlapping trapezoid windows for seamless chord changes)
-            win = np.ones(L + 2 * ovl)
-            ramp = np.linspace(0, 1, ovl)
-            win[:ovl] = ramp
-            win[-ovl:] = ramp[::-1]
-            pad_l = np.zeros_like(lt_all)
-            pad_r = np.zeros_like(lt_all)
-            for j, semi in enumerate(chord):
-                f = root * 2 ** (semi / 12) * (2 if j == 3 else 1)
-                det = 1 + (0.0022 if j % 2 == 0 else -0.0022)
-                vib = 1 + 0.0015 * np.sin(2 * np.pi * 0.18 * lt_all + j)
-                pad_l += np.sin(2 * np.pi * f * vib * lt_all) * 0.22
-                pad_r += np.sin(2 * np.pi * f * det * vib * lt_all + 0.4 * j) * 0.22
-            pad = np.stack([pad_l, pad_r], axis=1) * win[:, None]
-            pad = _lowpass(pad, 5200 if mood != "dark_tension" else 2400)
-            block += pad * st["pad"] * layer_gain("pad", 1.0)
-            # --- sub bass
-            if st["bass"] > 0:
-                bass = np.zeros_like(lt_all)
-                bass_hits = [0.0, 2 * beat_sec] if mood in ("cinematic_ambient", "warm_inspirational", "lofi_study") else [i * beat_sec for i in range(4)] if st["drums"] >= 0.7 else [0.0, 1.5 * beat_sec, 2 * beat_sec]
-                for hit in bass_hits:
-                    start = int(hit * SR) + ovl
-                    length = min(int(beat_sec * 0.95 * SR), L + 2 * ovl - start)
-                    if length <= 0:
-                        continue
-                    tb = np.arange(length) / SR
-                    fb = root * 2 ** (chord[0] / 12) * 0.5
-                    note = np.sin(2 * np.pi * fb * tb) * np.exp(-tb * (2.2 if st["drums"] < 0.5 else 6.0)) * (1 - np.exp(-tb * 400)) * 0.5
-                    bass[start : start + length] += note
-                block += _pan(bass, 0.0) * st["bass"] * layer_gain("bass", 1.0)
-            # --- arpeggio / pluck
-            if st["arp"] > 0:
-                arp = np.zeros((L + 2 * ovl, 2))
-                notes_per_bar = div if div >= 8 else 4
-                for k in range(notes_per_bar):
-                    start = int(k * step_sec * SR) + ovl
-                    if (b * notes_per_bar + k) % 7 == 6 and mood in ("cinematic_ambient", "lofi_study", "warm_inspirational"):
-                        continue  # sparse rests
-                    length = min(int(step_sec * 0.9 * SR), L + 2 * ovl - start)
-                    if length <= 0:
-                        continue
-                    ta = np.arange(length) / SR
-                    semi = chord[(k + b) % len(chord)] + (12 if k % 2 else 0)
-                    f = root * 2 ** (semi / 12) * 2
-                    pluck = (np.sin(2 * np.pi * f * ta) + 0.25 * np.sin(4 * np.pi * f * ta)) * np.exp(-ta * (9.0 if mood in ("electronic_pulse", "playful_tech") else 4.5))
-                    panp = 0.35 + 0.3 * math.sin((b * notes_per_bar + k) * 0.9)
-                    arp[start : start + length] += _pan(pluck * 0.2, panp)
-                block += arp * st["arp"] * layer_gain("arp", 1.0)
-            # --- lead motif (deterministic)
-            if st["lead"] > 0:
-                lead = np.zeros((L + 2 * ovl, 2))
-                r = np.random.default_rng(motif_seed + b)
-                scale = [0, 2 if not minor else 3, 4 if not minor else 5, 7, 9 if not minor else 8, 11 if not minor else 10, 12]
-                for k in range(4):
-                    if r.uniform() < 0.45:
-                        continue
-                    start = int(k * beat_sec * SR) + ovl
-                    length = min(int(beat_sec * 1.8 * SR), L + 2 * ovl - start)
-                    if length <= 0:
-                        continue
-                    tl = np.arange(length) / SR
-                    f = root * 2 ** ((scale[int(r.integers(0, len(scale)))] + 12) / 12)
-                    note = (np.sin(2 * np.pi * f * tl) + 0.3 * np.sin(2 * np.pi * 2 * f * tl)) * _env(tl, 0.02, 0.6) * 0.22
-                    lead[start : start + length] += _pan(note, -0.2 + 0.4 * r.uniform())
-                block += _lowpass(lead, 6000) * st["lead"] * layer_gain("lead", 1.0)
-            # --- drums
-            if st["drums"] > 0:
-                drums = np.zeros((L + 2 * ovl, 2))
-                kicks = range(4) if st["drums"] >= 0.7 else [0, 2]
-                for i in kicks:
-                    start = int(i * beat_sec * SR) + ovl
-                    length = min(int(0.22 * SR), L + 2 * ovl - start)
-                    if length <= 0:
-                        continue
-                    tk = np.arange(length) / SR
-                    fs = 46 + 110 * np.exp(-tk * 26)
-                    kick = np.sin(2 * np.pi * np.cumsum(fs) / SR) * np.exp(-tk * 15)
-                    drums[start : start + length, 0] += kick
-                    drums[start : start + length, 1] += kick
-                for i in (1, 3):
-                    start = int(i * beat_sec * SR) + ovl
-                    length = min(int(0.16 * SR), L + 2 * ovl - start)
-                    if length <= 0:
-                        continue
-                    tc = np.arange(length) / SR
-                    clap = _bandpass(_noise(length, r), 900, 5200) * np.exp(-tc * 24) * 0.35
-                    drums[start : start + length, 0] += clap
-                    drums[start : start + length, 1] += np.roll(clap, 97) * 0.8
-                block += drums * st["drums"] * layer_gain("drums", 1.0) * g
-            if st["hat"] > 0:
-                hat = np.zeros((L + 2 * ovl, 2))
-                for k in range(8):
-                    if k % 2 == 0 and st["hat"] < 0.45:
-                        continue
-                    start = int(k * beat_sec * 0.5 * SR) + ovl
-                    length = min(int(0.05 * SR), L + 2 * ovl - start)
-                    if length <= 0:
-                        continue
-                    th = np.arange(length) / SR
-                    h = _highpass(_noise(length, r), 7000) * np.exp(-th * 90) * 0.16
-                    hat[start : start + length, 0] += h * (1.0 if k % 2 else 0.7)
-                    hat[start : start + length, 1] += h * (0.7 if k % 2 else 1.0)
-                block += hat * st["hat"] * layer_gain("hat", 1.0) * g
-            # --- texture (slow filtered noise bed / "air")
-            if st["texture"] > 0:
-                tex = _lowpass(_noise(L + 2 * ovl, r, (L + 2 * ovl, 2)), 1400) * 0.08
-                swirl = 0.6 + 0.4 * np.sin(2 * np.pi * 0.05 * lt_all + b * 0.3)
-                block += tex * swirl[:, None] * st["texture"] * layer_gain("texture", 1.0)
-            # --- bar gain (pad/bass/arp/lead follow the scene energy; global level)
-            block *= g * (0.95 if in_outro else 1.0)
-            if in_intro:
-                k = (s + L) / max(intro_s, 1)
-                block *= 0.35 + 0.65 * min(1.0, k)
-            # overlap-add: the block covers [s-ovl, s+L+ovl]; its head merges with the previous
-            # block's unwritten tail, we emit [s-ovl, s+L-ovl] and keep the last 2*ovl as pending.
-            merged = block
-            n = min(len(pending), len(merged))
-            merged[:n] += pending[:n]
-            out = merged[ovl:L] if b == 0 else merged[:L]  # bar 0 has no negative-time region
-            w.write(np.clip(out, -4, 4).astype(np.float32))
-            written += len(out)
-            pending = merged[L:].copy()
-        while written < n_samples and len(pending):
-            take = min(len(pending), n_samples - written)
-            w.write(np.clip(pending[:take], -4, 4).astype(np.float32))
-            pending = pending[take:]
-            written += take
-    info = sf.info(str(out_path))
-    if info.frames != n_samples:
-        data, _ = sf.read(str(out_path), always_2d=True)
-        if len(data) < n_samples:
-            data = np.pad(data, ((0, n_samples - len(data)), (0, 0)))
-        sf.write(out_path, data[:n_samples].astype(np.float32), SR)
-    _finish_level_and_fades(out_path, n_samples, bgm.volumeDb, bgm.fadeInSeconds, bgm.fadeOutSeconds, st["lowpass"])
-    return {"enabled": True, "mood": mood, "bpm": bpm, "key": bgm.key, "samples": n_samples, "bars": n_bars, "source": "procedural"}
-
-
-def _pan(mono: np.ndarray, pan: float) -> np.ndarray:
-    pan = float(np.clip(pan, -1, 1))
-    return np.stack([mono * math.sqrt(0.5 * (1 - pan)), mono * math.sqrt(0.5 * (1 + pan))], axis=1)
-
-
-def _bandpass(x: np.ndarray, lo: float, hi: float) -> np.ndarray:
-    return _highpass(_lowpass(x, hi), lo)
-
-
-def _noise(n: int, rng: np.random.Generator, shape: tuple[int, ...] | None = None) -> np.ndarray:
-    return rng.normal(0, 1, shape or (n,))
-
-
-def _env(t: np.ndarray, attack: float, decay: float) -> np.ndarray:
-    return (1 - np.exp(-t / max(attack, 1e-4))) * np.exp(-t / max(decay, 1e-4))
-
-
-def _finish_level_and_fades(path: Path, n_samples: int, volume_db: float, fade_in: float, fade_out: float, lowpass_hz: float) -> None:
-    """Peak-normalize, apply the mood lowpass (streamed, filter state carried across blocks), fades and
-    the configured volume — in 10 s blocks so long-form stays memory-bounded."""
+    written = 0
+    carry = np.zeros((tail_n, 2), dtype=np.float32)
+    envelope: list[float] = []
     peak = 0.0
-    for blk in sf.blocks(str(path), blocksize=SR * 10, dtype="float64"):
+    with sf.SoundFile(str(out_path), "w", samplerate=SR, channels=2, subtype="FLOAT") as w:
+        for block_start in range(0, n_bars, bars_per_block):
+            bars = range(block_start, min(n_bars, block_start + bars_per_block))
+            buf = np.zeros((block_n + tail_n, 2), dtype=np.float32)  # steady bus (lead, drums, fx)
+            duck = np.zeros_like(buf)  # pumpable bus (pad, keys, arp, bass, texture)
+            rev_send = np.zeros_like(buf)
+            del_send = np.zeros_like(buf)
+            kick_times: list[float] = []
+            for bi, b in enumerate(bars):
+                bar_offset = bi * bar_n
+                brng = np.random.default_rng((seed & 0xFFFF) * 131 + b * 977)
+                section = A.section_at(arr, b)
+                energy = arr.bar_energy[b] if b < len(arr.bar_energy) else 0.7
+                chord = arr.chords[b % len(arr.chords)]
+                in_intro = b < arr.intro_bars
+                in_outro = bool(arr.outro_bars) and b >= n_bars - arr.outro_bars
+                section_end = (b + 1 < n_bars) and (A.section_at(arr, b + 1).name != section.name)
+                energy = max(energy, 0.45) if b == 0 and n_bars <= 2 else energy  # tiny clips still sound full
+
+                for ti, track in enumerate(arr.tracks):
+                    role, inst = track.role, track.instrument
+                    target = duck if role in DUCKABLE else buf
+                    if in_intro and role not in ("pad", "texture", "keys"):
+                        continue
+                    if in_outro and role in ("arp", "counter", "lead"):
+                        continue
+                    trng = np.random.default_rng(seed ^ (b * 7919 + ti * 104729))
+                    pan = track.pan + float(trng.uniform(-0.03, 0.03))
+                    if role == "pad":
+                        _place_chord(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, sustained=True, gate=0.7 + 0.3 * energy)
+                    elif role == "keys":
+                        if section.name != "bridge" or trng.random() < 0.5:
+                            _place_chord(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, rhythm=_keys_rhythm(trng, arr.density * energy), gate=0.5 + 0.5 * energy)
+                    elif role == "arp":
+                        if energy > 0.42:
+                            _place_arp(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan)
+                    elif role == "bass":
+                        _place_bass(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, chord_seq=arr.chords, bar=b)
+                    elif role == "lead":
+                        if section.name not in ("intro", "outro"):
+                            _place_melody(buf, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, phrases=arr.phrases, bar_in_phrase=b % 2, register=arr.lead_register, section_name=section.name, gate=0.55 + 0.45 * energy)
+                    elif role == "counter":
+                        if energy > 0.55 and section.name not in ("intro", "outro"):
+                            _place_melody(buf, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, phrases=arr.counter_phrases, bar_in_phrase=(b + 1) % 2, register=arr.lead_register - 5, section_name=section.name, gate=0.8, sparse=True)
+                    elif role == "texture":
+                        _place_texture(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, pan, gate=0.8 + 0.2 * energy)
+                    else:
+                        _place_arp(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, max(energy, 0.6), trng, humanize, pan)
+
+                if not in_intro:
+                    _place_drums(buf, rev_send, del_send, arr, bar_offset, bar_sec, 0.35 if in_outro else energy, brng, humanize, kick_times, fill=section_end)
+                    if not in_outro:
+                        _place_perc(buf, rev_send, del_send, arr, bar_offset, bar_sec, energy, brng)
+
+                if section_end and section.name != "intro" and (arr.pump or mood in ("epic_trailer", "dark_tension", "warm_inspirational")):
+                    r = _riser(bar_n, brng) * (0.4 if arr.pump else 0.25)
+                    _add(buf, dsp.stereo(r), bar_offset, 1.0, rev=rev_send, rev_amt=0.3)
+                if section.start_bar == b and section.name != "intro" and b > 0:
+                    hit = D.hit("ride" if arr.drum_style in ("soft_kit", "jazz_brushes") else "crash", 0.75, seed + b)
+                    _add(buf, hit, bar_offset, _lin(-13.0), rev=rev_send, rev_amt=0.25)
+                if arr.pump and section.start_bar == b and b > 0 and section.name in ("b", "b2"):  # sub drop into the drop
+                    drop = D.hit("kick_808", 1.0, seed + 3 * b, tune_semitones=-5)
+                    _add(buf, drop, bar_offset, _lin(-9.0))
+
+            if arr.pump:
+                out = duck * _pump_env(duck.shape[0], kick_times, fx.pump_tau, 0.5)[:, None] + buf
+            else:
+                out = buf + duck
+            out = fx.process(out, rev_send, del_send)
+            out[:tail_n] += carry
+            n_out = min(block_n, n_samples - written)  # the rendered tail belongs to the next block
+            if n_out <= 0:
+                break
+            chunk = out[:n_out]
+            peak = max(peak, float(np.max(np.abs(chunk))))
+            w.write(chunk.astype(np.float32))
+            envelope.extend(_frame_rms(chunk, manifest.fps))
+            carry = out[n_out : n_out + tail_n].copy() if n_out + tail_n <= out.shape[0] else np.pad(out[n_out:], ((0, tail_n - (out.shape[0] - n_out)), (0, 0)))
+            written += n_out
+            if progress:
+                progress(written / n_samples)
+        if written < n_samples:
+            w.write(np.zeros((n_samples - written, 2), dtype=np.float32))
+    _finish_level_and_fades(out_path, n_samples, bgm.volumeDb, bgm.fadeInSeconds, bgm.fadeOutSeconds, retro=arr.retro)
+    used = sorted({t.instrument for t in arr.tracks} | {t.instrument for t in arr.drums})
+    return {
+        "enabled": True, "source": "procedural", "engine": "arrangement-v3", "mood": mood, "bpm": arr.bpm, "key": bgm.key, "mode": arr.mode,
+        "bars": n_bars, "sections": [{"name": s.name, "bars": s.bars, "energy": round(s.energy, 2)} for s in arr.sections],
+        "tracks": [{"role": t.role, "instrument": t.instrument, "gainDb": t.gain_db, "pan": round(t.pan, 2), "reverb": t.reverb} for t in arr.tracks],
+        "drums": [{"voice": t.instrument, "gainDb": t.gain_db} for t in arr.drums], "drumStyle": arr.drum_style, "bassStyle": arr.bass_style,
+        "instruments": used, "instrumentCount": len(used), "peakBeforeLevel": round(peak, 3), "samples": n_samples,
+        "beats": [round(i * bar_sec / 4, 4) for i in range(min(n_bars * 4, 20000))], "envelopeFrames": len(envelope),
+        "envelope": [round(float(v), 4) for v in envelope],
+    }
+
+
+def _finish_level_and_fades(path, n_samples: int, volume_db: float, fade_in: float, fade_out: float, *, retro: bool = False) -> None:
+    """Master bus: sub filter, vinyl hiss (lofi), glue compression, limiter, fades and the configured volume —
+    in 10 s blocks so long-form stays memory-bounded. Final pass rescales the processed mix to its true peak."""
+    peak = 0.0
+    for blk in sf.blocks(str(path), blocksize=SR * 10, dtype="float64", always_2d=True):
         peak = max(peak, float(np.max(np.abs(blk))))
-    gain = (0.5 / peak if peak > 1e-6 else 0.0) * (10 ** (volume_db / 20))
+    gain = _lin(volume_db) * _lin(-1.0) / (peak if peak > 1e-6 else 1.0)
     fi = min(n_samples // 2, int(fade_in * SR))
     fo = min(n_samples // 2, int(fade_out * SR))
-    zi = None
-    sos = None
-    if lowpass_hz < 10000:
-        from scipy.signal import sosfilt_zi
-        sos = butter(2, lowpass_hz / (SR * 0.5), btype="low", output="sos")
-        zi = np.repeat(sosfilt_zi(sos)[:, :, None], 2, axis=2)  # (sections, 2 states, 2 channels)
-    tmp = path.with_suffix(".lvl.wav")
+    sos_hp = butter(2, 32 / (SR * 0.5), btype="high", output="sos")
+    zi_hp = np.repeat(sosfilt_zi(sos_hp)[:, :, None], 2, axis=2)
+    sos_lp = butter(2, 4600 / (SR * 0.5), btype="low", output="sos") if retro else None
+    zi_lp = np.repeat(sosfilt_zi(sos_lp)[:, :, None], 2, axis=2) if sos_lp is not None else None
+    tmp = path.with_suffix(".proc.wav")
+    final = path.with_suffix(".lvl.wav")
+    vinyl = np.random.default_rng(11)
+
+    def shaped(blk: np.ndarray, pos: int) -> np.ndarray:
+        idx = np.arange(pos, pos + len(blk))
+        envp = np.ones(len(blk))
+        if fi > 0:
+            envp *= np.sin(np.clip(idx / fi, 0, 1) * np.pi / 2) ** 2
+        if fo > 0:
+            envp *= np.cos(np.clip((idx - (n_samples - fo)) / fo, 0, 1) * np.pi / 2) ** 2
+        return blk * envp[:, None]
+
     pos = 0
+    peak2 = 0.0
     with sf.SoundFile(str(tmp), "w", samplerate=SR, channels=2, subtype="FLOAT") as out:
         for blk in sf.blocks(str(path), blocksize=SR * 10, dtype="float64", always_2d=True):
-            if sos is not None:
-                from scipy.signal import sosfilt
-                blk, zi = sosfilt(sos, blk, axis=0, zi=zi)
-            idx = np.arange(pos, pos + len(blk))
-            envp = np.ones(len(blk))
-            if fi > 0:
-                envp *= np.sin(np.clip(idx / fi, 0, 1) * np.pi / 2) ** 2
-            if fo > 0:
-                envp *= np.cos(np.clip((idx - (n_samples - fo)) / fo, 0, 1) * np.pi / 2) ** 2
-            out.write((blk * envp[:, None] * gain).astype(np.float32))
+            blk, zi_hp = sosfilt(sos_hp, blk, axis=0, zi=zi_hp)
+            if sos_lp is not None:
+                blk, zi_lp = sosfilt(sos_lp, blk, axis=0, zi=zi_lp)
+                blk = blk + vinyl.standard_normal(blk.shape) * 0.006  # vinyl hiss
+            blk = dsp.compressor(blk.astype(np.float32), threshold_db=-16.0, ratio=2.2, attack_ms=12.0, release_ms=160.0, knee_db=8.0)
+            blk = shaped(blk, pos)
+            blk = dsp.limiter((blk * gain).astype(np.float32), -3.0)
+            peak2 = max(peak2, float(np.max(np.abs(blk))))
+            out.write(blk.astype(np.float32))
             pos += len(blk)
-    tmp.replace(path)
+    fix = _lin(-1.0) / peak2 if peak2 > 1e-6 else 1.0
+    with sf.SoundFile(str(final), "w", samplerate=SR, channels=2, subtype="FLOAT") as out:
+        for blk in sf.blocks(str(tmp), blocksize=SR * 10, dtype="float32", always_2d=True):
+            out.write((blk * fix).astype(np.float32))
+    tmp.unlink(missing_ok=True)
+    final.replace(path)

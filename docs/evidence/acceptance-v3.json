@@ -1,0 +1,567 @@
+{
+ "build": "renderkitfram 3.0.0",
+ "date": "2026-12-30",
+ "gateway": "https://renderkitfram-gateway.renderkitfram.workers.dev",
+ "executor": "self-hosted 2-vCPU/7 GB sandbox worker (executor: external) \u2014 Instabox sandbox creation blocked by 403 card_required",
+ "suites": {
+  "pytest": "62 passed",
+  "vitest": "29 passed",
+  "liveVerifier": "21/21"
+ },
+ "acceptance": {
+  "A_B_C_E_G_H_first_pass": [
+   {
+    "id": "A",
+    "name": "Landscape 16:9",
+    "passed": true,
+    "jobId": "job_623x4s3z5n4v3m66",
+    "status": "COMPLETED",
+    "executor": "external",
+    "history": "QUEUED>RUNNING>ASSEMBLING>QC>PUBLISHING>COMPLETED",
+    "checks": {
+     "resolution": true,
+     "fps": true,
+     "frames": true,
+     "duration": true,
+     "pixelFormat": true,
+     "colorSpace": true,
+     "audio": true,
+     "audioDuration": true,
+     "qc": true,
+     "url": true
+    },
+    "qc": {
+     "score": 100,
+     "lufs": -14.1,
+     "truePeakDb": -3.2,
+     "blackSegments": 0,
+     "frozenSegments": 0,
+     "syncDeltaMs": 0
+    },
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_623x4s3z5n4v3m66",
+    "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_623x4s3z5n4v3m66/landscape_1080p60__prj_623x4s3z5n4v3m66_landscape_1080p60.mp4"
+   },
+   {
+    "id": "B",
+    "name": "Portrait 9:16",
+    "passed": true,
+    "jobId": "job_72646b654s6n3z3h",
+    "status": "COMPLETED",
+    "history": "QUEUED>RUNNING>ASSEMBLING>QC>PUBLISHING>COMPLETED",
+    "checks": {
+     "resolution": true,
+     "fps": true,
+     "frames": true,
+     "duration": true,
+     "pixelFormat": true,
+     "colorSpace": true,
+     "audio": true,
+     "audioDuration": true,
+     "qc": true,
+     "url": true
+    },
+    "qc": {
+     "score": 100,
+     "lufs": -14,
+     "truePeakDb": -3.1,
+     "blackSegments": 0,
+     "frozenSegments": 0,
+     "syncDeltaMs": 0
+    },
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_72646b654s6n3z3h",
+    "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_72646b654s6n3z3h/portrait_1080p60__prj_72646b654s6n3z3h_portrait_1080p60.mp4"
+   },
+   {
+    "id": "C",
+    "name": "Audio engine",
+    "passed": true,
+    "jobId": "job_132o4o6p0c0z036x",
+    "status": "COMPLETED",
+    "history": "QUEUED>RUNNING>ASSEMBLING>QC>PUBLISHING>COMPLETED",
+    "plan": {
+     "bgm": {
+      "enabled": true,
+      "mood": "warm_inspirational",
+      "bpm": 96,
+      "source": "auto"
+     },
+     "sfxCues": 12,
+     "sfxKinds": [
+      "impact",
+      "transition_sweep",
+      "typewriter_key",
+      "whoosh",
+      "boom_soft",
+      "sub_drop"
+     ],
+     "narration": {
+      "enabled": true,
+      "provider": "auto",
+      "voice": "af_heart",
+      "segments": 2,
+      "burnIn": false
+     },
+     "master": {
+      "targetLufs": -14,
+      "truePeakDb": -1.5,
+      "normalize": true,
+      "sfxPriorityDb": 0
+     },
+     "sampleRate": 48000
+    },
+    "checks": {
+     "resolution": true,
+     "fps": true,
+     "frames": true,
+     "duration": true,
+     "pixelFormat": true,
+     "colorSpace": true,
+     "audio": true,
+     "audioDuration": true,
+     "qc": true,
+     "url": true,
+     "narrationPlanned": true,
+     "bgmPlanned": true,
+     "sfxPlanned": true,
+     "loudness": true,
+     "truePeak": true,
+     "captions": true,
+     "subtitlesTrack": true
+    },
+    "qc": {
+     "score": 100,
+     "lufs": -14,
+     "truePeakDb": -2.7,
+     "blackSegments": 0,
+     "frozenSegments": 0,
+     "syncDeltaMs": 0
+    },
+    "srt": "1\n00:00:00,750 --> 00:00:01,550\nEvery sound is synthesized on the sample grid.\n\n2\n00:00:02,167 --> 00:00:02,961\nMusic, e",
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_132o4o6p0c0z036x"
+   },
+   {
+    "id": "E",
+    "name": "Multiple jobs",
+    "passed": true,
+    "jobs": [
+     {
+      "jobId": "job_4r5v4z0s3b032s2m",
+      "status": "COMPLETED",
+      "priority": "low",
+      "claim": "2026-12-30T11:53:18.354Z",
+      "checks": {
+       "resolution": true,
+       "fps": true,
+       "frames": true,
+       "duration": true,
+       "pixelFormat": true,
+       "colorSpace": true,
+       "audio": true,
+       "audioDuration": true,
+       "qc": true,
+       "url": true
+      }
+     },
+     {
+      "jobId": "job_3t4i096n4i32700j",
+      "status": "COMPLETED",
+      "priority": "high",
+      "claim": "2026-12-30T11:53:21.324Z",
+      "checks": {
+       "resolution": true,
+       "fps": true,
+       "frames": true,
+       "duration": true,
+       "pixelFormat": true,
+       "colorSpace": true,
+       "audio": true,
+       "audioDuration": true,
+       "qc": true,
+       "url": true
+      }
+     }
+    ],
+    "highClaimedBeforeLow": false,
+    "listJobsReturned": 10,
+    "idempotentReplay": true,
+    "sameJob": true
+   },
+   {
+    "id": "G",
+    "name": "MCP end-to-end",
+    "passed": false,
+    "jobId": "job_375l1t3628101w53",
+    "status": "COMPLETED",
+    "checks": {
+     "protocolVersion": true,
+     "tools": true,
+     "capabilities": true,
+     "profiles": true,
+     "storyboard": false,
+     "project": true,
+     "cancel": true,
+     "multiFormat16x9": true,
+     "multiFormat9x16": true,
+     "artifacts": true,
+     "publish": true,
+     "releasesLive": true,
+     "gallery": true,
+     "logs": true,
+     "usage": true,
+     "workers": true,
+     "idempotentReplay": true
+    },
+    "tools": 54,
+    "protocol": "2025-06-18",
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_375l1t3628101w53",
+    "gallery": "https://viral-vision-media.github.io/renderkitfram/",
+    "l16": {
+     "width": 1920,
+     "height": 1080,
+     "codec": "h264",
+     "pixFmt": "yuv420p",
+     "colorSpace": "bt709",
+     "fps": 60,
+     "rFrameRate": "60/1",
+     "decodedFrames": 120,
+     "durationSeconds": 2,
+     "bitrateKbps": 4709,
+     "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 2
+     },
+     "subtitles": false
+    },
+    "l9": {
+     "width": 1080,
+     "height": 1920,
+     "codec": "h264",
+     "pixFmt": "yuv420p",
+     "colorSpace": "bt709",
+     "fps": 60,
+     "rFrameRate": "60/1",
+     "decodedFrames": 120,
+     "durationSeconds": 2,
+     "bitrateKbps": 5072,
+     "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 2
+     },
+     "subtitles": false
+    },
+    "liveReleases": [
+     "video-job_72646b654s6n3z3h",
+     "video-job_6w0a4x2h4g673k4d",
+     "video-job_6r421d666d6i2y5c",
+     "video-job_6e4v3a2a002a1o04",
+     "video-job_623x4s3z5n4v3m66"
+    ]
+   },
+   {
+    "id": "H",
+    "name": "exception",
+    "passed": false,
+    "error": "Cannot read properties of undefined (reading 'length')"
+   }
+  ],
+  "G_H_rerun_after_fixes": [
+   {
+    "id": "G",
+    "name": "MCP end-to-end",
+    "passed": true,
+    "jobId": "job_0x0s0o6w2j6p5625",
+    "status": "COMPLETED",
+    "checks": {
+     "protocolVersion": true,
+     "tools": true,
+     "capabilities": true,
+     "profiles": true,
+     "storyboard": true,
+     "project": true,
+     "cancel": true,
+     "multiFormat16x9": true,
+     "multiFormat9x16": true,
+     "artifacts": true,
+     "publish": true,
+     "releasesLive": true,
+     "gallery": true,
+     "logs": true,
+     "usage": true,
+     "workers": true,
+     "idempotentReplay": true
+    },
+    "tools": 54,
+    "protocol": "2025-06-18",
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_0x0s0o6w2j6p5625",
+    "gallery": "https://viral-vision-media.github.io/renderkitfram/",
+    "l16": {
+     "width": 1920,
+     "height": 1080,
+     "codec": "h264",
+     "pixFmt": "yuv420p",
+     "colorSpace": "bt709",
+     "fps": 60,
+     "rFrameRate": "60/1",
+     "decodedFrames": 120,
+     "durationSeconds": 2,
+     "bitrateKbps": 3957,
+     "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 2
+     },
+     "subtitles": false
+    },
+    "l9": {
+     "width": 1080,
+     "height": 1920,
+     "codec": "h264",
+     "pixFmt": "yuv420p",
+     "colorSpace": "bt709",
+     "fps": 60,
+     "rFrameRate": "60/1",
+     "decodedFrames": 120,
+     "durationSeconds": 2,
+     "bitrateKbps": 4620,
+     "audio": {
+      "codec": "aac",
+      "sampleRate": 48000,
+      "channels": 2,
+      "durationSeconds": 2
+     },
+     "subtitles": false
+    },
+    "liveReleases": [
+     "video-job_72646b654s6n3z3h",
+     "video-job_6w0a4x2h4g673k4d",
+     "video-job_6r421d666d6i2y5c",
+     "video-job_6e4v3a2a002a1o04",
+     "video-job_623x4s3z5n4v3m66"
+    ]
+   },
+   {
+    "id": "H",
+    "name": "v3 creative control",
+    "passed": false,
+    "jobId": "job_334t572i0o510v6g",
+    "status": "COMPLETED",
+    "executor": "external",
+    "history": "QUEUED>RUNNING>ASSEMBLING>QC>PUBLISHING>COMPLETED",
+    "checks": {
+     "resolution": true,
+     "fps": true,
+     "frames": true,
+     "duration": false,
+     "pixelFormat": true,
+     "colorSpace": true,
+     "audio": true,
+     "audioDuration": true,
+     "qc": true,
+     "url": true,
+     "newTools": true,
+     "sceneDocs": true,
+     "instruments": true,
+     "sfxKinds": true,
+     "voices": true,
+     "transitions": true,
+     "manifestSchema": true,
+     "estimate": true,
+     "queueStats": true,
+     "stagedKinds": true,
+     "designedCues": true,
+     "bgmTracks": true,
+     "drumStyle": true,
+     "narrationStyle": true,
+     "parallelPages": true,
+     "noJsErrors": true
+    },
+    "qc": {
+     "score": 95,
+     "lufs": -14,
+     "truePeakDb": -1.5,
+     "blackSegments": 0,
+     "frozenSegments": 0,
+     "syncDeltaMs": 0
+    },
+    "cueDesigns": [
+     "laser:{\"pitchSemitones\":4,\"reverb\":0.3}",
+     "whoosh:{\"drive\":0.4,\"reverse\":true}",
+     "magic_cast:{\"pitchSemitones\":-3,\"tailSeconds\":0.8}"
+    ],
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_334t572i0o510v6g",
+    "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_334t572i0o510v6g/landscape_1080p60__prj_334t572i0o510v6g_landscape_1080p60.mp4"
+   }
+  ],
+  "I_100-job batch": {
+   "id": "I",
+   "name": "100-job batch",
+   "passed": true,
+   "wallSecondsFromFirstClaim": 1836,
+   "perJobSeconds": 18.4,
+   "jobsPerMinute": 3.27,
+   "jobsSeen": 100,
+   "completed": 100,
+   "nonCompleted": [],
+   "throughputNote": "one self-hosted 2-vCPU worker, max-concurrency 2, 1-second 1080p60 clips with score + SFX, unpublished",
+   "samples": [
+    {
+     "jobId": "job_4o235g6r2k086l3t",
+     "status": "COMPLETED",
+     "publishingStatus": "skipped",
+     "qc": {
+      "passed": true,
+      "score": 100
+     },
+     "local": null,
+     "release": null,
+     "createdAt": "2026-12-30T12:28:45.677Z",
+     "completedAt": "2026-12-30T12:58:19.616Z"
+    },
+    {
+     "jobId": "job_1t5n3f0d4g695j2p",
+     "status": "COMPLETED",
+     "publishingStatus": "skipped",
+     "qc": {
+      "passed": true,
+      "score": 100
+     },
+     "local": null,
+     "release": null,
+     "createdAt": "2026-12-30T12:28:14.498Z",
+     "completedAt": "2026-12-30T12:43:02.302Z"
+    },
+    {
+     "jobId": "job_3b5f4b2j2m4a1u3e",
+     "status": "COMPLETED",
+     "publishingStatus": "skipped",
+     "qc": {
+      "passed": true,
+      "score": 100
+     },
+     "local": null,
+     "release": null,
+     "createdAt": "2026-12-30T12:27:44.036Z",
+     "completedAt": "2026-12-30T12:28:18.752Z"
+    }
+   ],
+   "checks": {
+    "foundAll": true,
+    "allTerminal": true,
+    "allCompleted": true,
+    "unpublished": true,
+    "qcPassed": true,
+    "localFfprobe": true
+   },
+   "claimToFinishSeconds": {
+    "min": 31.7,
+    "median": 32.6,
+    "max": 34.9
+   },
+   "medianClaimToFinishNote": "two jobs run concurrently on the 2-vCPU worker; 32.6 s per job claim\u2192finish, i.e. \u224818 s effective per job",
+   "localFfprobe": {
+    "mastersVerified": 100,
+    "total": 100,
+    "rule": "exactly 60 decoded frames, r_frame_rate 60/1, 48 kHz stereo AAC"
+   }
+  },
+  "J_10-minute film": [
+   {
+    "id": "J",
+    "name": "10-minute film",
+    "passed": true,
+    "jobId": "job_0d3i1c585q6j4z0v",
+    "status": "COMPLETED",
+    "executor": "external",
+    "history": "QUEUED>RUNNING>INTERRUPTED>RUNNING>ASSEMBLING>QC>FAILED>QUEUED>RUNNING>ASSEMBLING>FAILED>QUEUED>RUNNING>ASSEMBLING>PUBLISHING>COMPLETED",
+    "attempts": 0,
+    "release": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_0d3i1c585q6j4z0v",
+    "url": "https://renderkitfram-gateway.renderkitfram.workers.dev/files/job_0d3i1c585q6j4z0v/prj_0d3i1c585q6j4z0v_landscape_1080p60.mp4",
+    "artifactBytes": 213304048,
+    "sha256Matches": true,
+    "timeline": {
+     "firstClaim": "2026-12-30T13:10:48Z",
+     "oomInterruptedDuringMix": true,
+     "secondClaim": "2026-12-30T14:34:06.041Z",
+     "audioSynthesisMinutes": 4.5,
+     "mixPlusAnalysisMinutes": null,
+     "renderMinutes": 40.5,
+     "renderFps": 14.8,
+     "qcMinutes": 4.9,
+     "finalRun": {
+      "claim": "2026-12-30T14:34:06Z",
+      "completed": "2026-12-30T14:39:10Z",
+      "note": "checkpointed re-run: audio re-synthesised (3.1 min), rendering and QC reused, parts uploaded, parts-stored, published"
+     },
+     "firstAttempt": "worker OOM-killed in the stem mix (full-length float64 mix, 3.85 GB RSS) \u2192 reconciler INTERRUPTED \u2192 requeued",
+     "resumedClaim": "2026-12-30T13:21:10Z",
+     "audioNote": "10-min score (5 tracks) + 414 SFX cues + 82 Kokoro segments + streaming mix + per-frame analysis",
+     "renderNote": "36,000 frames at 1080p, 2 parallel pages, 2 vCPU, \u224813:25:30Z \u2192 14:05:39Z",
+     "assemblyMinutes": 1.7,
+     "deriveAndUploadMinutes": 1.5,
+     "steadyStateTotalMinutes": 53,
+     "steadyStateNote": "4.5 + 40.5 + 1.7 + 4.9 + 1.5 \u2248 53 min for a 10-minute 1080p60 film on this 2-vCPU sandbox worker",
+     "completed": "2026-12-30T14:39:10Z",
+     "wallClockIncludingIncidents": "88 min: one OOM interruption (fixed: streaming mix) and two publishing retries caused by the Cloudflare 100 MiB outbound limit (fixed: release parts + streaming /files endpoint) \u2014 both fixed and verified during this run"
+    },
+    "content": {
+     "scenes": 191,
+     "sceneKinds": 46,
+     "narrationSegments": 82,
+     "narrationCoverage": 0.99,
+     "bgmTracks": 5,
+     "sfxCues": 414,
+     "designedCues": 5,
+     "captions": 267
+    },
+    "probe": {
+     "video": {
+      "codec_type": "video",
+      "r_frame_rate": "60/1",
+      "avg_frame_rate": "60/1",
+      "nb_frames": "36000",
+      "side_data_list": [
+       {}
+      ]
+     },
+     "audio": {
+      "codec_type": "audio",
+      "sample_rate": "48000",
+      "channels": 2,
+      "r_frame_rate": "0/0",
+      "avg_frame_rate": "0/0",
+      "nb_frames": "28126"
+     },
+     "durationSeconds": 600,
+     "sizeBytes": 213304048,
+     "bitrateKbps": null,
+     "decodedFrames": 36000,
+     "fullDecodeErrors": 0
+    },
+    "qc": {
+     "passed": true,
+     "score": 100
+    },
+    "checks": {
+     "status": true,
+     "qc": true,
+     "frames": true,
+     "cfr": true,
+     "duration": true,
+     "audio": true,
+     "checksum": true,
+     "scenes": true,
+     "variety": true,
+     "narration": true,
+     "bgmTracks": true,
+     "designedCues": true
+    }
+   }
+  ]
+ },
+ "note": "The first pass shows G/H failing before the fixes listed in docs/completion-report.md; the rerun after the fixes passes. Every probe value comes from FFprobe on the downloaded artefact."
+}

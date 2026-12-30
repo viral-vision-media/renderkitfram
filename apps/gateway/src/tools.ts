@@ -1,9 +1,10 @@
 import type { JobRecord, JobStatus, ProductionManifest, VideoProject, WorkerInfo } from "@renderkitfram/core";
 import {
-  ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, GENRES, PALETTES, PLUGIN_CATEGORIES, PluginRegistry, RenderKitError, SCENE_KINDS, SFX_KINDS,
-  STANDARD_RENDER_PROFILES, VISUAL_SYSTEMS, createAgentSchema, createProductionManifest, createVideoProjectSchema, deleteReleaseSchema, exportFormatsSchema,
+  ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, DRUM_NAMES, DRUM_STYLES, BASS_STYLES, ENGINE_CATALOGUE, GENRES, INSTRUMENT_NAMES, KOKORO_VOICES, PALETTES, PALETTE_NAMES, PLUGIN_CATEGORIES, PluginRegistry,
+  RenderKitError, SCENE_DOCS, SCENE_KINDS, SFX_DESIGN, SFX_KINDS, STANDARD_RENDER_PROFILES, TRANSITION_TYPES, VOICE_STYLES, VENDOR_LIBS, VISUAL_SYSTEMS,
+  createAgentSchema, createProductionManifest, createVideoProjectSchema, deleteReleaseSchema, exportFormatsSchema, batchJobSchema,
   generateStoryboardSchema, jobIdSchema, listJobsSchema, listPluginsSchema, projectIdSchema, publishVideoSchema, registerWorkerSchema, renderPreviewSchema,
-  requiredCapabilitiesFor, submitVideoJobSchema, updateJobSchema, updateProjectSchema, verifyTimelineIntegrity
+  requiredCapabilitiesFor, submitVideoJobSchema, updateJobSchema, updateProjectSchema, verifyTimelineIntegrity, validateManifestShape
 } from "@renderkitfram/core";
 import type { ZodTypeAny } from "zod";
 import { z } from "zod";
@@ -11,8 +12,26 @@ import { adminOnly, newAgentRecord, newKey, requireScope, workerKeyHash } from "
 import { ControlPlaneDb, iso } from "./db.ts";
 import { GitHubClient, releaseTagForJob } from "./github.ts";
 import { Scheduler, gatewayBaseUrl, type InstaboxStatus } from "./scheduler.ts";
-import type { AuthContext, Env } from "./types.ts";
+import type { AuthContext, Env, QueueMessage } from "./types.ts";
 import { zodToJsonSchema } from "./zod-json.ts";
+import registryJson from "@renderkitfram/instabox/endpoints.json";
+import { z as zod } from "zod";
+
+interface InstaboxEndpoint { id: string; method: string; path: string; purpose: string; adminOnly: boolean; idempotencyKey?: boolean; confirmDelete?: boolean; body?: string[]; query?: string[] }
+const INSTABOX_REGISTRY: { $doc: string; apiUrl: string; endpoints: InstaboxEndpoint[] } = registryJson as unknown as typeof registryJson;
+/** Never return credential-shaped values to an MCP client. */
+function redactForClient<T>(value: T): T {
+  const seen = new WeakSet();
+  const walk = (v: unknown): unknown => {
+    if (v == null || typeof v !== "object") return v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (seen.has(v as object)) return "[circular]"; seen.add(v as object);
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) out[k] = /token|secret|password|api[-_]?key|authorization/i.test(k) && typeof val === "string" ? "[redacted]" : walk(val);
+    return out;
+  };
+  return walk(value) as T;
+}
 
 export interface ToolContext { env: Env; db: ControlPlaneDb; github: GitHubClient; scheduler: Scheduler; auth: AuthContext; requestId: string }
 export type ToolHandler = (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
@@ -24,9 +43,22 @@ export function defineTool(name: string, description: string, inputSchema: ZodTy
 }
 
 // ---- shared helpers -----------------------------------------------------------------------
-export function estimateSeconds(m: ProductionManifest): number {
-  const perProfile = Math.ceil(m.totalFrames / 8) + 15; // ~8 fps 1080p render + audio/QC on 4 vCPU
-  return Math.min(7200, perProfile * Math.max(1, m.profiles.length));
+/** Measured throughput of finished jobs (frames/s of the slowest profile), defaulting to a 2-core sandbox measurement (~10 fps). */
+export async function measuredFramesPerSecond(db: ControlPlaneDb, tenantId: string): Promise<{ fps: number; samples: number; source: "measured" | "default" }> {
+  try {
+    const { results } = await db.db.prepare("SELECT resource_usage_json FROM jobs WHERE tenant_id = ? AND status = 'COMPLETED' AND resource_usage_json IS NOT NULL ORDER BY completed_at DESC LIMIT 20").bind(tenantId).all<{ resource_usage_json: string }>();
+    const rates = (results || []).map((r) => { try { const u = JSON.parse(r.resource_usage_json) as { framesPerSecond?: number; fps?: number }; return Number(u.framesPerSecond ?? u.fps ?? 0); } catch { return 0; } }).filter((r) => r > 0.5 && r < 2000);
+    if (rates.length) { const median = [...rates].sort((a, b) => a - b)[Math.floor(rates.length / 2)]; return { fps: median, samples: rates.length, source: "measured" }; }
+  } catch { /* no history yet */ }
+  return { fps: 10, samples: 0, source: "default" };
+}
+export function estimateSeconds(m: ProductionManifest, renderFps = 10): number {
+  const pixels = Math.max(...m.profiles.map((p) => p.width * p.height)) / (1920 * 1080); // throughput scales with pixel count
+  const render = Math.ceil(m.totalFrames / Math.max(1, renderFps / Math.max(0.25, pixels))) * m.profiles.length;
+  const audio = Math.ceil(m.durationSeconds * 0.08) + 10; // synthesis + mix + loudness + analysis
+  const assemble = 5 + Math.ceil(m.durationSeconds / 60) * 2;
+  const fixed = 25; // measured on a 2-vCPU worker: browser launch, validation, QC decode, finalize and upload round trips
+  return Math.min(21600, render + audio + assemble + fixed);
 }
 
 export function jobSummary(job: JobRecord, opts: { includeManifest?: boolean; includeScenes?: boolean } = {}): Record<string, unknown> {
@@ -38,7 +70,7 @@ export function jobSummary(job: JobRecord, opts: { includeManifest?: boolean; in
     profiles: (job.manifest.profiles || []).map((p) => ({ id: p.id, width: p.width, height: p.height, aspectRatio: p.aspectRatio, bitrateKbps: p.bitrateKbps })),
     executor: job.executor, worker: job.assignedWorkerId, attempts: job.attempts, retryCount: job.retryCount, cancelRequested: job.cancelRequested,
     qc: Object.fromEntries(Object.entries(job.qcReports || {}).map(([k, v]) => [k, { passed: v.passed, score: v.score, hardFailures: v.hardFailures, warnings: v.warnings }])),
-    artifacts: job.artifacts.map((a) => ({ kind: a.kind, profileId: a.profileId, filename: a.filename, sizeBytes: a.sizeBytes, sha256: a.sha256, url: a.url })),
+    artifacts: job.artifacts.map((a) => ({ kind: a.kind, profileId: a.profileId, filename: a.filename, sizeBytes: a.sizeBytes, sha256: a.sha256, url: a.url, ...(a.localPath ? { localPath: a.localPath, storageBackend: a.localPath ? "local" : undefined } : {}) })),
     videos: videos.map((v) => ({ profileId: v.profileId, url: v.url, sizeBytes: v.sizeBytes, sha256: v.sha256, thumbnail: job.artifacts.find((a) => a.kind === "thumbnail" && a.profileId === v.profileId)?.url })),
     publishingStatus: job.publishingStatus, releaseTag: job.releaseTag, releaseUrl: job.releaseUrl, galleryUrl: job.galleryUrl,
     errorDetails: job.errorDetails, stageHistory: job.stageHistory, createdAt: job.createdAt, startedAt: job.startedAt, completedAt: job.completedAt, lastHeartbeatAt: job.lastHeartbeatAt
@@ -111,7 +143,15 @@ function plan(input: unknown, projectId: string): ProductionManifest {
 }
 
 // ---- job creation -----------------------------------------------------------------------
-async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>> {
+type BatchInfo = {
+  index: number; total: number;
+  queueSeconds: number; // base queue timeout (read once per batch)
+  fps: number; // measured throughput (read once per batch)
+  shared: Promise<{ instabox: Awaited<ReturnType<Scheduler["instaboxStatus"]>> | null; selfHosted: number }>;
+  collect?: (job: JobRecord) => void; // batch jobs are queued in bulk after the loop
+};
+
+async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolContext, batch?: BatchInfo): Promise<Record<string, unknown>> {
   const input = submitVideoJobSchema.parse(rawArgs);
   requireScope(ctx.auth, "jobs:write");
   if (input.idempotencyKey) {
@@ -119,7 +159,7 @@ async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolCon
     if (existing) return { ...jobSummary(existing), idempotentReplay: true, message: "An identical request (same idempotencyKey) already created this job; nothing new was submitted." };
   }
   const active = await ctx.db.countActive(ctx.auth.tenantId, ctx.auth.agentId);
-  if (active >= ctx.auth.maxConcurrentJobs) {
+  if (!batch && active >= ctx.auth.maxConcurrentJobs) {
     throw new RenderKitError("RATE_LIMITED", `Concurrency limit reached: ${active} active job(s) (max ${ctx.auth.maxConcurrentJobs} for agent "${ctx.auth.name}"). Wait for completion or cancel a job.`, { httpStatus: 429, retryable: true, details: { activeJobs: active, maxConcurrentJobs: ctx.auth.maxConcurrentJobs } });
   }
   const now = iso();
@@ -138,10 +178,9 @@ async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolCon
   const timeline = verifyTimelineIntegrity(manifest.totalFrames, manifest.scenes, manifest.fps);
   if (!timeline.valid) throw new RenderKitError("VALIDATION_ERROR", `Timeline integrity failed: ${timeline.errors.join("; ")}`, { httpStatus: 400 });
   const requiredCapabilities = requiredCapabilitiesFor({ voiceoverEnabled: Boolean(input.voiceoverEnabled), bgmSource: input.bgmSource });
-  if (!project) {
-    project = newProjectFromManifest(manifest, ctx.auth.tenantId);
-    await ctx.db.insertProject(project);
-  } else if (project.title !== manifest.title || project.durationSeconds !== manifest.durationSeconds) {
+  const newProject = !project;
+  if (newProject) project = newProjectFromManifest(manifest, ctx.auth.tenantId);
+  else if (project && (project.title !== manifest.title || project.durationSeconds !== manifest.durationSeconds)) {
     project.manifest = manifest; project.updatedAt = now;
     await ctx.db.updateProject(project);
   }
@@ -153,12 +192,19 @@ async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolCon
     publishingStatus: manifest.output.publishToGithubRelease ? "pending" : "skipped", galleryPublished: false, idempotencyKey: input.idempotencyKey, cancelRequested: false,
     stageHistory: [{ status, at: now, by: ctx.auth.agentId }], createdAt: now, updatedAt: now
   };
-  await ctx.db.insertJob(job);
-  await ctx.db.db.prepare("UPDATE jobs SET queue_deadline_at = ? WHERE job_id = ?").bind(new Date(Date.now() + (await ctx.scheduler.queueTimeoutSeconds()) * 1000).toISOString(), jobId).run();
-  await ctx.db.audit(jobId, "job.created", ctx.auth.agentId, `${job.title} (${manifest.totalFrames} frames @ ${manifest.fps} fps, ${manifest.profiles.length} profile(s))`, { requiredCapabilities });
-  if (input.autoExecute) await ctx.scheduler.enqueue(job);
-  const instabox = await ctx.scheduler.instaboxStatus().catch(() => null);
-  const selfHosted = await onlineExternalWorkers(ctx.db, ctx.auth.tenantId);
+  const auditLine = { eventType: "job.created", actor: ctx.auth.agentId, message: `${job.title} (${manifest.totalFrames} frames @ ${manifest.fps} fps, ${manifest.profiles.length} profile(s))`, metadata: { requiredCapabilities, ...(batch ? { batch: { index: batch.index, total: batch.total } } : {}) } };
+  if (batch) {
+    // One D1 round trip per job; the deadline grows with the batch position so a 100-video order never expires in the queue.
+    await ctx.db.insertJobBatched(job, newProject ? project : null, batch.queueSeconds + batch.index * 900, auditLine);
+  } else {
+    if (newProject && project) await ctx.db.insertProject(project);
+    await ctx.db.insertJob(job);
+    await ctx.db.audit(jobId, "job.created", auditLine.actor, auditLine.message, auditLine.metadata);
+  }
+  if (input.autoExecute) { if (batch) batch.collect?.(job); else await ctx.scheduler.enqueue(job); }
+  const outlook = batch ? await batch.shared : { instabox: await ctx.scheduler.instaboxStatus().catch(() => null), selfHosted: await onlineExternalWorkers(ctx.db, ctx.auth.tenantId) };
+  const instabox = outlook.instabox;
+  const selfHosted = outlook.selfHosted;
   const instaboxOutlook = instabox
     ? { configured: instabox.configured, blocked: instabox.blocked, cardRequired: instabox.cardRequired, actionUrl: instabox.actionUrl, message: instabox.message }
     : { configured: false };
@@ -168,7 +214,7 @@ async function createJobFromInput(rawArgs: Record<string, unknown>, ctx: ToolCon
       ? "A self-hosted production worker is online and will claim this job."
       : "No executor is currently available: add an Instabox verification card (https://dashboard.instabox.sh/card) or attach a worker with register_worker.";
   return {
-    ...jobSummary(job), accepted: true, autoExecute: input.autoExecute, estimatedSeconds: estimateSeconds(manifest), requiredCapabilities,
+    ...jobSummary(job), accepted: true, autoExecute: input.autoExecute, estimatedSeconds: estimateSeconds(manifest, batch ? batch.fps : (await measuredFramesPerSecond(ctx.db, ctx.auth.tenantId)).fps), requiredCapabilities,
     executorOutlook: { instabox: instaboxOutlook, selfHostedWorkersOnline: selfHosted, note }, storyboard: summaryOfManifest(manifest),
     nextActions: input.autoExecute
       ? [`get_job_status {jobId:"${jobId}"} to poll`, "get_render_logs for progress", "get_artifacts / get_video once COMPLETED"]
@@ -195,7 +241,9 @@ const listReleasesSchema = z.object({ limit: z.number().int().min(1).max(50).def
 const projectViewSchema = projectIdSchema.extend({ includeManifest: z.boolean().default(false) });
 
 const listCapabilities: ToolHandler = async (_a, ctx) => ({
-  scenes: SCENE_KINDS, visualSystems: VISUAL_SYSTEMS, genres: GENRES, bgmMoods: BGM_MOODS, sfxKinds: SFX_KINDS,
+  scenes: SCENE_KINDS, sceneKindDocs: "list_scene_kinds / describe_scene", visualSystems: VISUAL_SYSTEMS, genres: GENRES, bgmMoods: BGM_MOODS, sfxKinds: SFX_KINDS,
+  instruments: INSTRUMENT_NAMES.length, drumVoices: DRUM_NAMES.length, voiceStyles: VOICE_STYLES, voices: KOKORO_VOICES.length, transitions: TRANSITION_TYPES, vendorLibraries: VENDOR_LIBS,
+  creative: { fullManifestControl: "manifestPatch (deep merge)", sceneParams: "scenes[].visual (free-form, see each kind's params)", customScenes: "scenes[].customHtml/customCss/customJs + libs", sfxDesign: "sfx[].design", voiceDirection: "narration.style + EQ/compression fields", multiTrackBgm: "bgm.tracks[] + bgm.instruments{}", audioReactiveScenes: "spectrum_dance etc. follow the produced score" },
   narration: { providers: ["kokoro", "espeak-ng", "piper"], defaultVoice: "af_heart", subtitles: ["srt", "vtt"], burnIn: true },
   aspectProfiles: Object.values(STANDARD_RENDER_PROFILES).map((p) => ({ id: p.id, width: p.width, height: p.height, aspectRatio: p.aspectRatio, layoutMode: p.layoutMode, bitrateKbps: p.bitrateKbps })),
   customAspect: { minWidth: 256, maxWidth: 3840, maxHeight: 3840 },
@@ -210,7 +258,7 @@ export const TOOLS: ToolDef[] = [
     const [instabox, workers, jobs] = await Promise.all([ctx.scheduler.instaboxStatus().catch((): InstaboxStatus => ({ configured: false, blocked: false, cardRequired: null, message: "unavailable" })), ctx.db.listWorkers(), ctx.db.listJobs(ctx.auth.tenantId, { limit: 200 })]);
     const online = workers.filter((w) => Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000);
     return {
-      ok: true, service: "renderkitfram-gateway", version: "2.0.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
+      ok: true, service: "renderkitfram-gateway", version: "3.0.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
       standards: { fps: 60, allowedFps: [...ALLOWED_FPS], constantFrameRate: true, sampleRate: 48000, samplesPerFrameAt60: 800, codec: "h264 yuv420p BT.709", audioCodec: "aac 48 kHz stereo" },
       instabox: { configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null },
       storage: { githubReleases: ctx.github.configured, githubRepo: `${ctx.env.GITHUB_OWNER}/${ctx.env.GITHUB_REPO}`, galleryUrl: ctx.env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/" },
@@ -280,7 +328,8 @@ export const TOOLS: ToolDef[] = [
   }, true),
   defineTool("generate_storyboard", "Plan a storyboard (scenes, exact frame timings, narration, SFX cues, BGM mood) without persisting anything.", generateStoryboardSchema, async (a) => {
     const input = generateStoryboardSchema.parse(a);
-    return { storyboard: summaryOfManifest(plan(input, input.projectId || "prj_preview")) };
+    // A storyboard can be planned from a brief alone: the title is derived from it when omitted.
+    return { storyboard: summaryOfManifest(plan({ ...input, title: input.title || input.brief.slice(0, 80) }, input.projectId || "prj_preview")) };
   }, true),
 
   // jobs
@@ -450,7 +499,167 @@ export const TOOLS: ToolDef[] = [
     return { instabox, instaboxStatus: await ctx.scheduler.instaboxStatus().catch(() => null),
       controlPlane: { jobs: jobs.length, jobsByStatus: jobs.reduce<Record<string, number>>((acc, j) => { acc[j.status] = (acc[j.status] || 0) + 1; return acc; }, {}), framesRendered: jobs.filter((j) => j.status === "COMPLETED").reduce((n, j) => n + j.manifest.totalFrames * j.manifest.profiles.length, 0), releases: releases.length, releaseBytes: releases.reduce((n, r) => n + r.sizeBytes, 0) },
       agent: { name: ctx.auth.name, ratePerMinute: ctx.auth.ratePerMinute, maxConcurrentJobs: ctx.auth.maxConcurrentJobs } };
-  }, true)
+  }, true),
+  // ---- creative catalogue (generated from the engine; always matches what the worker can render)
+  defineTool("list_scene_kinds", "All generative scene kinds with descriptions, parameters and the vendor libraries they need. Pass kind for one kind's full documentation.", z.object({ kind: z.string().min(2).max(40).optional() }), async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    if (typeof a.kind === "string") {
+      const k = Object.keys(SCENE_DOCS).find((x) => x === a.kind) || Object.keys(SCENE_DOCS).find((x) => x.includes(String(a.kind)) || x.split("_")[0] === a.kind);
+      if (!k) throw new RenderKitError("VALIDATION_ERROR", `Unknown scene kind "${a.kind}". Kinds: ${SCENE_KINDS.join(", ")}`, { httpStatus: 400 });
+      return { ...SCENE_DOCS[k], kind: k, usage: "scenes[]: { kind, title, subtitle, body, visual: { …params }, transition?, durationSeconds? }", related: SCENE_KINDS.filter((x) => x.split("_")[0] === k.split("_")[0] && x !== k) };
+    }
+    return { count: SCENE_KINDS.length, vendorLibraries: VENDOR_LIBS, scenes: Object.entries(SCENE_DOCS).map(([kind, d]) => ({ kind, description: d.description, params: d.params, libs: d.libs || [] })) };
+  }, true),
+  defineTool("describe_scene", "Documentation for one scene kind (params under scene.visual) — fuzzy match on the name.", z.object({ kind: z.string().min(2).max(40) }), async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const want = String(a.kind);
+    const k = Object.keys(SCENE_DOCS).find((x) => x === want) || Object.keys(SCENE_DOCS).find((x) => x.includes(want) || x.split("_")[0] === want);
+    if (!k) throw new RenderKitError("VALIDATION_ERROR", `Unknown scene kind "${a.kind}". Kinds: ${SCENE_KINDS.join(", ")}`, { httpStatus: 400 });
+    return { ...SCENE_DOCS[k], kind: k, usage: "scenes[]: { kind, title, subtitle, body, visual: { …params }, transition?, durationSeconds?, energy?, seed?" };
+  }, true),
+  defineTool("list_instruments", "Every synthesized instrument and drum voice of the arrangement engine, the moods' instrument roles and the grooves (drum/bass styles) usable in bgm.instruments / bgm.tracks / bgm.drumStyle.", z.object({ family: z.string().max(24).optional(), search: z.string().max(40).optional() }).optional(), async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const q = String(a?.search || "").toLowerCase();
+    const inst = ENGINE_CATALOGUE.instruments.filter((i) => (!a?.family || i.family === a.family) && (!q || i.name.includes(q) || i.family.includes(q) || i.tags.some((t) => t.includes(q))));
+    return { count: ENGINE_CATALOGUE.instruments.length, families: [...new Set(ENGINE_CATALOGUE.instruments.map((i) => i.family))], instruments: inst.map((i) => ({ name: i.name, family: i.family, range: i.range, tags: i.tags, description: i.description })), drums: ENGINE_CATALOGUE.drums.map((d) => d.name), drumStyles: DRUM_STYLES, bassStyles: BASS_STYLES,
+      moodRoles: Object.fromEntries(Object.entries(ENGINE_CATALOGUE.moods).map(([m, d]) => [m, (d as { instruments?: Record<string, string[]> }).instruments])), usage: "bgm: { instruments: { lead: 'cello', arp: 'harp' }, tracks: [{ instrument: 'french_horn', gainDb: -14, pan: -0.3 }], drumStyle: 'epic', bassStyle: 'walking' }" };
+  }, true),
+  defineTool("list_sfx_kinds", "Every synthesized sound effect (64 kinds) plus the 9-parameter sound-design stage that sculpts any cue.", z.object({ group: z.enum(["classic", "designed"]).optional(), search: z.string().max(40).optional() }).optional(), async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const q = String(a?.search || "").toLowerCase();
+    const kinds = ENGINE_CATALOGUE.sfx.kinds.filter((k) => (!a?.group || k.group === a.group) && (!q || k.kind.includes(q) || (k.description || "").toLowerCase().includes(q)));
+    return { count: ENGINE_CATALOGUE.sfx.kinds.length, kinds, design: SFX_DESIGN, usage: "sfx: [{ kind: 'whoosh', atSeconds: 3.2, durationSeconds: 0.5, volumeDb: -10, pan: 0.3, design: { pitchSemitones: -5, reverb: 0.4, reverse: true } }]" };
+  }, true),
+  defineTool("list_voices", "Narration voices (Kokoro), languages, the 8 voice-direction styles and the raw voice parameters.", noArgs, async (_a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    return { voices: KOKORO_VOICES, languages: ENGINE_CATALOGUE.voices.languages, styles: ENGINE_CATALOGUE.voiceStyles, fallbacks: ["espeak-ng (always available offline)", "piper (when configured)"],
+      parameters: { style: VOICE_STYLES, pitchSemitones: "-12..12", speed: "0.6..1.5", lowCutHz: "30..300", presenceDb: "-12..12 (around 3 kHz)", airDb: "-12..12 (above 8 kHz)", compressDb: "0..12", deEssDb: "0..12", roomReverb: "0..1", stereoWidth: "0..1.5" },
+      usage: "narration: { enabled: true, provider: 'kokoro', voice: 'af_heart', style: 'warm', speed: 1.05, segments: [{ sceneId: 'scene_01', text: '…' }] }" };
+  }, true),
+  defineTool("list_moods", "BGM moods with their modes, chord progressions, BPM ranges, instrument roles and mix.", noArgs, async (_a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    return { moods: ENGINE_CATALOGUE.moods, drumStyles: DRUM_STYLES, bassStyles: BASS_STYLES, usage: "bgm: { mood: 'epic_trailer', bpm: 104, key: 'Cmin', mode: 'aeolian', progression: [[0,3,7,10],[-4,0,3,7]], drumStyle: 'epic', bassStyle: 'pumping_eighths', density: 0.8, humanize: true }" };
+  }, true),
+  defineTool("list_transitions", "Every scene transition: classic names plus the parametrized forms (direction, colour, intensity, scale, blur amount, axis).", noArgs, async (_a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    return { transitions: ENGINE_CATALOGUE.transitions, usage: "scenes[]: { transition: { type: 'wipe', direction: 'left', color: '#101828', durationFrames: 18 } } or transitionIn: 'morph_glow'" };
+  }, true),
+  defineTool("get_manifest_schema", "The ProductionManifest JSON Schema (what manifestPatch accepts) — the complete creative surface of the engine.", noArgs, async (_a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const schema = (ENGINE_CATALOGUE as unknown as { manifestSchema?: Record<string, unknown> }).manifestSchema;
+    return schema ? { schema } : { note: "schema not embedded in this build; see docs/mcp-tools.md", topLevel: ["title", "brief", "style", "palette", "typography", "durationSeconds", "totalFrames", "fps", "profiles", "scenes", "audio", "output", "render"] };
+  }, true),
+  defineTool("create_video_batch", "Create many videos in one call (hundreds allowed): each entry is a full create_video input. Jobs queue in order; poll with get_queue_stats / list_jobs.", batchJobSchema, async (a, ctx) => {
+    const parsed = batchJobSchema.parse(a);
+    const created: Array<Record<string, unknown>> = []; const failed: Array<{ index: number; title?: string; error: string }> = [];
+    // Settings, throughput and executor outlook are read once per batch; each job then costs one D1 round trip.
+    const queueSeconds = await ctx.scheduler.queueTimeoutSeconds();
+    const fps = (await measuredFramesPerSecond(ctx.db, ctx.auth.tenantId)).fps;
+    const shared = (async () => ({ instabox: await ctx.scheduler.instaboxStatus().catch(() => null), selfHosted: await onlineExternalWorkers(ctx.db, ctx.auth.tenantId) }))();
+    const messages: QueueMessage[] = [];
+    let streak = 0; let resumeAtIndex: number | null = null; let warning: string | undefined;
+    for (let i = 0; i < parsed.jobs.length; i++) {
+      try {
+        const r = await createJobFromInput(parsed.jobs[i] as unknown as Record<string, unknown>, ctx, { index: i, total: parsed.jobs.length, queueSeconds, fps, shared, collect: (job) => messages.push({ type: "job.submitted", jobId: job.jobId, tenantId: job.tenantId, attempt: 0 }) });
+        created.push({ index: i, jobId: r.jobId, title: r.title, status: r.status, estimatedSeconds: r.estimatedSeconds, ...(r.idempotentReplay ? { idempotentReplay: true } : {}) });
+        streak = 0;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        failed.push({ index: i, title: (parsed.jobs[i] as { title?: string }).title, error: message });
+        if (parsed.stopOnError) break;
+        // The Worker's per-invocation upstream-request budget is exhausted: stop early and tell the caller where to resume.
+        if (++streak >= 3 && /too many api requests|subrequest|simultaneous requests|limit/i.test(message)) { resumeAtIndex = i; break; }
+      }
+    }
+    let queuedMessages = 0;
+    if (messages.length) {
+      try { queuedMessages = await ctx.scheduler.enqueueBatch(messages); }
+      catch (err) { warning = `Jobs were created but the queue dispatch failed (${err instanceof Error ? err.message : String(err)}). Call retry_job on each job or re-send with create_video_batch (same idempotencyKey).`; }
+    }
+    try { await ctx.db.audit(null, "job.batch", ctx.auth.agentId, `${created.length}/${parsed.jobs.length} video job(s) created`, { failed: failed.length }); } catch { /* audit is best-effort */ }
+    return {
+      created: created.length, failed, jobs: created, queuedMessages,
+      ...(resumeAtIndex !== null ? { resumeAtIndex, note: `Upstream-request budget of this Worker invocation reached after ${created.length} job(s); call create_video_batch again with jobs.slice(${resumeAtIndex}) to create the rest (jobs already created are safe to resend: use the same idempotencyKey).` } : {}),
+      ...(warning ? { warning } : {}),
+      queue: resumeAtIndex !== null ? "created jobs are queued in priority order" : "jobs are claimed in priority order; check get_queue_stats for ETA",
+    };
+  }),
+  defineTool("get_queue_stats", "Live queue: jobs by status, online workers, measured throughput and an ETA for the queued backlog.", noArgs, async (_a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const jobs = await ctx.db.listJobs(ctx.auth.tenantId, { limit: 500 });
+    const workers = await ctx.db.listWorkers(ctx.auth.tenantId);
+    const throughput = await measuredFramesPerSecond(ctx.db, ctx.auth.tenantId);
+    const queued = jobs.filter((j) => j.status === "QUEUED" || j.status === "CREATED");
+    const running = jobs.filter((j) => ["RUNNING", "ASSEMBLING", "QC", "PUBLISHING"].includes(j.status));
+    const framesQueued = queued.reduce((n, j) => n + j.manifest.totalFrames * Math.max(1, j.manifest.profiles.length), 0);
+    const online = workers.filter((w) => w.state !== "offline" && w.state !== "unhealthy");
+    const capacity = Math.max(1, online.reduce((n, w) => n + w.maxConcurrency, 0));
+    const instabox = await ctx.scheduler.instaboxStatus().catch(() => null);
+    return { jobsByStatus: jobs.reduce<Record<string, number>>((acc, j) => { acc[j.status] = (acc[j.status] || 0) + 1; return acc; }, {}), total: jobs.length,
+      queued: queued.length, running: running.map((j) => ({ jobId: j.jobId, title: j.title, stage: j.progress.stage, percent: Math.round(j.progress.percent) })),
+      workers: { online: online.length, capacity, busy: online.filter((w) => w.state === "busy").length, list: online.map((w) => ({ workerId: w.workerId, kind: w.kind, state: w.state, activeJobs: w.activeJobs, maxConcurrency: w.maxConcurrency, engine: w.engine })) },
+      throughput: { framesPerSecond: throughput.fps, samples: throughput.samples, source: throughput.source },
+      eta: { queuedFrames: framesQueued, seconds: capacity ? Math.round(framesQueued / Math.max(0.1, throughput.fps * capacity) + queued.length * 30) : null, note: capacity ? "estimate at measured throughput" : "no worker online — start one with register_worker or add an Instabox card" },
+      instabox: instabox ? { configured: instabox.configured, blocked: instabox.blocked, cardRequired: instabox.cardRequired, actionUrl: instabox.actionUrl } : null };
+  }, true),
+  defineTool("estimate_render", "Estimate wall time for a render from the measured throughput of this farm (frames, profiles, pixel count, audio).", z.object({ durationSeconds: z.number().min(1).max(1800), aspectRatios: z.array(z.union([z.string().max(12), z.object({ width: z.number().int(), height: z.number().int() })])).min(1).max(4).default(["16:9"]), fps: z.union([z.literal(24), z.literal(25), z.literal(30), z.literal(50), z.literal(60)]).default(60) }), async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const input = { durationSeconds: Number(a.durationSeconds), aspectRatios: (a.aspectRatios || ["16:9"]) as Array<string | { width: number; height: number }>, fps: Number(a.fps) || 60 };
+    const t = await measuredFramesPerSecond(ctx.db, ctx.auth.tenantId);
+    const profiles = input.aspectRatios.map((r) => (typeof r === "string" ? Object.values(STANDARD_RENDER_PROFILES).find((p) => p.id.includes(r.replace(":", "x")) || p.aspectRatio === r || p.id.startsWith(r)) || Object.values(STANDARD_RENDER_PROFILES)[0] : { ...Object.values(STANDARD_RENDER_PROFILES)[0], width: r.width, height: r.height }));
+    const frames = Math.round(input.durationSeconds * input.fps);
+    const totalPixels = profiles.reduce((n, p) => n + p.width * p.height * frames, 0);
+    const renderSeconds = Math.ceil(totalPixels / (t.fps * 1920 * 1080));
+    const audioSeconds = Math.ceil(input.durationSeconds * 0.08) + 10;
+    const sizeBytes = profiles.reduce((n, p) => n + (p.bitrateKbps * 1000 / 8) * input.durationSeconds + 48000 * 2 * 2 * input.durationSeconds, 0);
+    return { frames, profiles: profiles.map((p) => ({ id: p.id, width: p.width, height: p.height })), renderSeconds, audioSeconds, assembleSeconds: 5 + Math.ceil(input.durationSeconds / 60) * 2, totalSeconds: renderSeconds + audioSeconds + 5 + Math.ceil(input.durationSeconds / 60) * 2,
+      throughput: t, outputBytesEstimate: Math.round(sizeBytes), needsChunkedUpload: sizeBytes > 90 * 1024 * 1024, realtimeFactor: Math.round((input.durationSeconds / (renderSeconds + audioSeconds + 5)) * 100) / 100 };
+  }, true),
+  defineTool("admin_update_agent", "Admin: change an agent's name, scopes, concurrency/rate limits or admin flag.", z.object({ agentId: z.string().min(3).max(80), name: z.string().min(2).max(80).optional(), scopes: z.array(z.string().max(40)).max(20).optional(), maxConcurrentJobs: z.number().int().min(1).max(200).optional(), ratePerMinute: z.number().int().min(1).max(1200).optional(), isAdmin: z.boolean().optional() }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const agentId = String(a.agentId);
+    const agent = await ctx.db.getAgent(agentId);
+    if (!agent) throw new RenderKitError("NOT_FOUND", `Agent ${agentId} not found.`, { httpStatus: 404 });
+    const patch: { name?: string; scopes?: string[]; maxConcurrentJobs?: number; ratePerMinute?: number; isAdmin?: boolean } = {};
+    if (typeof a.name === "string") patch.name = a.name;
+    if (Array.isArray(a.scopes)) patch.scopes = a.scopes.map(String);
+    if (typeof a.maxConcurrentJobs === "number") patch.maxConcurrentJobs = a.maxConcurrentJobs;
+    if (typeof a.ratePerMinute === "number") patch.ratePerMinute = a.ratePerMinute;
+    if (typeof a.isAdmin === "boolean") patch.isAdmin = a.isAdmin;
+    const updated = await ctx.db.updateAgent(String(a.agentId), patch);
+    await ctx.db.audit(null, "agent.updated", ctx.auth.agentId, `${String(a.agentId)}: ${Object.keys(patch).join(", ")}`);
+    return { agentId: a.agentId, updated: true, agent: updated };
+  }),
+  defineTool("set_executor_mode", "Admin: choose where jobs run — auto (Instabox when available, else self-hosted workers), instabox or external.", z.object({ mode: z.enum(["auto", "instabox", "external"]) }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const mode = String(a.mode) as "auto" | "instabox" | "external";
+    await ctx.db.setSetting("executor.mode", mode);
+    await ctx.db.audit(null, "executor.mode", ctx.auth.agentId, `executor mode set to ${mode}`);
+    return { mode: a.mode, effective: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto" };
+  }),
+  defineTool("instabox_list_endpoints", "The registry of Instabox REST v1 endpoints this integration knows (method, path, body fields). Add entries in infrastructure/instabox/endpoints.json; instabox_api can call any of them.", noArgs, async (_a, ctx) => {
+    requireScope(ctx.auth, "workers:read");
+    return { apiUrl: INSTABOX_REGISTRY.apiUrl, note: INSTABOX_REGISTRY.$doc, endpoints: INSTABOX_REGISTRY.endpoints };
+  }, true),
+  defineTool("instabox_api", "Admin: call a registered Instabox endpoint by id (path params + body). Only documented endpoints in the registry are reachable; secrets never leave the gateway.", z.object({ id: z.string().min(2).max(60), pathParams: z.record(z.string().max(200)).optional(), body: z.any().optional(), query: z.record(z.union([z.string().max(200), z.number()])).optional(), confirmDelete: z.string().max(40).optional() }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    if (!ctx.env.INSTABOX_API_KEY) throw new RenderKitError("INSTABOX_UNAVAILABLE", "INSTABOX_API_KEY is not configured on the gateway.", { httpStatus: 503 });
+    const ep = INSTABOX_REGISTRY.endpoints.find((e) => e.id === String(a.id));
+    if (!ep) throw new RenderKitError("VALIDATION_ERROR", `Unknown endpoint id "${a.id}". Known: ${INSTABOX_REGISTRY.endpoints.map((e) => e.id).join(", ")}`, { httpStatus: 400 });
+    const params = (a.pathParams || {}) as Record<string, string>;
+    const path = ep.path.replace(/\{(\w+)\}/g, (_m, k: string) => { if (!params[k]) throw new RenderKitError("VALIDATION_ERROR", `Missing path parameter "${k}" for ${ep.id}.`, { httpStatus: 400 }); return encodeURIComponent(String(params[k])); });
+    if (ep.body && a.body !== undefined && typeof a.body === "object" && a.body && !Array.isArray(a.body)) {
+      const allowed = new Set(ep.body as string[]); const unknown = Object.keys(a.body as Record<string, unknown>).filter((k) => !allowed.has(k));
+      if (unknown.length) throw new RenderKitError("VALIDATION_ERROR", `Body field(s) not documented for ${ep.id}: ${unknown.join(", ")}. Allowed: ${[...allowed].join(", ")}.`, { httpStatus: 400 });
+    }
+    if (ep.confirmDelete && a.confirmDelete !== "true") throw new RenderKitError("VALIDATION_ERROR", `${ep.id} deletes a machine: pass confirmDelete: "true".`, { httpStatus: 400 });
+    const { InstaboxClient } = await import("@renderkitfram/instabox");
+    const client = new InstaboxClient({ apiKey: ctx.env.INSTABOX_API_KEY, apiUrl: ctx.env.INSTABOX_API_URL });
+    const qs = a.query ? `?${new URLSearchParams(Object.entries(a.query).map(([k, v]) => [k, String(v)])).toString()}` : "";
+    const result = await client.call(ep.method, `${path}${qs}`, { body: a.body, idempotencyKey: ep.idempotencyKey ? `rkf-mcp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` : undefined, confirmDelete: a.confirmDelete === "true" ? "true" : undefined, timeoutMs: 70_000 });
+    await ctx.db.audit(null, "instabox.api", ctx.auth.agentId, `${ep.method} ${ep.path}`, { id: ep.id });
+    return { endpoint: ep.id, method: ep.method, path, result: redactForClient(result) };
+  })
 ];
 
 export { zodToJsonSchema };
