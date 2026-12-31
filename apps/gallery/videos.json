@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2026-12-30T12:11:12.268Z",
+  "updatedAt": "2026-12-31T20:02:56.000Z",
   "videos": [
+    {
+      "jobId": "job_showcase3min_v31",
+      "title": "renderkitfram — Drawn, Not Recorded",
+      "brief": "A three-minute brand film about the studio itself: every frame drawn by code sixty times a second, a score composed for this film alone, every file verified before it ships. 21 scenes, 86 sound cues, Kokoro narration, mastered to −14 LUFS.",
+      "topic": "How renderkitfram makes video",
+      "genre": "brand_story",
+      "visualSystem": "cinema",
+      "durationSeconds": 180,
+      "fps": 60,
+      "executor": "local-worker",
+      "createdAt": "2026-12-31T20:02:56.000Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_showcase3min_v31/renderkitfram-drawn-not-recorded-1080p60.mp4",
+          "sizeBytes": 57718224,
+          "sha256": "dff97faeee94b7db3b88314bd2231c69c36280583e08a72d9ea0229a8502acf0",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_showcase3min_v31/renderkitfram-drawn-not-recorded-1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_showcase3min_v31",
+      "galleryPublishedAt": "2026-12-31T20:02:56.000Z"
+    },
     {
       "jobId": "job_0x0s0o6w2j6p5625",
       "title": "Acceptance G — MCP end-to-end",
