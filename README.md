@@ -124,6 +124,7 @@ renderkitfram/
 ├── tests/                          # Vitest (TS) + pytest (engine) suites
 ├── scripts/acceptance.mjs         # live acceptance A–J (FFprobe-verified), incl. 100-job burst & 10-min film
 ├── scripts/plan-manifest.mjs       # brief JSON → ProductionManifest (same schema as the MCP tools), for local renders
+├── scripts/check-d3-layout.mjs      # radial-tree label overlaps in a manifest (exit 1 when any remain)
 ├── showcase/                       # creative briefs of published showcase films (renderkitfram-3min.brief.json)
 └── docs/                          # architecture, MCP tools, API, deployment, operations, security, limitations
 ```
@@ -157,7 +158,7 @@ node scripts/sync-engine-catalogue.mjs --write                                  
 pnpm install
 pnpm typecheck                     # core + instabox + gateway
 pnpm test                           # 59 Vitest tests (standards, planner incl. 10-min slate, palettes, batch, MCP schema, key ring, CORS)
-.venv/bin/python -m pytest tests/python -q          # 89 engine tests incl. real Chromium renders of all 60 scene kinds
+.venv/bin/python -m pytest tests/python -q          # 92 engine tests incl. real Chromium renders of all 60 scene kinds
 node scripts/acceptance.mjs --gateway <url> --token-file <key file> --tests A,B,C,E,G,H   # real end-to-end, FFprobe verified
 node scripts/acceptance.mjs … --tests I   # 100-job batch (unpublished)        --tests J   # 10-minute film, timed
 RKF_ADMIN_TOKEN=<admin key> node scripts/verify-deployment.mjs                   # 21 live checks against the deployed gateway

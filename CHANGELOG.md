@@ -37,6 +37,8 @@ produced with the real pipeline as the acceptance piece. Engine and gateway are 
   relative to the tonic (`[0, 3, 7, 10]` = minor seventh, `[-4, 0, 3, 7]` = the major chord a third below), which
   the tool description already promised (it crashed before — see Fixed).
 - `update_job { queue: true }` queues a job created with `autoExecute: false`.
+- `scripts/check-d3-layout.mjs`: runs the shipped radial-tree layout over a manifest and reports every pair of
+  overlapping labels (exit code 1 when any remain; `--json` for label positions, `--wide` for a stricter box).
 - **A real spectrum for audio-reactive scenes**: the score analysis now carries 24 log-spaced bands per frame
   (40 Hz–16 kHz, one 43 ms STFT window per frame, auto-ranged per band with a silence gate) next to the RMS
   envelope and the three classic bands. `spectrum_dance` maps every bar onto it (interpolated), so bars, mirror,
@@ -99,16 +101,26 @@ produced with the real pipeline as the acceptance piece. Engine and gateway are 
   captured at exactly the profile resolution — use a larger profile instead) and `render.maxMemoryMiB` now caps the
   browser's JS heap (half of the budget), so a leaking scene fails inside its own chunk instead of OOM-killing the
   browser.
+- **Radial-tree labels overlapped** (`d3_viz`, `radial_tree`): neighbouring leaves landed on the same spot whenever
+  their labels were wider than the angular gap between them — in the showcase film's instrument tree six pairs
+  (Drone/Glass harp, Grand piano/Electric piano, Flute/French horn …) printed on top of each other. Leaves now
+  alternate between two radii in circular order, a bounded de-collision sweep rotates them apart **inside their own
+  family's sector** (families stay visually apart), and a tree too dense for its labels shrinks them (down to half
+  size) until everything fits; labels are semibold. The solved layout is cached per scene, so dense trees cost
+  nothing per frame.
 
 ### Tests
-- Vitest **59** (was 29) and pytest **89** (was 62), every new test asserting the measured property of a defect fixed
+- Vitest **59** (was 29) and pytest **92** (was 62), every new test asserting the measured property of a defect fixed
   above: key-ring selection and failover, sealing, live validation, CORS, the documented `progression` example, the
   true-peak ceiling on an inter-sample-heavy signal, the 24-band spectrum, chunk-cache scoping, checkpoint binding
-  and merge-on-save, the completion check of cached MP4s, profile validators and idempotent Kokoro provisioning.
+  and merge-on-save, the completion check of cached MP4s, profile validators, idempotent Kokoro provisioning and the
+  label layout of radial trees (the showcase tree, 60-leaf and 56-name dense trees that must shrink to fit, family
+  sectors kept apart).
 - Real A–F acceptance script (`scripts/run-acceptance-tests.py`) rerun on the 3.1 engine: exit 0 (16:9 + 9:16 QC 100,
   interrupted 12 s render resumed 2 chunks, two parallel jobs).
-- The 3-minute showcase film rendered three times end to end while its defects were being fixed; the final file's
-  numbers are in `docs/evidence/showcase-film-3.1.json` (full decode = 10,800 frames, EBU R128, true peak, 0 freezes).
+- The 3-minute showcase film rendered four times end to end while its defects were being fixed (the last render
+  after the tree-label fix: 36/36 chunks, 928 s wall, 0 errors); the final file's numbers are in
+  `docs/evidence/showcase-film-3.1.json` (full decode = 10,800 frames, EBU R128, true peak, 0 freezes).
 
 ### Docs
 - `docs/instabox-integration.md`: key ring, error-code table, registry; `docs/deployment.md`: migration `0005`,

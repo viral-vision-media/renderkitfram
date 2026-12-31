@@ -382,16 +382,46 @@
     const type = (v.type || "tree").toLowerCase(); const m = Object.assign({ top: U * 10, right: U * 8, bottom: U * 14, left: U * 8 }, v.margins || {});
     const cw = W - m.left - m.right, chh = H - m.top - m.bottom;
     const colors = d3.scaleOrdinal(v.colors || [PAL.primary, PAL.secondary, PAL.accent, PAL.text]);
-    const stroke = PAL.text; const fs2 = num(v.fontSize, 2.1) * U; const ease = easeOutCubic;
+    const stroke = PAL.text; const fs2 = num(v.fontSize, 2.1) * U; let fsL = fs2; const ease = easeOutCubic;
     let inner = ""; const frame = lf2;
     const t = clamp(lp2 / 0.8);
     if (type === "tree" || type === "radial_tree" || type === "cluster") {
       const root = d3.hierarchy(v.data || { name: sc.title || "root", children: (sc.visual.items || ["A", "B", "C"]).map((n) => ({ name: n })) });
       const radial = type === "radial_tree";
-      if (radial) { const r = Math.min(cw, chh) / 2; const lay = d3.tree().size([2 * Math.PI, r]).separation((a, b) => (a.parent === b.parent ? 1 : 2) / (a.depth || 1)); lay(root); root.each((d) => { d.x0 = d.x; d.y0 = d.y; d.px = Math.cos(d.x0 - Math.PI / 2) * d.y0; d.py = Math.sin(d.x0 - Math.PI / 2) * d.y0; }); }
-      else { d3.tree().size([cw, chh])(root); root.each((d) => { d.px = d.y; d.py = d.x; }); }
+      if (radial) {
+        const r = Math.min(cw, chh) / 2; const lay = d3.tree().size([2 * Math.PI, r]).separation((a, b) => (a.parent === b.parent ? 1 : 2) / (a.depth || 1)); lay(root);
+        let li = 0;
+        root.each((d) => { d.x0 = d.x; d.y0 = d.y; if (!d.children && d.parent) d.y0 = d.y + ((li++ % 2) ? -1 : 1) * Math.min(U * 3.6, r * 0.12); });
+        /* leaves are visited in circular order, so neighbours (across family boundaries too) sit on alternating radii */
+        const lv = root.leaves(); const n = lv.length; const pad = U * 0.9; const base = lv.map((d) => d.x0); const rnd = st.radial; fsL = fs2;
+        /* each family's leaves may spread within its own sector plus 3/4 of the gap to the next family (families stay visually apart) */
+        const sectors = new Map(); lv.forEach((d, i) => { if (d.parent) { const k = d.parent.data.name; const arr = sectors.get(k) || []; arr.push(base[i]); sectors.set(k, arr); } });
+        const lim = lv.map((d, i) => { const arr = sectors.get(d.parent ? d.parent.data.name : "") || [base[i], base[i]]; const unit = arr.length > 1 ? (arr[arr.length - 1] - arr[0]) / (arr.length - 1) : 2 * Math.PI / (n + root.children.length); const m = unit * 0.75; return [arr[0] - m, arr[arr.length - 1] + m]; });
+        if (rnd && rnd.data === v.data && rnd.fs2 === fs2 && rnd.cw === cw && rnd.chh === chh && rnd.n === n) { fsL = rnd.fsL; lv.forEach((d, i) => { d.x0 = rnd.a[i]; d.y0 = rnd.rr[i]; }); }
+        else {
+          for (let att = 0; att < 4; att++) {
+            /* label de-collision at this label size: rotate leaves apart (all pairs, bounded sweeps, capped per sweep) until no two boxes overlap */
+            const lh = fsL * 1.3;
+            const box = (d) => { const w = fsL * 0.62 * String(d.data.name || d.data.id || "").length + pad; const x = Math.cos(d.x0 - Math.PI / 2) * d.y0; const y = Math.sin(d.x0 - Math.PI / 2) * d.y0; return x >= 0 ? { x0: x, x1: x + w, y0: y - lh / 2, y1: y + lh / 2 } : { x0: x - w, x1: x, y0: y - lh / 2, y1: y + lh / 2 }; };
+            let hit = true;
+            for (let it = 0; it < 24 && n > 1; it++) {
+              const bs = lv.map(box); const disp = new Array(n).fill(0); hit = false;
+              const part = (i, j, ba, bb) => { const ox = Math.min(ba.x1, bb.x1) - Math.max(ba.x0, bb.x0); const oy = Math.min(ba.y1, bb.y1) - Math.max(ba.y0, bb.y0); if (!(ox > 0 && oy > 0)) return; const phi = (lv[i].x0 + lv[j].x0) / 2; const rate = (f) => (Math.abs(f) < 0.05 ? Infinity : Math.abs(f)); const arc = Math.min(oy / rate(Math.sin(phi)), ox / rate(Math.cos(phi))) + U * 0.1; const push = Math.min(arc, U * 8) / r * 0.5; disp[i] -= push; disp[j] += push; hit = true; };
+              for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) part(i, j, bs[i], bs[j]);
+              part(n - 1, 0, bs[n - 1], bs[0]);
+              if (!hit) break;
+              for (let i = 0; i < n; i++) lv[i].x0 = Math.max(lim[i][0], Math.min(lim[i][1], lv[i].x0 + Math.max(-0.08, Math.min(0.08, disp[i]))));
+            }
+            if (!hit) break;
+            /* too dense for this label size: start over from the layout's own angles with smaller labels (floor: half size) */
+            lv.forEach((d, i) => { d.x0 = base[i]; }); fsL = Math.max(fsL * 0.85, fs2 * 0.5);
+          }
+          st.radial = { data: v.data, fs2, cw, chh, n, fsL, a: lv.map((d) => d.x0), rr: lv.map((d) => d.y0) };
+        }
+        root.each((d) => { d.px = Math.cos(d.x0 - Math.PI / 2) * d.y0; d.py = Math.sin(d.x0 - Math.PI / 2) * d.y0; });
+      }      else { d3.tree().size([cw, chh])(root); root.each((d) => { d.px = d.y; d.py = d.x; }); }
       const line = radial ? d3.linkRadial().angle((d) => d.x0).radius((d) => d.y0) : d3.linkHorizontal().x((d) => d.y).y((d) => d.x);
-      inner += `<g transform="translate(${m.left + (radial ? cw / 2 : 0)},${m.top + (radial ? chh / 2 : 0)})">` + root.links().map((l, i) => { const p = ease(clamp(t * 1.4 - i * 0.04)); const dd = line(l); if (!dd) return ""; return `<path d="${dd}" fill="none" stroke="${rgba(stroke, 0.45)}" stroke-width="${U * 0.18}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${(1 - p).toFixed(3)}"/>`; }).join("") + root.descendants().map((d, i) => { const p = ease(clamp(t * 1.6 - d.depth * 0.18)); const colr = d.depth ? colors(d.depth) : PAL.accent; const lbl = d.data.name || d.data.id || ""; const anchor = radial ? (d.px > 0 ? "start" : "end") : "start"; const lx = radial ? d.px : d.px; const ly = radial ? d.py : d.py; return `<g opacity="${p.toFixed(3)}"><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${(U * (d.children ? 0.55 : 0.38) * (0.6 + 0.4 * p)).toFixed(2)}" fill="${colr}"/><text x="${(lx + (anchor === "start" ? U * 0.9 : -U * 0.9)).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" font-size="${fs2.toFixed(1)}" fill="${PAL.text}" font-family="var(--body)">${esc(lbl)}</text></g>`; }).join("") + "</g>";
+      inner += `<g transform="translate(${m.left + (radial ? cw / 2 : 0)},${m.top + (radial ? chh / 2 : 0)})">` + root.links().map((l, i) => { const p = ease(clamp(t * 1.4 - i * 0.04)); const dd = line(l); if (!dd) return ""; return `<path d="${dd}" fill="none" stroke="${rgba(stroke, 0.45)}" stroke-width="${U * 0.18}" pathLength="1" stroke-dasharray="1" stroke-dashoffset="${(1 - p).toFixed(3)}"/>`; }).join("") + root.descendants().map((d, i) => { const p = ease(clamp(t * 1.6 - d.depth * 0.18)); const colr = d.depth ? colors(d.depth) : PAL.accent; const lbl = d.data.name || d.data.id || ""; const anchor = radial ? (d.px > 0 ? "start" : "end") : "start"; const lx = radial ? d.px : d.px; const ly = radial ? d.py : d.py; return `<g opacity="${p.toFixed(3)}"><circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${(U * (d.children ? 0.55 : 0.38) * (0.6 + 0.4 * p)).toFixed(2)}" fill="${colr}"/><text x="${(lx + (anchor === "start" ? U * 0.9 : -U * 0.9)).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" font-size="${fsL.toFixed(1)}" font-weight="600" fill="${PAL.text}" font-family="var(--body)">${esc(lbl)}</text></g>`; }).join("") + "</g>";
     } else if (type === "treemap" || type === "pack" || type === "sunburst" || type === "partition") {
       const data = v.data || { name: sc.title || "root", children: (sc.visual.metrics || [{ label: "A", value: 30 }, { label: "B", value: 70 }]).map((m0) => ({ name: m0.label, value: m0.value })) };
       const root = d3.hierarchy(data).sum((d) => d.value || 0).sort((a, b) => (b.value || 0) - (a.value || 0));
