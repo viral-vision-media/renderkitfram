@@ -77,8 +77,11 @@ export async function authenticate(request: Request, db: ControlPlaneDb, env: En
   return { agentId: agent.agentId, tenantId: agent.tenantId, name: agent.name, scopes: agent.scopes, isAdmin: agent.isAdmin, via: "agent", maxConcurrentJobs: agent.maxConcurrentJobs, ratePerMinute: agent.ratePerMinute };
 }
 
+/** A write/cancel/retry grant implies reading the same resource family. */
+const IMPLIES_READ: Partial<Record<Scope, Scope[]>> = { "jobs:read": ["jobs:write", "jobs:cancel", "jobs:retry"], "projects:read": ["projects:write"], "workers:read": ["workers:write"] };
+
 export function requireScope(ctx: AuthContext, scope: Scope): void {
-  if (ctx.isAdmin || ctx.scopes.includes("admin") || ctx.scopes.includes(scope)) return;
+  if (ctx.isAdmin || ctx.scopes.includes("admin") || ctx.scopes.includes(scope) || (IMPLIES_READ[scope] || []).some((s) => ctx.scopes.includes(s))) return;
   throw new RenderKitError("FORBIDDEN", `Agent "${ctx.name}" lacks the required scope "${scope}".`, { httpStatus: 403 });
 }
 

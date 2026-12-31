@@ -31,16 +31,20 @@ export class WorkerApi {
     return authenticateWorker(key, claimed ?? null, this.db, this.env);
   }
 
+  /** Only the worker that currently holds a job may report on it: an unassigned job (never claimed, requeued
+   *  after a lost heartbeat, or finished) belongs to nobody, so a late call from a worker that lost it is refused. */
   private async requireAssigned(jobId: string, workerId: string): Promise<JobRecord> {
     const job = await this.db.getJob(jobId);
     if (!job) throw new RenderKitError("NOT_FOUND", `Unknown job ${jobId}`, { httpStatus: 404 });
-    if (job.assignedWorkerId && job.assignedWorkerId !== workerId) throw new RenderKitError("FORBIDDEN", `Job ${jobId} is assigned to another worker.`, { httpStatus: 403 });
+    if (!job.assignedWorkerId) throw new RenderKitError("FORBIDDEN", `Job ${jobId} is not assigned to any worker (status ${job.status}).`, { httpStatus: 403 });
+    if (job.assignedWorkerId !== workerId) throw new RenderKitError("FORBIDDEN", `Job ${jobId} is assigned to another worker.`, { httpStatus: 403 });
     return job;
   }
 
   async poll(request: Request): Promise<Response> {
-    const workerId = await this.auth(request);
     const body = (await request.json().catch(() => ({}))) as WorkerPollBody;
+    // A shared-secret self-hosted worker states its id in the body; a registered worker is known by its key hash.
+    const workerId = await this.auth(request, typeof body.workerId === "string" ? body.workerId : null);
     const caps = Array.isArray(body.capabilities) ? body.capabilities.filter((c) => typeof c === "string") : [];
     const maxConc = Math.max(1, Math.min(8, Number(body.maxConcurrency) || 1));
     const existing = await this.db.getWorker(workerId, true);
@@ -52,8 +56,10 @@ export class WorkerApi {
       if (!secret || key !== secret) throw new RenderKitError("AUTH_REQUIRED", `Worker "${workerId}" is not registered.`, { httpStatus: 401 });
       await this.db.upsertWorker({ workerId, tenantId: "default", kind: "external", name: body.name || workerId, role: workerRole(body.role), state: "idle", capabilities: caps, maxConcurrency: maxConc, activeJobs: 0, vcpus: 0, memMiB: 0, diskGiB: 0, engine: body.engine || {}, lastHeartbeatAt: iso(), provider: "external" });
     } else {
-      await this.db.db.prepare("UPDATE workers SET capabilities_json = ?, max_concurrency = ?, engine_json = ?, last_heartbeat_at = ?, kind = COALESCE(kind, 'external'), state = CASE WHEN state IN ('offline','unhealthy') THEN 'idle' ELSE state END WHERE worker_id = ?")
-        .bind(JSON.stringify(caps.length ? caps : existing.capabilities), maxConc, JSON.stringify(body.engine || existing.engine || {}), iso(), workerId).run();
+      // engine facts from the daemon are merged into the record: the gateway's own markers (the Instabox key that owns
+      // the sandbox) must survive a poll
+      await this.db.db.prepare("UPDATE workers SET capabilities_json = ?, max_concurrency = ?, engine_json = json_patch(COALESCE(engine_json, '{}'), ?), last_heartbeat_at = ?, kind = COALESCE(kind, 'external'), state = CASE WHEN state IN ('offline','unhealthy') THEN 'idle' ELSE state END WHERE worker_id = ?")
+        .bind(JSON.stringify(caps.length ? caps : existing.capabilities), maxConc, JSON.stringify(body.engine || {}), iso(), workerId).run();
     }
     const active = await this.db.syncWorkerLoad(workerId);
     const worker = (await this.db.getWorker(workerId))!;
@@ -69,9 +75,10 @@ export class WorkerApi {
           .bind(job.jobId, job.tenantId, workerId, "job.claimed", "queued", `Claimed by ${worker.name} (${worker.kind})`, iso()).run();
         await this.db.pushStage(job.jobId, "RUNNING", workerId);
         // keep an Instabox sandbox awake while it renders (renewed by events; released on done)
-        if (worker.sandboxId && this.env.INSTABOX_API_KEY) {
-          const { InstaboxClient } = await import("@renderkitfram/instabox");
-          await new InstaboxClient({ apiKey: this.env.INSTABOX_API_KEY, apiUrl: this.env.INSTABOX_API_URL }).putActivityLease(worker.sandboxId, job.jobId, 900).catch(() => undefined);
+        if (worker.sandboxId) {
+          // the key of the sandbox's own org (any configured Instabox key, not only the Worker secret)
+          const client = await this.scheduler.keys.clientForMachine(worker.sandboxId);
+          if (client) await client.putActivityLease(worker.sandboxId, job.jobId, 900).catch(() => undefined);
         }
         // Daemon contract: 200 { job: { jobId, manifest, checkpoint, leaseSeconds } } or 204 when nothing is claimable.
         return Response.json({ job: { jobId: job.jobId, manifest: job.manifest, attempt: job.attempts, checkpoint: job.checkpoint, leaseSeconds: LEASE_SECONDS }, cancel: cancels.length > 0, heartbeatSeconds: LEASE_SECONDS / 2 });
@@ -81,9 +88,9 @@ export class WorkerApi {
   }
 
   async event(jobId: string, request: Request): Promise<Response> {
-    const workerId = await this.auth(request);
-    const job = await this.requireAssigned(jobId, workerId);
     const ev = (await request.json().catch(() => ({}))) as unknown as Record<string, unknown>;
+    const workerId = await this.auth(request, typeof ev.workerId === "string" ? ev.workerId : null);
+    const job = await this.requireAssigned(jobId, workerId);
     const type = typeof ev.eventType === "string" ? (ev.eventType as string) : typeof ev.type === "string" ? (ev.type as string) : "progress";
     const stage = (ev.stage as string | undefined) || job.progress.stage;
     const percent = typeof ev.percent === "number" ? Math.max(0, Math.min(100, ev.percent as number)) : job.progress.percent;
@@ -111,9 +118,9 @@ export class WorkerApi {
 
   /** Raw artifact upload streamed straight into the job's GitHub Release (never buffered). */
   async artifact(jobId: string, request: Request): Promise<Response> {
-    const workerId = await this.auth(request, null);
-    const job = await this.requireAssigned(jobId, workerId);
     const url = new URL(request.url);
+    const workerId = await this.auth(request, url.searchParams.get("workerId"));
+    const job = await this.requireAssigned(jobId, workerId);
     const kind = url.searchParams.get("kind") || "video";
     const profile = url.searchParams.get("profile") || undefined;
     const filename = safeName(url.searchParams.get("filename") || `${kind}.bin`);
@@ -149,9 +156,9 @@ export class WorkerApi {
 
   /** Concatenate uploaded parts (streamed part → final asset, never buffered) into one release asset. */
   async assemble(jobId: string, request: Request): Promise<Response> {
-    const workerId = await this.auth(request, null);
-    const job = await this.requireAssigned(jobId, workerId);
     const url = new URL(request.url);
+    const workerId = await this.auth(request, url.searchParams.get("workerId"));
+    const job = await this.requireAssigned(jobId, workerId);
     const kind = url.searchParams.get("kind") || "video";
     const profile = url.searchParams.get("profile") || undefined;
     const filename = safeName(url.searchParams.get("filename") || `${kind}.bin`);
@@ -306,15 +313,15 @@ export class WorkerApi {
   }
 
   async done(jobId: string, request: Request): Promise<Response> {
-    const workerId = await this.auth(request);
-    const job = await this.requireAssigned(jobId, workerId);
     const body = (await request.json().catch(() => ({}))) as unknown as Record<string, unknown>;
+    const workerId = await this.auth(request, typeof body.workerId === "string" ? body.workerId : null);
+    const job = await this.requireAssigned(jobId, workerId);
     const status = String(body.status || "FAILED").toUpperCase();
     await this.db.db.prepare("UPDATE workers SET active_jobs = MAX(active_jobs - 1, 0), current_job_id = NULL, state = 'idle', last_heartbeat_at = ? WHERE worker_id = ?").bind(iso(), workerId).run();
     const worker = await this.db.getWorker(workerId, true);
-    if (worker?.sandboxId && this.env.INSTABOX_API_KEY) {
-      const { InstaboxClient } = await import("@renderkitfram/instabox");
-      await new InstaboxClient({ apiKey: this.env.INSTABOX_API_KEY, apiUrl: this.env.INSTABOX_API_URL }).deleteActivityLease(worker.sandboxId, jobId).catch(() => undefined);
+    if (worker?.sandboxId) {
+      const client = await this.scheduler.keys.clientForMachine(worker.sandboxId);
+      if (client) await client.deleteActivityLease(worker.sandboxId, jobId).catch(() => undefined);
     }
     const report = body.report as Record<string, unknown> | undefined;
     const checkpoint = (body.checkpoint as Record<string, unknown> | undefined) || job.checkpoint;

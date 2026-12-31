@@ -8,7 +8,7 @@ import { TOOLS, type ToolContext } from "./tools.ts";
 import type { Env } from "./types.ts";
 import { zodToJsonSchema } from "./zod-json.ts";
 
-export const SERVER_INFO = { name: "renderkitfram", version: "3.0.0" };
+export const SERVER_INFO = { name: "renderkitfram", version: "3.1.0" };
 export const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const LATEST_PROTOCOL = SUPPORTED_PROTOCOLS[0];
 
@@ -72,9 +72,10 @@ export async function handleMcp(request: Request, env: Env): Promise<Response> {
           return respond({ content: [{ type: "text", text: `Invalid arguments for ${params.name}: ${issues}` }], isError: true });
         }
         const result = await tool.handler(args.data as Record<string, unknown>, ctx);
-        // Key-issuing admin tools must hand the new key to its owner exactly once; everything else is scrubbed.
+        // Key-issuing admin tools must hand the new key to its owner exactly once; everything else is scrubbed
+        // in BOTH representations (a worker traceback or an Instabox answer must never carry a live secret).
         const safe = KEY_ISSUING_TOOLS.has(tool.name) ? result : redactSecrets(result);
-        return respond({ content: [{ type: "text", text: JSON.stringify(result, null, 2) }], structuredContent: result as Record<string, unknown>, isError: false });
+        return respond({ content: [{ type: "text", text: JSON.stringify(safe, null, 2) }], structuredContent: safe as Record<string, unknown>, isError: false });
       } catch (err) {
         const e = err instanceof RenderKitError ? err : new RenderKitError("INTERNAL_ERROR", "Tool execution failed on the gateway.", { retryable: true, cause: err });
         if (!(err instanceof RenderKitError)) console.error("tool error", params.name, err instanceof Error ? err.message : String(err));

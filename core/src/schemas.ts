@@ -209,7 +209,7 @@ export const renderPreviewSchema = z.object({
 });
 export const listJobsSchema = z.object({ limit: z.number().int().min(1).max(100).default(20), status: z.string().max(40).optional(), projectId: z.string().max(120).optional() });
 export const publishVideoSchema = z.object({ jobId: z.string().min(3).max(120), updateGallery: z.boolean().default(true) });
-export const updateJobSchema = z.object({ jobId: z.string().min(3).max(120), priority: z.enum(["low", "normal", "high"]).optional() });
+export const updateJobSchema = z.object({ jobId: z.string().min(3).max(120), priority: z.enum(["low", "normal", "high"]).optional(), queue: z.boolean().optional().describe("Queue a job created with autoExecute:false") });
 export const listPluginsSchema = z.object({ category: z.string().max(40).optional() });
 export const deleteReleaseSchema = z.object({ tag: z.string().min(3).max(120).regex(/^[a-zA-Z0-9_.-]+$/) });
 export const createAgentSchema = z.object({

@@ -79,7 +79,7 @@ class GatewayClient:
 
         size = path.stat().st_size
         digest = sha256 or self._sha256(path)
-        common = {"filename": path.name, "kind": kind, "profile": profile or "", "mime": mime, "sha256": digest}
+        common = {"filename": path.name, "kind": kind, "profile": profile or "", "mime": mime, "sha256": digest, "workerId": self.worker_id}
         if size <= self.PART_BYTES:
             q = urllib.parse.urlencode({**common, "size": size})
             with path.open("rb") as fh:
@@ -321,7 +321,7 @@ class WorkerDaemon:
                     artifacts.append({**body, "kind": "audio_master", "profileId": None, "filename": master.name, "sizeBytes": master.stat().st_size})
             final_status = "COMPLETED" if status == "COMPLETED" and not errors else "FAILED" if status != "COMPLETED" else "FAILED"
             qc = {pid: {"passed": e.get("qc", {}).get("passed"), "score": e.get("qc", {}).get("score"), "hardFailures": e.get("qc", {}).get("hardFailures"), "videoChecks": e.get("qc", {}).get("videoChecks"), "audioChecks": e.get("qc", {}).get("audioChecks")} for pid, e in report.get("formats", {}).items()}
-            payload = {"status": final_status, "report": report, "qcReports": qc, "artifacts": artifacts,
+            payload = {"status": final_status, "workerId": self.worker_id, "report": report, "qcReports": qc, "artifacts": artifacts,
                        "errorDetails": None if final_status == "COMPLETED" else {"code": "QC_FAILED" if status == "QC_FAILED" else "PUBLISHING_ERROR", "message": "; ".join(errors)[:500] or "Quality control did not pass", "retryable": bool(errors)}}
             flush_events()
             st, body = self.client.done(job_id, payload)

@@ -9,7 +9,9 @@ export interface Env {
   ADMIN_TOKEN?: string;          // legacy single-admin token; agents table is the primary auth
   MCP_AUTH_TOKEN?: string;       // legacy alias of ADMIN_TOKEN
   AGENT_TOKEN?: string;          // bootstrap agent token (migration) — hashed into agents table
-  INSTABOX_API_KEY?: string;
+  INSTABOX_API_KEY?: string;       // implicit key of the Instabox key ring (more keys live in D1: instabox_keys)
+  INSTABOX_KEY_ENC_SECRET?: string; // optional: seals stored Instabox keys (default: derived from WORKER_CALLBACK_SECRET)
+  ADMIN_ORIGINS?: string;           // optional comma-separated extra origins allowed to call the admin REST API from a browser
   GITHUB_TOKEN?: string;
   WORKER_CALLBACK_SECRET?: string; // legacy shared secret for worker endpoints (optional)
   // vars

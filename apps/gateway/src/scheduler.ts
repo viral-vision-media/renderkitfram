@@ -1,9 +1,10 @@
 import type { ArtifactRecord, JobRecord, QcReport, WorkerInfo } from "@renderkitfram/core";
 import { RenderKitError } from "@renderkitfram/core";
-import { InstaboxClient, type InstaboxLimits, type InstaboxMachine } from "@renderkitfram/instabox";
-import { InstaboxSandboxPool, WORKER_HOME } from "@renderkitfram/instabox";
+import type { InstaboxLimits, InstaboxMachine, InstaboxKeyCandidate } from "@renderkitfram/instabox";
+import { InstaboxSandboxPool, WORKER_HOME, outcomeFromError } from "@renderkitfram/instabox";
 import { newKey, sha256Hex, workerKeyHash } from "./auth.ts";
 import { ControlPlaneDb, iso, jobFromRow, parse } from "./db.ts";
+import { InstaboxKeyStore, summarizeKeys, type InstaboxKeyPublicView, type InstaboxKeySummary } from "./instabox-keys.ts";
 import type { DbJobRow } from "./types.ts";
 import { BOOTSTRAP_SCRIPT } from "./bootstrap-script.ts";
 import { GitHubClient, releaseTagForJob, type ReleaseInfo } from "./github.ts";
@@ -11,11 +12,20 @@ import type { Env, QueueMessage } from "./types.ts";
 
 export interface InstaboxStatus {
   configured: boolean; blocked: boolean; cardRequired: boolean | null; message: string; actionUrl?: string; docsUrl?: string;
-  machineCount?: number; runningCount?: number; limits?: InstaboxLimits | null; checkedAt?: string;
+  machineCount?: number; runningCount?: number; limits?: InstaboxLimits | null; checkedAt?: string | null;
+  /** Per-key state (never a secret) and the aggregate, for health_check / the gallery admin panel. */
+  keys?: InstaboxKeyPublicView[]; summary?: InstaboxKeySummary;
 }
 
-const BLOCK_KEY = "instabox.blocked";
-const BLOCK_TTL_MS = 10 * 60_000;
+const CARD_URL = "https://dashboard.instabox.sh/card";
+const CARD_DOC = "https://instabox.sh/docs/errors#card-required";
+const KEYS_URL = "https://dashboard.instabox.sh/api-keys";
+
+/** Instabox status without key identities (what a job's error details may carry to any agent of the tenant). */
+export function publicInstaboxStatus(status: InstaboxStatus): Omit<InstaboxStatus, "keys"> {
+  const { keys: _keys, ...rest } = status;
+  return rest;
+}
 
 export function executorMode(env: Env, setting: string | null): "auto" | "instabox" | "external" {
   const v = (setting || env.EXECUTOR_MODE || "auto").toLowerCase();
@@ -41,7 +51,12 @@ async function deriveInstaboxWorkerKey(env: Env, machineId: string): Promise<str
  * (stale heartbeats, queue deadlines, cancellations). All state lives in D1 so every isolate sees the same truth.
  */
 export class Scheduler {
-  constructor(readonly env: Env, readonly db: ControlPlaneDb, readonly github: GitHubClient, private readonly log: (msg: string) => void = () => undefined) {}
+  /** Instabox key ring: the Worker secret plus every key added through the admin API / gallery. */
+  readonly keys: InstaboxKeyStore;
+
+  constructor(readonly env: Env, readonly db: ControlPlaneDb, readonly github: GitHubClient, private readonly log: (msg: string) => void = () => undefined) {
+    this.keys = new InstaboxKeyStore(env, db);
+  }
 
   async queueTimeoutSeconds(): Promise<number> { return Number((await this.db.getSetting("queue.timeoutSeconds")) || this.env.QUEUE_TIMEOUT_SECONDS || 1800); }
   async staleSeconds(): Promise<number> { return Number((await this.db.getSetting("job.staleHeartbeatSeconds")) || this.env.STALE_HEARTBEAT_SECONDS || 120); }
@@ -63,35 +78,49 @@ export class Scheduler {
     return sent;
   }
 
-  // ---- Instabox status (cached) ------------------------------------------------------
-  async instaboxStatus(): Promise<InstaboxStatus> {
-    if (!this.env.INSTABOX_API_KEY) return { configured: false, blocked: false, cardRequired: null, message: "INSTABOX_API_KEY is not configured on the gateway." };
-    const cached = await this.db.getSetting(BLOCK_KEY).then((s) => (s ? (JSON.parse(s) as InstaboxStatus & { at: number }) : null)).catch(() => null);
-    if (cached && Date.now() - cached.at < BLOCK_TTL_MS) return cached;
-    const client = new InstaboxClient({ apiKey: this.env.INSTABOX_API_KEY, apiUrl: this.env.INSTABOX_API_URL });
-    const health = await client.healthCheck();
-    const blocked = Boolean(health.cardRequired && health.machineCount === 0);
-    const status: InstaboxStatus = {
-      configured: true, blocked, cardRequired: health.cardRequired ?? null, message: health.message, limits: health.limits || undefined,
-      machineCount: health.machineCount, runningCount: health.runningCount, checkedAt: health.checkedAt,
-      ...(blocked ? { actionUrl: "https://dashboard.instabox.sh/card", docsUrl: "https://instabox.sh/docs/errors#card-required" } : {})
+  // ---- Instabox status (per key, cached in D1) ---------------------------------------
+  /** Aggregate over every configured key. `blocked` = nothing can provision a sandbox and no machine is running. */
+  async instaboxStatus(opts: { force?: boolean } = {}): Promise<InstaboxStatus> {
+    if (!(await this.keys.configured())) {
+      return { configured: false, blocked: false, cardRequired: null, message: "Instabox is not configured on the gateway: add an Instabox API key in the gallery admin panel (Instabox Keys) or set the INSTABOX_API_KEY Worker secret.", keys: [] };
+    }
+    await this.keys.refreshStale(opts).catch(() => 0);
+    const keys = await this.keys.publicViews();
+    const summary = summarizeKeys(keys);
+    const enabled = keys.filter((k) => k.enabled);
+    const provisioning = summary.ok + summary.pending;
+    const allCard = summary.cardBlocked > 0 && provisioning === 0;
+    const allRejected = enabled.length > 0 && provisioning === 0 && summary.cardBlocked === 0;
+    const blocked = enabled.length === 0 || (summary.canCreate === 0 && summary.runningCount === 0);
+    const rejected = enabled.find((k) => k.status === "invalid") || enabled.find((k) => k.status === "payment_blocked");
+    const limits: InstaboxLimits | null = summary.maxMachines === null ? null : { maxMachines: summary.maxMachines, maxSnapshots: 0, maxStoredGiB: 0 };
+    return {
+      configured: true, blocked, cardRequired: allCard ? true : null,
+      message: enabled.length === 0
+        ? "Every Instabox key is disabled. Enable one in the gallery admin panel (Instabox Keys)."
+        : allRejected && rejected
+          ? `Every Instabox key was rejected: ${rejected.statusMessage || rejected.lastError || "unknown error"}. Create a fresh key at ${KEYS_URL} and add it in the gallery admin panel.`
+          : blocked
+            ? allCard
+              ? `Every usable Instabox workspace must add a verification card before a sandbox can be created (no charge): ${CARD_URL}`
+              : `No Instabox key can provision a sandbox right now (${summary.pending} key(s) still being checked).`
+            : `Instabox ready: ${summary.ok} key(s) healthy, ${summary.runningCount} machine(s) running, plan limit ${summary.maxMachines ?? "?"}.`,
+      actionUrl: allCard ? CARD_URL : allRejected ? KEYS_URL : undefined, docsUrl: allCard ? CARD_DOC : allRejected ? "https://instabox.sh/docs/errors" : undefined,
+      limits, machineCount: summary.machineCount, runningCount: summary.runningCount, checkedAt: summary.checkedAt, keys, summary
     };
-    if (blocked) await this.db.setSetting(BLOCK_KEY, JSON.stringify({ ...status, at: Date.now() }));
-    else if (cached) await this.db.setSetting(BLOCK_KEY, JSON.stringify({ ...status, at: Date.now() }));
-    return status;
   }
 
+  /** Record a provisioning failure against the key that produced it (the ring already noted DB keys). */
   async markInstaboxBlocked(err: RenderKitError): Promise<void> {
-    const status: InstaboxStatus = {
-      configured: true, blocked: err.code === "INSTABOX_CARD_REQUIRED", cardRequired: err.code === "INSTABOX_CARD_REQUIRED" ? true : null, message: err.message, at: Date.now(),
-      actionUrl: (err.details?.actionUrl as string) || undefined, docsUrl: (err.details?.docsUrl as string) || undefined
-    } as InstaboxStatus & { at: number };
-    await this.db.setSetting(BLOCK_KEY, JSON.stringify(status));
+    const keyId = err.details?.keyId;
+    if (typeof keyId === "string" && keyId !== "env") return; // a stored key: the ring already recorded it against that key
+    await this.keys.recordEnvError(err).catch(() => undefined);
   }
 
   // ---- queue consumer ---------------------------------------------------------------
   async onQueueMessage(msg: QueueMessage): Promise<void> {
     if (msg.type === "reconcile" || !msg.jobId) { await this.reconcile(); return; }
+    const message = msg as QueueMessage & { attempts?: number };
     const job = await this.db.getJob(msg.jobId, msg.tenantId || undefined);
     if (!job) { this.log(`queue: unknown job ${msg.jobId}`); return; }
     if (job.status !== "QUEUED") return; // already claimed, cancelled, or finished — idempotent
@@ -102,7 +131,7 @@ export class Scheduler {
     }
     const mode = executorMode(this.env, await this.db.getSetting("executor.mode"));
     const extAvailable = (await this.db.listWorkers(job.tenantId)).some((w) => w.kind === "external" && w.capabilities.includes("chromium") && Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000);
-    const instaboxWanted = mode !== "external" && Boolean(this.env.INSTABOX_API_KEY);
+    const instaboxWanted = mode !== "external" && (await this.keys.configured());
     if (instaboxWanted) {
       try {
         const worker = await this.ensureInstaboxWorker(job);
@@ -112,9 +141,14 @@ export class Scheduler {
         const e = err instanceof RenderKitError ? err : new RenderKitError("INSTABOX_UNAVAILABLE", err instanceof Error ? err.message : String(err), { retryable: true });
         await this.markInstaboxBlocked(e);
         await this.db.audit(job.jobId, "executor.instabox_unavailable", "gateway", e.message, { code: e.code });
+        if (!extAvailable && e.retryable && (message.attempts ?? 0) < 4) {
+          // A transient Instabox problem (rate limit, no capacity, cooldown, bootstrap timeout): let the queue
+          // redeliver with backoff instead of parking the job until its deadline.
+          throw e;
+        }
         if (!extAvailable) {
           // No executor can take this job now: shorten the deadline so the agent gets a precise error quickly.
-          const seconds = e.code === "INSTABOX_CARD_REQUIRED" ? 90 : 180;
+          const seconds = e.code === "INSTABOX_CARD_REQUIRED" || e.code === "INSTABOX_KEY_INVALID" ? 90 : 180;
           await this.db.db.prepare("UPDATE jobs SET queue_deadline_at = ? WHERE job_id = ?").bind(new Date(Date.now() + seconds * 1000).toISOString(), job.jobId).run();
           await this.db.appendEvent(job.jobId, job.tenantId, null, "executor.waiting", "gateway", `No executor available yet (${e.code}); waiting ${seconds}s for a self-hosted worker before failing.`);
           return;
@@ -122,7 +156,7 @@ export class Scheduler {
       }
     }
     if (mode === "instabox" && !instaboxWanted) {
-      await this.failNoExecutor(job, "NO_EXECUTOR", "Instabox executor is selected but INSTABOX_API_KEY is not configured on the gateway.");
+      await this.failNoExecutor(job, "NO_EXECUTOR", "Instabox executor is selected but no Instabox key is configured on the gateway. Add one in the gallery admin panel (Instabox Keys) or set INSTABOX_API_KEY.");
       return;
     }
     if (extAvailable) {
@@ -130,7 +164,7 @@ export class Scheduler {
       return;
     }
     if (!instaboxWanted && mode !== "instabox") {
-      await this.failNoExecutor(job, "NO_EXECUTOR", "No production worker is available: Instabox is not configured and no self-hosted worker is registered. Register one with register_worker or add INSTABOX_API_KEY.");
+      await this.failNoExecutor(job, "NO_EXECUTOR", "No production worker is available: Instabox is not configured and no self-hosted worker is registered. Register one with register_worker or add an Instabox key in the gallery admin panel.");
     }
   }
 
@@ -139,7 +173,7 @@ export class Scheduler {
     await this.db.setError(job.jobId, "FAILED", {
       code, message, retryable: true,
       ...(instabox?.blocked ? { docsUrl: instabox.docsUrl } : {}),
-      details: { executorMode: executorMode(this.env, await this.db.getSetting("executor.mode")), instabox, selfHosted: "register_worker → run `python -m renderkitfram_engine.cli worker --gateway <url> --key <worker key>`" }
+      details: { executorMode: executorMode(this.env, await this.db.getSetting("executor.mode")), instabox: instabox ? publicInstaboxStatus(instabox) : null, selfHosted: "register_worker → run `python -m renderkitfram_engine.cli worker --gateway <url> --key <worker key>`" }
     } as JobRecord["errorDetails"]);
     await this.db.pushStage(job.jobId, "FAILED", "gateway");
     await this.db.appendEvent(job.jobId, job.tenantId, null, "job.failed", "gateway", message);
@@ -147,8 +181,20 @@ export class Scheduler {
   }
 
   // ---- Instabox executor provisioning ---------------------------------------------
+  /** Provision through the key ring: keys are tried best-first and a revoked / card-blocked / exhausted key is skipped. */
   async ensureInstaboxWorker(job: JobRecord): Promise<WorkerInfo | null> {
-    const client = new InstaboxClient({ apiKey: this.env.INSTABOX_API_KEY!, apiUrl: this.env.INSTABOX_API_URL });
+    const outcome = await this.keys.ring().withFallback({ purpose: "create" }, (cand) => this.provisionInstaboxWorker(cand, job));
+    if ("error" in outcome) {
+      const err = outcome.error;
+      if (outcome.tried.length > 1) err.message = `${err.message} (tried ${outcome.tried.length} Instabox key(s))`;
+      throw err;
+    }
+    return outcome.result;
+  }
+
+  async provisionInstaboxWorker(cand: InstaboxKeyCandidate, job: JobRecord): Promise<WorkerInfo | null> {
+    const { client, source } = cand;
+    const keyId = source.keyId;
     const pool = new InstaboxSandboxPool(client, Number(this.env.DEFAULT_POOL_SIZE || 5), { repoUrl: this.github.repoUrl() });
     const bootstrapTag = `v2`; // engine major version tag for snapshot reuse
     const machine: InstaboxMachine = await pool.ensureAvailableSandbox(undefined, bootstrapTag);
@@ -157,28 +203,37 @@ export class Scheduler {
     const workerKey = await deriveInstaboxWorkerKey(this.env, machine.id);
     let worker = await this.db.getWorker(workerId);
     const isNew = !worker || !worker.keyHash;
+    if (worker && worker.sandboxId && worker.sandboxId !== machine.id) {
+      // Same slot name, new machine (the old one was deleted or expired): the daemon key is per machine, so it
+      // must be re-derived or every poll of the new daemon would be rejected.
+      if (worker.activeJobs > 0 && worker.tenantId !== job.tenantId) throw new RenderKitError("NO_EXECUTOR", `Instabox worker ${worker.name} is busy with another job; retrying when a machine frees up.`, { retryable: true });
+      await this.db.db.prepare("UPDATE workers SET sandbox_id = ?, machine_name = ?, key_hash = ?, key_prefix = ? WHERE worker_id = ?")
+        .bind(machine.id, machine.name || null, await workerKeyHash(workerKey), workerKey.slice(0, 14) + "…", workerId).run();
+    } else if (worker && worker.tenantId !== job.tenantId) {
+      if (worker.activeJobs > 0) throw new RenderKitError("NO_EXECUTOR", `Instabox worker ${worker.name} is busy with a job of another tenant; retrying when it is idle.`, { retryable: true });
+      await this.db.db.prepare("UPDATE workers SET tenant_id = ? WHERE worker_id = ?").bind(job.tenantId, workerId).run();
+    }
     if (isNew) {
       await this.db.upsertWorker({
         workerId, tenantId: job.tenantId, kind: "instabox", name: machine.name || workerId, role: (machine.metadata?.role as WorkerInfo["role"]) || "general", state: "starting",
         capabilities: ["chromium", "ffmpeg", "audio", "narration", "qc"], maxConcurrency: 1, activeJobs: 0, sandboxId: machine.id, machineName: machine.name,
         vcpus: machine.spec?.vcpus ?? 4, memMiB: machine.spec?.memMiB ?? 8192, diskGiB: machine.spec?.persistentDiskGiB ?? 20, keyHash: await workerKeyHash(workerKey), keyPrefix: workerKey.slice(0, 14) + "…",
-        engine: { template: machine.template?.id, machineState: machine.state }, lastHeartbeatAt: iso(), provider: "instabox"
+        engine: { template: machine.template?.id, machineState: machine.state, instaboxKeyId: keyId }, lastHeartbeatAt: iso(), provider: "instabox"
       });
       worker = await this.db.getWorker(workerId);
-    } else if (worker && worker.tenantId !== job.tenantId) {
-      await this.db.db.prepare("UPDATE workers SET tenant_id = ? WHERE worker_id = ?").bind(job.tenantId, workerId).run();
     }
+    await this.keys.noteMachine(workerId, keyId, machine);
     // Keep the sandbox awake while a job is pending (renewed by heartbeats; best effort).
     await client.putActivityLease(machine.id, job.jobId, 900).catch(() => undefined);
     if (!(await pool.isBootstrapped(machine))) {
       await this.db.appendEvent(job.jobId, job.tenantId, null, "sandbox.bootstrap", "gateway", `Bootstrapping Instabox sandbox ${machine.name} (FFmpeg, Chromium, audio engines)…`);
       const script = await this.loadBootstrapScript();
-      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.0.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
+      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.1.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
       const result = await pool.waitBootstrap(machine, 9 * 60_000);
       if (!result.ok) throw new RenderKitError("SANDBOX_TIMEOUT", `Sandbox ${machine.name} bootstrap did not complete: ${result.log.slice(-300)}`, { retryable: true });
       await pool.snapshotIfMissing(machine, bootstrapTag).catch(() => null);
     }
-    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.0.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
+    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.1.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
     await this.db.updateWorkerState(workerId, "idle", 0);
     return (await this.db.getWorker(workerId)) ?? null;
   }
@@ -199,11 +254,11 @@ export class Scheduler {
     }
     const found = await this.github.findReleaseIncludingDrafts(tag).catch(() => null);
     if (found) {
-      await this.db.rememberReleaseId(tag, found.id);
+      await this.db.rememberReleaseId(tag, found.id, job.tenantId, job.jobId);
       return found;
     }
     const created = await this.github.ensureRelease(tag, `renderkitfram video ${job.jobId}`, body, draft);
-    await this.db.rememberReleaseId(tag, created.id);
+    await this.db.rememberReleaseId(tag, created.id, job.tenantId, job.jobId);
     return created;
   }
   /** Delete race-created duplicate releases with the same tag (keep the one that carries the assets). */
@@ -280,7 +335,13 @@ export class Scheduler {
       durationSeconds: job.manifest.durationSeconds, fps: job.manifest.fps, executor: job.executor, createdAt: iso(), profiles: videoRows,
       thumbnail: thumbnails[0]?.url, releaseUrl, galleryPublishedAt: iso()
     });
-    await this.github.putFile(path, JSON.stringify({ project: "renderkitfram", updatedAt: iso(), videos: others.slice(0, 200) }, null, 2), `gallery: publish video ${job.jobId}`); // .github/workflows/pages.yml deploys the site
+    const next = { project: "renderkitfram", updatedAt: iso(), videos: others.slice(0, 200) };
+    // two jobs finishing at once race on this file: the second writer merges into the fresh content
+    await this.github.putFileMerging<string>(path, JSON.stringify(next, null, 2), `gallery: publish video ${job.jobId}`, (freshText, mineText) => {
+      const fresh = parse<{ videos?: Array<Record<string, unknown>> }>(freshText, { videos: [] });
+      const mine = parse<{ videos?: Array<Record<string, unknown>> }>(mineText, { videos: [] });
+      return JSON.stringify({ project: "renderkitfram", updatedAt: iso(), videos: [...(mine.videos || []), ...(fresh.videos || []).filter((v) => v.jobId !== job.jobId)].slice(0, 200) }, null, 2);
+    }); // .github/workflows/pages.yml deploys the site
     return this.env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/";
   }
 
@@ -311,9 +372,9 @@ export class Scheduler {
     } else if (job.executor === "instabox" && job.assignedWorkerId) {
       // Hard stop inside the sandbox: the engine also honours the cancel flag on its next event.
       const worker = await this.db.getWorker(job.assignedWorkerId, true);
-      if (worker?.sandboxId && this.env.INSTABOX_API_KEY) {
-        const client = new InstaboxClient({ apiKey: this.env.INSTABOX_API_KEY, apiUrl: this.env.INSTABOX_API_URL });
-        await client.exec(worker.sandboxId, { cmd: `pkill -f 'renderkitfram_engine' || true`, timeoutSeconds: 20 }).catch(() => undefined);
+      if (worker?.sandboxId) {
+        const client = await this.keys.clientForMachine(worker.sandboxId);
+        if (client) await client.exec(worker.sandboxId, { cmd: `pkill -f 'renderkitfram_engine' || true`, timeoutSeconds: 20 }).catch(() => undefined);
       }
     }
     await this.db.appendEvent(job.jobId, job.tenantId, null, "job.cancel_requested", by, `Cancellation requested by ${by}`);
@@ -333,17 +394,20 @@ export class Scheduler {
         stats.cancelled++;
         continue;
       }
-      await this.db.pushStage(job.jobId, "INTERRUPTED", "gateway");
-      stats.interrupted++;
       const attempts = job.attempts + 1;
       if (attempts <= job.maxRetries) {
-        await this.db.requeueJob(job.jobId, `Worker ${job.assignedWorkerId || "?"} stopped reporting (stale heartbeat); requeued (attempt ${attempts}/${job.maxRetries}) from checkpoint`, new Date(Date.now() + (await this.queueTimeoutSeconds()) * 1000).toISOString(), true);
-        await this.db.db.prepare("UPDATE jobs SET attempts = attempts + 1 WHERE job_id = ?").bind(job.jobId).run();
+        const moved = await this.db.requeueJob(job.jobId, `Worker ${job.assignedWorkerId || "?"} stopped reporting (stale heartbeat); requeued (attempt ${attempts}/${job.maxRetries}) from checkpoint`, new Date(Date.now() + (await this.queueTimeoutSeconds()) * 1000).toISOString(), true, staleBefore);
+        if (!moved) continue; // a fresh heartbeat or another reconciler got there first
+        await this.db.pushStage(job.jobId, "INTERRUPTED", "gateway");
+        stats.interrupted++;
         await this.env.JOB_QUEUE.send({ type: "job.requeue", jobId: job.jobId, tenantId: job.tenantId, attempt: attempts }).catch(() => undefined);
         stats.requeued++;
       } else {
-        await this.db.setError(job.jobId, "FAILED", { code: "JOB_INTERRUPTED", message: `Render interrupted ${attempts} times; checkpoint retained. Call retry_job to resume from frame ${((job.checkpoint as Record<string, unknown>)?.nextFrame as number) ?? 0}.`, retryable: true });
+        const moved = await this.db.failStale(job.jobId, { code: "JOB_INTERRUPTED", message: `Render interrupted ${attempts} times; checkpoint retained. Call retry_job to resume from frame ${((job.checkpoint as Record<string, unknown>)?.nextFrame as number) ?? 0}.`, retryable: true }, staleBefore);
+        if (!moved) continue;
+        await this.db.pushStage(job.jobId, "INTERRUPTED", "gateway");
         await this.db.pushStage(job.jobId, "FAILED", "gateway");
+        stats.interrupted++;
         stats.failed++;
       }
       await this.db.appendEvent(job.jobId, job.tenantId, null, "job.interrupted", "gateway", "Worker heartbeat expired; job interrupted");

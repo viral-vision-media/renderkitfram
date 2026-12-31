@@ -87,7 +87,7 @@ export class InstaboxSandboxPool {
     const running = pool.find((m) => m.state === "running" && (!preferredRole || m.metadata?.role === preferredRole)) || pool.find((m) => m.state === "running");
     if (running) return running;
     // Paused (idle or manual): the documented `resume` operation continues it with memory intact.
-    const suspended = pool.find((m) => m.state === "suspended" || m.state === "suspending");
+    const suspended = pool.find((m) => m.state === "suspended" || m.state === "suspending" || m.state === "paused");
     if (suspended) return this.client.wakeMachine(suspended.id).catch(() => this.client.getMachine(suspended.id));
     const stopped = pool.find((m) => m.state === "stopped" || m.state === "stopping");
     if (stopped) {
@@ -116,9 +116,14 @@ export class InstaboxSandboxPool {
     }
     const slot = pool.length + 1;
     const role = preferredRole || WORKER_ROLES[(slot - 1) % WORKER_ROLES.length] || "general";
+    // Names must be unique among the org's live sandboxes: a stale `rkf-worker-N` (deleted, stopped or paused)
+    // would make the create fail with 409, so pick the first free slot number.
+    const taken = new Set(pool.map((m) => m.name));
+    let n = slot;
+    while (taken.has(`rkf-worker-${n}`)) n++;
     const op = await this.client.createMachine({
-      name: `rkf-worker-${slot}`, snapshotId: snap?.id, templateId: snap ? undefined : this.templateId,
-      metadata: { project: "renderkitfram", role, poolSlot: String(slot), ...(snap ? { fromSnapshot: snap.name } : {}) },
+      name: `rkf-worker-${n}`, snapshotId: snap?.id, templateId: snap ? undefined : this.templateId,
+      metadata: { project: "renderkitfram", role, poolSlot: String(n), ...(snap ? { fromSnapshot: snap.name } : {}) },
       ...(this.deleteAfterSeconds ? { deleteAfterSeconds: this.deleteAfterSeconds } : {})
     });
     const done = await this.client.waitForOperation(op.id, 240_000);
@@ -136,15 +141,15 @@ export class InstaboxSandboxPool {
     }
   }
 
+  /** Upload and start the bootstrap script. No secret is needed by it (the daemon is started later), so the
+   *  command line carries none and the script runs detached with its output in bootstrap.log. */
   async bootstrap(machine: InstaboxMachine, opts: BootstrapOptions, script: string): Promise<{ pid: string; logPath: string }> {
     const logPath = `${WORKER_HOME}/bootstrap.log`;
     await this.client.uploadFile(machine.id, `${WORKER_HOME}/bootstrap.sh`, new TextEncoder().encode(script), { mode: "0755" });
-    const cmd = [
-      `RKF_GATEWAY_URL=${shellQuote(opts.gatewayUrl)} RKF_WORKER_KEY=${shellQuote(opts.workerKey)} RKF_ENGINE_VERSION=${shellQuote(opts.engineVersion)}`,
-      `RKF_REPO_URL=${shellQuote(this.repoUrl)} RKF_KOKORO=${opts.installKokoro === false ? "0" : "1"} RKF_MARKER=${shellQuote(BOOTSTRAP_MARKER)}`,
-      `bash ${WORKER_HOME}/bootstrap.sh`
-    ].join(" ");
-    const started = await this.client.execBackground(machine.id, cmd, logPath, WORKER_HOME);
+    const started = await this.client.execBackground(machine.id, `bash ${WORKER_HOME}/bootstrap.sh`, logPath, WORKER_HOME, {
+      RKF_GATEWAY_URL: opts.gatewayUrl, RKF_ENGINE_VERSION: opts.engineVersion, RKF_REPO_URL: this.repoUrl,
+      RKF_KOKORO: opts.installKokoro === false ? "0" : "1", RKF_MARKER: BOOTSTRAP_MARKER
+    });
     return { pid: started.pid, logPath };
   }
 
@@ -174,32 +179,48 @@ export class InstaboxSandboxPool {
     }
   }
 
+  /** Start the daemon if it is not running. The worker key and the worker identity travel as exec
+   *  environment variables (inherited by the detached process), never on a command line that Instabox
+   *  records in the sandbox's command history. */
   async ensureDaemon(machine: InstaboxMachine, opts: BootstrapOptions & { workerId: string; jobsDir?: string; cacheDir?: string }): Promise<{ running: boolean; pid?: string }> {
     if (await this.daemonRunning(machine)) return { running: true };
     const jobs = opts.jobsDir || `${WORKER_HOME}/jobs`;
     const cache = opts.cacheDir || `${WORKER_HOME}/cache`;
     const cmd = [
-      `RKF_WORKER_KEY=${shellQuote(opts.workerKey)} KOKORO_MODEL_DIR=${WORKER_HOME}/models/kokoro PYTHONUNBUFFERED=1`,
-      `PYTHONPATH=${WORKER_HOME}/repo/engines python3 -m renderkitfram_engine.cli worker`,
-      `--gateway ${shellQuote(opts.gatewayUrl)} --worker-id ${shellQuote(opts.workerId)} --name ${shellQuote(machine.name || machine.id)}`,
+      `python3 -m renderkitfram_engine.cli worker`,
+      `--gateway ${shellQuote(opts.gatewayUrl)}`,
       `--jobs-dir ${shellQuote(jobs)} --cache-dir ${shellQuote(cache)} --poll-interval 3 --max-concurrency 1`
     ].join(" ");
-    const started = await this.client.execBackground(machine.id, cmd, `${WORKER_HOME}/worker.log`, `${WORKER_HOME}/repo`);
+    const started = await this.client.execBackground(machine.id, cmd, `${WORKER_HOME}/worker.log`, `${WORKER_HOME}/repo`, {
+      RKF_WORKER_KEY: opts.workerKey, RKF_WORKER_ID: opts.workerId, RKF_WORKER_NAME: machine.name || machine.id,
+      KOKORO_MODEL_DIR: `${WORKER_HOME}/models/kokoro`, PYTHONUNBUFFERED: "1", PYTHONPATH: `${WORKER_HOME}/repo/engines`
+    });
     await new Promise((r) => setTimeout(r, 2_500));
     const running = await this.daemonRunning(machine);
     return { running, pid: started.pid };
   }
 
   /** Save a pre-optimized snapshot of a freshly bootstrapped machine so future workers start ready. */
-  async snapshotIfMissing(machine: InstaboxMachine, tag: string): Promise<{ id: string; name: string } | null> {
+  /** Save a pre-optimized snapshot of a freshly bootstrapped machine so future workers start ready. A live
+   *  save of a running sandbox is queued server-side (202 pending) and is polled for a bounded time only: it
+   *  must not hold a queue consumer for the full copy. */
+  async snapshotIfMissing(machine: InstaboxMachine, tag: string, maxWaitMs = 120_000): Promise<{ id: string; name: string; status: string } | null> {
     const name = `rkf-worker-${tag}`;
     const { snapshots } = await this.client.listSnapshots();
     const existing = snapshots.find((s) => s.name === name && s.status === "ready");
-    if (existing) return { id: existing.id, name: existing.name };
-    const pending = snapshots.find((s) => s.name === name);
+    if (existing) return { id: existing.id, name: existing.name, status: "ready" };
+    const pending = snapshots.find((s) => s.name === name && s.status !== "failed");
     if (pending) return null;
     const snap = await this.client.saveSnapshot(machine.id, name, `renderkitfram production worker ${tag} (Chromium, Playwright, FFmpeg, audio engines, Kokoro)`);
-    return { id: snap.id, name: snap.name };
+    if (snap.status !== "pending") return { id: snap.id, name: snap.name, status: snap.status };
+    const deadline = Date.now() + maxWaitMs;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 5_000));
+      const cur = (await this.client.listSnapshots().catch(() => ({ snapshots: [] }))).snapshots.find((s) => s.id === snap.id);
+      if (!cur) return null;
+      if (cur.status === "ready" || cur.status === "failed") return cur.status === "ready" ? { id: cur.id, name: cur.name, status: cur.status } : null;
+    }
+    return null;
   }
 
   async cleanup(tag: string): Promise<{ deleted: string[] }> {

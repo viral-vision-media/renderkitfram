@@ -12,12 +12,14 @@ import { adminOnly, newAgentRecord, newKey, requireScope, workerKeyHash } from "
 import { ControlPlaneDb, iso } from "./db.ts";
 import { GitHubClient, releaseTagForJob } from "./github.ts";
 import { Scheduler, gatewayBaseUrl, type InstaboxStatus } from "./scheduler.ts";
+import { summarizeKeys } from "./instabox-keys.ts";
+import type { InstaboxKeyCandidate } from "@renderkitfram/instabox";
 import type { AuthContext, Env, QueueMessage } from "./types.ts";
 import { zodToJsonSchema } from "./zod-json.ts";
 import registryJson from "@renderkitfram/instabox/endpoints.json";
 import { z as zod } from "zod";
 
-interface InstaboxEndpoint { id: string; method: string; path: string; purpose: string; adminOnly: boolean; idempotencyKey?: boolean; confirmDelete?: boolean; body?: string[]; query?: string[] }
+interface InstaboxEndpoint { id: string; method: string; path: string; purpose: string; adminOnly: boolean; idempotencyKey?: boolean; confirmDelete?: boolean; destructive?: boolean; contentType?: string; scopes?: string[]; body?: string[]; query?: string[] }
 const INSTABOX_REGISTRY: { $doc: string; apiUrl: string; endpoints: InstaboxEndpoint[] } = registryJson as unknown as typeof registryJson;
 /** Never return credential-shaped values to an MCP client. */
 function redactForClient<T>(value: T): T {
@@ -260,7 +262,12 @@ export const TOOLS: ToolDef[] = [
     return {
       ok: true, service: "renderkitfram-gateway", version: "3.0.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
       standards: { fps: 60, allowedFps: [...ALLOWED_FPS], constantFrameRate: true, sampleRate: 48000, samplesPerFrameAt60: 800, codec: "h264 yuv420p BT.709", audioCodec: "aac 48 kHz stereo" },
-      instabox: { configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null },
+      instabox: {
+        configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null,
+        summary: instabox.summary ? { total: instabox.summary.total, enabled: instabox.summary.enabled, ok: instabox.summary.ok, cardBlocked: instabox.summary.cardBlocked, invalid: instabox.summary.invalid, paymentBlocked: instabox.summary.paymentBlocked, pending: instabox.summary.pending, canCreate: instabox.summary.canCreate } : undefined,
+        // key identities, workspace ids and key prefixes are admin-only information
+        ...(ctx.auth.isAdmin ? { keys: (instabox.keys || []).map((k) => ({ keyId: k.keyId, label: k.label, keyPrefix: k.keyPrefix, source: k.source, status: k.status, enabled: k.enabled, cardRequired: k.cardRequired, tier: k.tier, orgId: k.orgId, machineCount: k.machineCount, lastError: k.lastError, lastCheckedAt: k.lastCheckedAt })), manage: "admin_list_instabox_keys / admin_add_instabox_key / admin_check_instabox_keys, or the gallery admin panel" } : {})
+      },
       storage: { githubReleases: ctx.github.configured, githubRepo: `${ctx.env.GITHUB_OWNER}/${ctx.env.GITHUB_REPO}`, galleryUrl: ctx.env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/" },
       workers: { total: workers.length, online: online.length, instabox: workers.filter((w) => w.kind === "instabox").length, selfHosted: workers.filter((w) => w.kind === "external").length },
       jobs: { inTenant: jobs.length, byStatus: jobs.reduce<Record<string, number>>((acc, j) => { acc[j.status] = (acc[j.status] || 0) + 1; return acc; }, {}) },
@@ -381,8 +388,14 @@ export const TOOLS: ToolDef[] = [
       throw new RenderKitError("CONFLICT", `Job ${job.jobId} is ${job.status}; only failed/interrupted/cancelled jobs can be retried.`, { httpStatus: 409 });
     }
     const instabox = await ctx.scheduler.instaboxStatus();
-    if (job.errorDetails?.code === "INSTABOX_CARD_REQUIRED" && instabox.blocked) {
-      throw new RenderKitError("INSTABOX_CARD_REQUIRED", "Instabox still requires a verification card before sandboxes can be created: https://dashboard.instabox.sh/card (no charge). Attach a self-hosted worker meanwhile.", { httpStatus: 403, details: { docsUrl: "https://instabox.sh/docs/errors#card-required", actionUrl: "https://dashboard.instabox.sh/card" } });
+    const selfHosted = await onlineExternalWorkers(ctx.db, ctx.auth.tenantId);
+    if (job.errorDetails?.code === "NO_EXECUTOR" && instabox.blocked && selfHosted === 0) {
+      // The retry would fail the same way: say precisely what unblocks it instead of burning a retry.
+      const rejected = (instabox.keys || []).some((k) => k.enabled && (k.status === "invalid" || k.status === "payment_blocked"));
+      throw new RenderKitError(rejected ? "INSTABOX_KEY_INVALID" : "INSTABOX_CARD_REQUIRED", rejected
+        ? `No Instabox key is usable: ${instabox.message}. Create a fresh key at https://dashboard.instabox.sh/api-keys and add it in the gallery admin panel, or attach a self-hosted worker meanwhile.`
+        : `Instabox still requires a verification card before sandboxes can be created: https://dashboard.instabox.sh/card (no charge). Attach a self-hosted worker meanwhile.`,
+        { httpStatus: 403, details: { docsUrl: instabox.docsUrl, actionUrl: instabox.actionUrl } });
     }
     await ctx.db.db.prepare("UPDATE jobs SET status = 'QUEUED', error_details_json = NULL, cancel_requested = 0, lease_until = NULL, assigned_worker_id = NULL, retry_count = retry_count + 1, attempts = 0, queue_deadline_at = ?, updated_at = ? WHERE job_id = ?")
       .bind(new Date(Date.now() + (await ctx.scheduler.queueTimeoutSeconds()) * 1000).toISOString(), iso(), job.jobId).run();
@@ -391,12 +404,22 @@ export const TOOLS: ToolDef[] = [
     await ctx.scheduler.enqueue(job);
     return { ...jobSummary((await ctx.db.getJob(job.jobId, ctx.auth.tenantId))!), resumedFromCheckpoint: Boolean(job.checkpoint) };
   }),
-  defineTool("update_job", "Change a queued job's priority.", updateJobSchema, async (a, ctx) => {
+  defineTool("update_job", "Change a queued job's priority, and/or queue a job created with autoExecute:false.", updateJobSchema, async (a, ctx) => {
     requireScope(ctx.auth, "jobs:write");
-    const { jobId, priority } = updateJobSchema.parse(a);
+    const { jobId, priority, queue } = updateJobSchema.parse(a);
     const job = await loadJob(ctx.db, jobId, ctx.auth.tenantId);
-    if (job.status !== "QUEUED" && job.status !== "CREATED") throw new RenderKitError("CONFLICT", `Job ${jobId} is ${job.status}; only queued jobs can be updated.`, { httpStatus: 409 });
-    await ctx.db.updateJob(jobId, { priority });
+    if (job.status !== "QUEUED" && job.status !== "CREATED") throw new RenderKitError("CONFLICT", `Job ${jobId} is ${job.status}; only queued or created (autoExecute:false) jobs can be updated.`, { httpStatus: 409 });
+    if (job.status === "CREATED" && queue) {
+      const active = await ctx.db.countActive(ctx.auth.tenantId, ctx.auth.agentId);
+      if (active > ctx.auth.maxConcurrentJobs) throw new RenderKitError("RATE_LIMITED", `Concurrency limit reached: ${active} active job(s) (max ${ctx.auth.maxConcurrentJobs}).`, { httpStatus: 429, retryable: true, details: { activeJobs: active, maxConcurrentJobs: ctx.auth.maxConcurrentJobs } });
+      if (typeof priority === "string") await ctx.db.updateJob(jobId, { priority });
+      await ctx.db.setJobStatus(jobId, "QUEUED");
+      await ctx.db.pushStage(jobId, "QUEUED", ctx.auth.agentId);
+      await ctx.scheduler.enqueue(await ctx.db.getJob(jobId, ctx.auth.tenantId) as JobRecord);
+      return { ...jobSummary((await ctx.db.getJob(jobId, ctx.auth.tenantId))!), queued: true, nextActions: [`get_job_status {jobId:"${jobId}"} to poll`, "get_render_logs for progress"] };
+    }
+    if (job.status === "CREATED" && typeof priority === "string") await ctx.db.updateJob(jobId, { priority });
+    else if (job.status === "QUEUED" && typeof priority === "string") await ctx.db.updateJob(jobId, { priority });
     return jobSummary((await ctx.db.getJob(jobId, ctx.auth.tenantId))!);
   }),
 
@@ -426,6 +449,13 @@ export const TOOLS: ToolDef[] = [
   defineTool("delete_release", "Delete a video release from GitHub (its videos are no longer downloadable). Irreversible.", deleteReleaseSchema, async (a, ctx) => {
     requireScope(ctx.auth, "releases:write");
     const { tag } = deleteReleaseSchema.parse(a);
+    // A video release belongs to one job: only that job's tenant (or an admin) may delete it; other tags are admin-only.
+    if (!ctx.auth.isAdmin) {
+      const jobId = tag.startsWith("video-") ? tag.slice("video-".length) : "";
+      const own = jobId ? await ctx.db.getJob(jobId, ctx.auth.tenantId).catch(() => null) : null;
+      const row = own ? null : (await ctx.db.listReleases(ctx.auth.tenantId, true).catch(() => [])).find((r) => r.tag === tag);
+      if (!own && !row) throw new RenderKitError("FORBIDDEN", `Release ${tag} does not belong to your tenant; an administrator must delete it.`, { httpStatus: 403 });
+    }
     if (!(await ctx.github.deleteRelease(tag))) throw new RenderKitError("NOT_FOUND", `Release ${tag} not found.`, { httpStatus: 404 });
     await ctx.db.markReleaseDeleted(tag);
     await ctx.db.audit(null, "release.deleted", ctx.auth.agentId, tag);
@@ -487,16 +517,17 @@ export const TOOLS: ToolDef[] = [
     await ctx.db.audit(null, "agent.revoked", ctx.auth.agentId, agentId);
     return { revoked: true, agentId };
   }),
-  defineTool("get_usage", "Live Instabox workspace usage and limits plus control-plane usage (jobs by status, frames rendered, release storage).", noArgs, async (_a, ctx) => {
+  defineTool("get_usage", "Live Instabox usage and limits for every configured key plus control-plane usage (jobs by status, frames rendered, release storage).", noArgs, async (_a, ctx) => {
     if (!ctx.auth.isAdmin && !ctx.auth.scopes.includes("workers:read")) throw new RenderKitError("FORBIDDEN", "workers:read scope required.", { httpStatus: 403 });
-    let instabox: unknown = null;
-    if (ctx.env.INSTABOX_API_KEY) {
-      const { InstaboxClient } = await import("@renderkitfram/instabox");
-      instabox = await new InstaboxClient({ apiKey: ctx.env.INSTABOX_API_KEY, apiUrl: ctx.env.INSTABOX_API_URL }).getUsage().catch((e) => ({ error: e instanceof RenderKitError ? e.message : String(e) }));
-    }
+    const candidates = await ctx.scheduler.keys.allCandidates();
+    const perKey = await Promise.all(candidates.map(async (c) => {
+      try { const usage = await c.client.getUsage(); return { keyId: c.source.keyId, label: c.source.label, usage }; }
+      catch (e) { await ctx.scheduler.keys.ring().noteError(c.source, e); return { keyId: c.source.keyId, label: c.source.label, error: e instanceof RenderKitError ? e.message : String(e) }; }
+    }));
+    const instabox = perKey.length ? perKey.find((k) => !("error" in k))?.usage ?? { error: (perKey.find((k) => "error" in k) as { error: string }).error } : null;
     const jobs = await ctx.db.listJobs(ctx.auth.tenantId, { limit: 500 });
     const releases = await ctx.db.listReleases(ctx.auth.tenantId);
-    return { instabox, instaboxStatus: await ctx.scheduler.instaboxStatus().catch(() => null),
+    return { instabox, ...(ctx.auth.isAdmin ? { instaboxKeys: perKey } : {}), instaboxStatus: await ctx.scheduler.instaboxStatus().catch(() => null),
       controlPlane: { jobs: jobs.length, jobsByStatus: jobs.reduce<Record<string, number>>((acc, j) => { acc[j.status] = (acc[j.status] || 0) + 1; return acc; }, {}), framesRendered: jobs.filter((j) => j.status === "COMPLETED").reduce((n, j) => n + j.manifest.totalFrames * j.manifest.profiles.length, 0), releases: releases.length, releaseBytes: releases.reduce((n, r) => n + r.sizeBytes, 0) },
       agent: { name: ctx.auth.name, ratePerMinute: ctx.auth.ratePerMinute, maxConcurrentJobs: ctx.auth.maxConcurrentJobs } };
   }, true),
@@ -551,6 +582,10 @@ export const TOOLS: ToolDef[] = [
   }, true),
   defineTool("create_video_batch", "Create many videos in one call (hundreds allowed): each entry is a full create_video input. Jobs queue in order; poll with get_queue_stats / list_jobs.", batchJobSchema, async (a, ctx) => {
     const parsed = batchJobSchema.parse(a);
+    // The batch counts against the agent's concurrency allowance: jobs beyond it are reported in `failed`, not silently queued.
+    const activeNow = await ctx.db.countActive(ctx.auth.tenantId, ctx.auth.agentId);
+    const room = Math.max(0, ctx.auth.maxConcurrentJobs - activeNow);
+    if (parsed.jobs.length > room) throw new RenderKitError("RATE_LIMITED", `Batch of ${parsed.jobs.length} exceeds your concurrency allowance (${room} free of ${ctx.auth.maxConcurrentJobs}; ${activeNow} active). Split the batch, wait for completion, or cancel jobs.`, { httpStatus: 429, retryable: true, details: { activeJobs: activeNow, maxConcurrentJobs: ctx.auth.maxConcurrentJobs, room } });
     const created: Array<Record<string, unknown>> = []; const failed: Array<{ index: number; title?: string; error: string }> = [];
     // Settings, throughput and executor outlook are read once per batch; each job then costs one D1 round trip.
     const queueSeconds = await ctx.scheduler.queueTimeoutSeconds();
@@ -641,25 +676,84 @@ export const TOOLS: ToolDef[] = [
     requireScope(ctx.auth, "workers:read");
     return { apiUrl: INSTABOX_REGISTRY.apiUrl, note: INSTABOX_REGISTRY.$doc, endpoints: INSTABOX_REGISTRY.endpoints };
   }, true),
-  defineTool("instabox_api", "Admin: call a registered Instabox endpoint by id (path params + body). Only documented endpoints in the registry are reachable; secrets never leave the gateway.", z.object({ id: z.string().min(2).max(60), pathParams: z.record(z.string().max(200)).optional(), body: z.any().optional(), query: z.record(z.union([z.string().max(200), z.number()])).optional(), confirmDelete: z.string().max(40).optional() }), async (a, ctx) => {
+  defineTool("instabox_api", "Admin: call a registered Instabox endpoint by id (path params + body, optional keyId to pick one of the configured Instabox keys). Only documented endpoints in the registry are reachable; secrets never leave the gateway. machines.delete / snapshots.delete need confirmDelete: \"true\" (the gateway sends the real X-Confirm-Delete header). machines.files.put takes the raw text as body (or bodyBase64); machines.exec takes cmd/argv/envs/cwd/timeoutSeconds.", z.object({ id: z.string().min(2).max(60), keyId: z.string().max(80).optional(), pathParams: z.record(z.string().max(200)).optional(), body: z.any().optional(), bodyBase64: z.string().max(4 * 1024 * 1024).optional(), query: z.record(z.union([z.string().max(200), z.number()])).optional(), confirmDelete: z.string().max(40).optional() }), async (a, ctx) => {
     adminOnly(ctx.auth);
-    if (!ctx.env.INSTABOX_API_KEY) throw new RenderKitError("INSTABOX_UNAVAILABLE", "INSTABOX_API_KEY is not configured on the gateway.", { httpStatus: 503 });
     const ep = INSTABOX_REGISTRY.endpoints.find((e) => e.id === String(a.id));
     if (!ep) throw new RenderKitError("VALIDATION_ERROR", `Unknown endpoint id "${a.id}". Known: ${INSTABOX_REGISTRY.endpoints.map((e) => e.id).join(", ")}`, { httpStatus: 400 });
     const params = (a.pathParams || {}) as Record<string, string>;
-    const path = ep.path.replace(/\{(\w+)\}/g, (_m, k: string) => { if (!params[k]) throw new RenderKitError("VALIDATION_ERROR", `Missing path parameter "${k}" for ${ep.id}.`, { httpStatus: 400 }); return encodeURIComponent(String(params[k])); });
-    if (ep.body && a.body !== undefined && typeof a.body === "object" && a.body && !Array.isArray(a.body)) {
+    const filled: Record<string, string> = {};
+    const path = ep.path.replace(/\{(\w+)\}/g, (_m, k: string) => { if (!params[k]) throw new RenderKitError("VALIDATION_ERROR", `Missing path parameter "${k}" for ${ep.id}.`, { httpStatus: 400 }); filled[k] = String(params[k]); return encodeURIComponent(String(params[k])); });
+    if (ep.body && a.body !== undefined && a.bodyBase64 === undefined && typeof a.body === "object" && a.body && !Array.isArray(a.body)) {
       const allowed = new Set(ep.body as string[]); const unknown = Object.keys(a.body as Record<string, unknown>).filter((k) => !allowed.has(k));
       if (unknown.length) throw new RenderKitError("VALIDATION_ERROR", `Body field(s) not documented for ${ep.id}: ${unknown.join(", ")}. Allowed: ${[...allowed].join(", ")}.`, { httpStatus: 400 });
     }
-    if (ep.confirmDelete && a.confirmDelete !== "true") throw new RenderKitError("VALIDATION_ERROR", `${ep.id} deletes a machine: pass confirmDelete: "true".`, { httpStatus: 400 });
-    const { InstaboxClient } = await import("@renderkitfram/instabox");
-    const client = new InstaboxClient({ apiKey: ctx.env.INSTABOX_API_KEY, apiUrl: ctx.env.INSTABOX_API_URL });
+    if (ep.confirmDelete && a.confirmDelete !== "true") throw new RenderKitError("VALIDATION_ERROR", `${ep.id} deletes a machine or snapshot: pass confirmDelete: "true".`, { httpStatus: 400 });
+    // Which key? Explicit keyId, else the key that owns the machine this call targets, else the best healthy key.
+    const machineId = filled.id;
+    const ring = ctx.scheduler.keys.ring();
+    let cand: InstaboxKeyCandidate | null = null;
+    if (a.keyId) cand = await ring.byId(String(a.keyId));
+    else if (machineId) cand = (await ring.candidatesForMachine(machineId))[0] || null;
+    else cand = (await ring.candidates({ purpose: "any" }))[0] || null;
+    if (cand && !cand.source.enabled) throw new RenderKitError("VALIDATION_ERROR", `Instabox key ${cand.source.keyId} is disabled; enable it first.`, { httpStatus: 409 });
+    if (!cand) throw new RenderKitError("INSTABOX_UNAVAILABLE", "No Instabox key is configured or usable. Add one with admin_add_instabox_key.", { httpStatus: 503 });
     const qs = a.query ? `?${new URLSearchParams(Object.entries(a.query).map(([k, v]) => [k, String(v)])).toString()}` : "";
-    const result = await client.call(ep.method, `${path}${qs}`, { body: a.body, idempotencyKey: ep.idempotencyKey ? `rkf-mcp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` : undefined, confirmDelete: a.confirmDelete === "true" ? "true" : undefined, timeoutMs: 70_000 });
-    await ctx.db.audit(null, "instabox.api", ctx.auth.agentId, `${ep.method} ${ep.path}`, { id: ep.id });
-    return { endpoint: ep.id, method: ep.method, path, result: redactForClient(result) };
-  })
+    let rawBody: Uint8Array | undefined;
+    let contentType: string | undefined;
+    if (a.bodyBase64 !== undefined) { rawBody = Uint8Array.from(atob(String(a.bodyBase64)), (c) => c.charCodeAt(0)); contentType = ep.contentType || "application/octet-stream"; }
+    else if (ep.contentType === "application/octet-stream" && a.body !== undefined) { rawBody = new TextEncoder().encode(typeof a.body === "string" ? a.body : JSON.stringify(a.body)); contentType = "application/octet-stream"; }
+    // The API demands the sandbox's own id (or name) in X-Confirm-Delete — "true" is refused with 409 delete_confirmation_required.
+    const confirm = ep.confirmDelete ? filled.id || filled.keyId : undefined;
+    let result: unknown;
+    try {
+      result = await cand.client.call(ep.method as "GET" | "POST" | "PUT" | "PATCH" | "DELETE", `${path}${qs}`, { body: rawBody ? undefined : a.body, rawBody, contentType, idempotencyKey: ep.idempotencyKey ? `rkf-mcp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}` : undefined, confirmDelete: confirm, timeoutMs: 70_000 });
+      await ctx.scheduler.keys.ring().noteOk(cand.source);
+    } catch (err) {
+      await ctx.scheduler.keys.ring().noteError(cand.source, err);
+      throw err;
+    }
+    await ctx.db.audit(null, "instabox.api", ctx.auth.agentId, `${ep.method} ${ep.path}`, { id: ep.id, keyId: cand.source.keyId });
+    return { endpoint: ep.id, method: ep.method, path, keyId: cand.source.keyId, keyLabel: cand.source.label, result: redactForClient(result) };
+  }),
+  // ---- Instabox key ring (several API keys, each with its own workspace/plan/card gate) ----
+  defineTool("admin_list_instabox_keys", "Admin: every configured Instabox key (the Worker secret plus keys added through the gallery) with masked prefix, workspace, plan, card gate and live status — never a secret.", noArgs, async (_a, ctx) => {
+    adminOnly(ctx.auth);
+    await ctx.scheduler.keys.refreshStale().catch(() => 0);
+    const keys = await ctx.scheduler.keys.publicViews();
+    return { keys, summary: summarizeKeys(keys), note: "Add keys with admin_add_instabox_key or the gallery admin panel; a revoked key is disabled automatically and never retried until re-added." };
+  }, true),
+  defineTool("admin_add_instabox_key", "Admin: add an Instabox API key (create it at https://dashboard.instabox.sh/api-keys with scopes machines:read, machines:write, machines:exec, machines:delete, images:read, images:write, images:delete). It is validated against Instabox, stored encrypted, and used alongside the other keys.", z.object({ apiKey: z.string().min(10).max(400), label: z.string().min(1).max(60), priority: z.number().int().min(-100).max(100).optional(), enabled: z.boolean().optional() }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const { key, health, warning } = await ctx.scheduler.keys.add({ apiKey: String(a.apiKey), label: String(a.label), priority: typeof a.priority === "number" ? a.priority : undefined, enabled: typeof a.enabled === "boolean" ? a.enabled : undefined, createdBy: ctx.auth.agentId });
+    return { added: true, key, instabox: { orgId: health.orgId, tier: health.orgTier, cardRequired: health.cardRequired ?? null, limits: health.limits, machines: health.machineCount, templates: health.availableTemplates }, ...(warning ? { warning } : {}) };
+  }),
+  defineTool("admin_update_instabox_key", "Admin: rename, enable/disable or re-prioritise a stored Instabox key (the Worker-secret key \"env\" cannot be edited here).", z.object({ keyId: z.string().min(3).max(80), label: z.string().min(1).max(60).optional(), enabled: z.boolean().optional(), priority: z.number().int().min(-100).max(100).optional() }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const key = await ctx.scheduler.keys.update(String(a.keyId), { label: typeof a.label === "string" ? a.label : undefined, enabled: typeof a.enabled === "boolean" ? a.enabled : undefined, priority: typeof a.priority === "number" ? a.priority : undefined });
+    await ctx.db.audit(null, "instabox.key_updated", ctx.auth.agentId, `Instabox key ${key.keyId} updated`, { keyId: key.keyId });
+    return { updated: true, key };
+  }),
+  defineTool("admin_remove_instabox_key", "Admin: remove a stored Instabox key from the gateway (the sandbox it reached in Instabox is untouched).", z.object({ keyId: z.string().min(3).max(80) }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    await ctx.scheduler.keys.remove(String(a.keyId), ctx.auth.agentId);
+    return { removed: true, keyId: a.keyId };
+  }),
+  defineTool("admin_check_instabox_keys", "Admin: re-validate every configured Instabox key against the live API right now (revoked, card-required, billing, plan limits) and report the aggregate.", noArgs, async (_a, ctx) => {
+    adminOnly(ctx.auth);
+    const n = await ctx.scheduler.keys.refreshStale({ force: true });
+    const keys = await ctx.scheduler.keys.publicViews();
+    return { checked: n, keys, summary: summarizeKeys(keys), instaboxStatus: await ctx.scheduler.instaboxStatus().catch(() => null) };
+  }, true)
 ];
+
+// Every tool that returns job data requires jobs:read (write/cancel/retry scopes imply it), so an agent whose
+// scopes do not include jobs at all cannot read another flow's renders. Tenant isolation applies on top of this.
+const READ_SCOPE: Record<string, "jobs:read"> = { get_job: "jobs:read", get_job_status: "jobs:read", get_job_result: "jobs:read", get_video: "jobs:read", get_artifacts: "jobs:read", get_render_logs: "jobs:read", list_jobs: "jobs:read", get_queue_stats: "jobs:read" };
+for (const tool of TOOLS) {
+  const scope = READ_SCOPE[tool.name];
+  if (!scope) continue;
+  const inner = tool.handler;
+  tool.handler = async (args, ctx) => { requireScope(ctx.auth, scope); return inner(args, ctx); };
+}
 
 export { zodToJsonSchema };

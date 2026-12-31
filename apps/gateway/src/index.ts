@@ -1,6 +1,7 @@
 import { RenderKitError, redactSecrets } from "@renderkitfram/core";
 import { ControlPlaneDb } from "./db.ts";
 import { GitHubClient } from "./github.ts";
+import { handleAdminRest, preflight, withCors } from "./admin-rest.ts";
 import { errorResponse, handleMcp } from "./mcp-server.ts";
 import { Scheduler } from "./scheduler.ts";
 import type { Env, QueueMessage } from "./types.ts";
@@ -10,14 +11,15 @@ export { RenderKitError };
 
 /** Minimal public health: no credentials, no internal topology. */
 function health(env: Env, executorMode: string): Response {
-  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.0.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.1.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 function gatewayBase(env: Env): string { return (env.BASE_URL || "https://renderkitfram-gateway.renderkitfram.workers.dev").replace(/\/+$/, ""); }
 
 function securityHeaders(res: Response): Response {
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "no-referrer");
-  res.headers.set("Cache-Control", "no-store");
+  // API and admin answers are never cached; a public file stream keeps its own cache policy
+  if (!res.headers.has("Cache-Control")) res.headers.set("Cache-Control", "no-store");
   return res;
 }
 
@@ -28,7 +30,7 @@ export default {
     try {
       if (path === "/" && request.method === "GET") {
         return securityHeaders(Response.json({
-          name: "renderkitfram", version: "3.0.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
+          name: "renderkitfram", version: "3.1.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
           mcp: { transport: "streamable-http", endpoint: `${gatewayBase(env)}/mcp`, auth: "Authorization: Bearer <rkf_agent_… key from admin_create_agent>" },
           health: "/health", files: "/files/{jobId}/{filename} (public downloads; large films streamed as one file from release parts, HTTP Range supported)", repository: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`, gallery: env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/",
           standards: { fps: 60, allowedFps: [24, 25, 30, 50, 60], sampleRate: 48000, pixelFormat: "yuv420p", codec: "h264" }
@@ -38,7 +40,17 @@ export default {
         const db = new ControlPlaneDb(env.DB);
         return securityHeaders(health(env, (await db.getSetting("executor.mode")) || env.EXECUTOR_MODE || "auto"));
       }
-      if (path === "/mcp") return securityHeaders(await handleMcp(request, env));
+      if (path === "/mcp") {
+        if (request.method === "OPTIONS") return preflight(request, env);
+        return withCors(request, env, securityHeaders(await handleMcp(request, env)));
+      }
+      // Admin REST for the gallery "Instabox Keys" panel (browser callers pass the admin token; CORS is allowlisted).
+      if (path === "/v1/admin/health" || path === "/v1/admin/instabox-keys" || path.startsWith("/v1/admin/instabox-keys/")) {
+        if (request.method === "OPTIONS") return preflight(request, env);
+        const db = new ControlPlaneDb(env.DB);
+        const handled = await handleAdminRest(request, env, db, path.replace(/\/+$/, ""));
+        if (handled) return withCors(request, env, securityHeaders(handled));
+      }
       if (path === "/v1/workers/poll" && request.method === "POST") {
         const db = new ControlPlaneDb(env.DB);
         const services = build(env, db);
@@ -59,6 +71,8 @@ export default {
         const services = build(env, db);
         const [, jobId, action] = jobMatch;
         if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+        // `manifest` is matched by the regex above but is not a worker action: never let it fall through to `done`
+        if (action !== "events" && action !== "artifacts" && action !== "assemble" && action !== "done") return new Response(null, { status: 405 });
         const res = action === "events" ? await services.workerApi.event(jobId, request) : action === "artifacts" ? await services.workerApi.artifact(jobId, request) : action === "assemble" ? await services.workerApi.assemble(jobId, request) : await services.workerApi.done(jobId, request);
         return securityHeaders(res);
       }
