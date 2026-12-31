@@ -142,18 +142,43 @@ def browser_limiter(max_browsers: int) -> _BrowserLimiter:
     return _limiters[max_browsers]
 
 
-def chunk_cache_key(manifest: ProductionManifest, profile: AspectRatioProfile, chunk: dict[str, Any], jpeg_quality: int) -> str:
+def chunk_cache_key(manifest: ProductionManifest, profile: AspectRatioProfile, chunk: dict[str, Any], jpeg_quality: int, encoder: dict[str, Any] | None = None) -> str:
+    """Identity of one encoded chunk: everything that can change a pixel or an encoded byte — the scenes that reach
+    this chunk (overlapping it) and the captions inside it, palette, typography, style, UI, fps, total length,
+    the whole profile (layout mode, safe margins, bitrate), the score and its analysis (audio-reactive scenes read
+    M.audio.analysis), the audioReactive switch, the screenshot and encoder settings, the runtime assets and the
+    engine sources. A key that misses one of these would serve a stale chunk after the music or the layout changed.
+
+    Only scenes overlapping the chunk are hashed: every frame is drawn from the scene that owns it, and a scene's
+    transition-in is drawn by the incoming scene alone (curtain or clip on its own DOM). So editing one title of a
+    long film re-renders that scene's chunks only, while the untouched chunks are served from the cache."""
+    start, end = int(chunk["startFrame"]), int(chunk["endFrame"])
+    scenes = [s.model_dump() for s in manifest.scenes if s.endFrame > start and s.startFrame < end]
+    segments = [n.model_dump() for n in manifest.audio.narration.segments if n.endFrame > start and n.startFrame < end]
     visual = {
-        "scenes": [s.model_dump() for s in manifest.scenes], "palette": manifest.palette, "typography": manifest.typography.model_dump(),
+        "scenes": scenes, "palette": manifest.palette, "typography": manifest.typography.model_dump(),
         "style": manifest.style.model_dump(), "ui": manifest.ui.model_dump(), "fps": manifest.fps, "totalFrames": manifest.totalFrames,
-        "narration": manifest.audio.narration.model_dump(), "profiles": [profile.id, profile.width, profile.height],
+        "narration": segments, "narrationSettings": manifest.audio.narration.model_dump(exclude={"segments"}), "profile": profile.model_dump(mode="json"),
+        "bgm": manifest.audio.bgm.model_dump(mode="json"), "analysis": manifest.audio.analysis,
+        "audioReactive": bool(getattr(manifest.render, "audioReactive", True)),
     }
     runtime_fp = hashlib.sha256()
     for f in runtime_asset_paths(manifest):
         runtime_fp.update(f.read_bytes())
-    payload = {"visual": visual, "chunk": [chunk["startFrame"], chunk["endFrame"]], "q": jpeg_quality,
+    payload = {"visual": visual, "chunk": [chunk["startFrame"], chunk["endFrame"]], "q": jpeg_quality, "encoder": encoder or {},
                "runtime": runtime_fp.hexdigest(), "engine": engine_fingerprint()}
     return hashlib.sha256(repr(payload).encode("utf-8")).hexdigest()[:40]
+
+
+def _atomic_copy(src: Path, dst: Path) -> None:
+    """Copy to the destination through a temp file: an interrupted copy never leaves a half file at `dst`."""
+    tmp = dst.with_name(dst.name + ".tmp")
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def _ffmpeg_chunk_command(out_path: Path, fps: int, bitrate_kbps: int | None = None, crf: int = 20, preset: str = "veryfast", threads: int = 0) -> list[str]:
@@ -178,9 +203,15 @@ def _ffmpeg_chunk_command(out_path: Path, fps: int, bitrate_kbps: int | None = N
     return cmd + [str(out_path)]
 
 
+SEEK_TIMEOUT_MS = 120_000  # one frame of even the heaviest scene takes well under this; beyond it the page is hung
+CAPTURE_TIMEOUT_MS = 60_000
+_SEEK_CDP = "(window.__RKF_SEEK__({frame}), (window.__RKF_ERRORS__ || []).length)"
+
+
 class FrameCapture:
-    """Per-frame JPEG capture. `cdp` talks to Chromium's Page.captureScreenshot directly with
-    optimizeForSpeed (skips Playwright's per-call bookkeeping); `playwright` keeps the classic path."""
+    """Per-frame seek + JPEG capture. `cdp` talks to Chromium directly through the DevTools protocol
+    (Runtime.evaluate with a hard timeout, Page.captureScreenshot with optimizeForSpeed — skipping
+    Playwright's per-call bookkeeping); `playwright` keeps the classic path."""
 
     def __init__(self, page, quality: int, mode: str = "cdp") -> None:
         self.page = page
@@ -193,11 +224,23 @@ class FrameCapture:
             except Exception:
                 self.mode = "playwright"
 
+    def seek(self, frame: int) -> int:
+        """Advance the composition to `frame`; returns the number of scene-script errors recorded. Bounded: a
+        scene whose JavaScript never returns (infinite loop, hung WebGL call) raises after SEEK_TIMEOUT_MS instead
+        of blocking the render forever — the chunk then fails like a crash and the browser is relaunched."""
+        if self.cdp is not None:
+            res = self.cdp.send("Runtime.evaluate", {"expression": _SEEK_CDP.format(frame=int(frame)), "returnByValue": True, "awaitPromise": False}, timeout=SEEK_TIMEOUT_MS)
+            exc = res.get("exceptionDetails")
+            if exc:
+                raise SceneScriptError(f"Scene JavaScript error: {str((exc.get('exception') or {}).get('description') or exc.get('text'))[:400]}")
+            return int(((res.get("result") or {}).get("value")) or 0)
+        return int(self.page.evaluate(_SEEK_JS, frame) or 0)
+
     def capture(self) -> bytes:
         if self.cdp is not None:
-            shot = self.cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": self.quality, "optimizeForSpeed": True, "captureBeyondViewport": False})
+            shot = self.cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": self.quality, "optimizeForSpeed": True, "captureBeyondViewport": False}, timeout=CAPTURE_TIMEOUT_MS)
             return base64.b64decode(shot["data"])
-        return self.page.screenshot(type="jpeg", quality=self.quality, animations="allow", caret="hide")
+        return self.page.screenshot(type="jpeg", quality=self.quality, animations="allow", caret="hide", timeout=CAPTURE_TIMEOUT_MS)
 
 
 _SEEK_JS = "(f) => { window.__RKF_SEEK__(f); return (window.__RKF_ERRORS__ || []).length; }"
@@ -228,7 +271,7 @@ def render_chunk(page, start_frame: int, end_frame: int, out_path: Path, fps: in
             if heartbeat and now - last_beat > 2.0:
                 heartbeat()
                 last_beat = now
-            errors = page.evaluate(_SEEK_JS, frame)
+            errors = capture.seek(frame)
             if errors:
                 detail = page.evaluate("() => (window.__RKF_ERRORS__ || [])[0]")
                 raise SceneScriptError(f"Scene JavaScript error: {str(detail)[:400]}")
@@ -393,7 +436,10 @@ def render_profile_chunks(
                     browser.close()
                 except Exception:
                     pass
-            kwargs: dict[str, Any] = {"headless": True, "args": list(CHROMIUM_ARGS)}
+            # the manifest's memory budget caps V8's heap (half of it): a leaking scene then fails with a JS error inside
+            # its own chunk instead of being OOM-killed by the kernel, which would take the whole browser down
+            heap_mib = max(128, int(getattr(manifest.render, "maxMemoryMiB", 2048) or 2048) // 2)
+            kwargs: dict[str, Any] = {"headless": True, "args": [a for a in CHROMIUM_ARGS if not a.startswith("--js-flags=")] + [f"--js-flags=--max-old-space-size={heap_mib}"]}
             if executable and not executable.startswith(str(Path(p_.chromium.executable_path).parent)):
                 kwargs["executable_path"] = executable
             browser = p_.chromium.launch(**kwargs)
@@ -424,10 +470,10 @@ def render_profile_chunks(
                     served_from_cache = False
                     count = c["frameCount"]
                     if cache is not None:
-                        key = chunk_cache_key(manifest, profile, c, jpeg_quality)
+                        key = chunk_cache_key(manifest, profile, c, jpeg_quality, {"preset": preset, "crf": crf, "threads": threads, "shot": shot_mode})
                         hit = cache.lookup("chunks", key, ".mp4")
-                        if hit and hit.stat().st_size > 0:
-                            shutil.copy2(hit, chunk_path)
+                        if hit is not None:
+                            _atomic_copy(hit, chunk_path)
                             with sess.lock:
                                 sess.stats.cached_chunks += 1
                             served_from_cache = True
@@ -471,7 +517,7 @@ def render_profile_chunks(
                             sess.stats.rendered_chunks += 1
                             sess.rendered_in_session += 1
                     if cache is not None and not served_from_cache:
-                        cache.store("chunks", chunk_cache_key(manifest, profile, c, jpeg_quality), ".mp4", chunk_path)
+                        cache.store("chunks", chunk_cache_key(manifest, profile, c, jpeg_quality, {"preset": preset, "crf": crf, "threads": threads, "shot": shot_mode}), ".mp4", chunk_path)
                     sess.emit("chunk_complete", chunkIndex=idx)
                     with sess.lock:
                         sess.restart_total += local_restarts

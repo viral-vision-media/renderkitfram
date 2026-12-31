@@ -33,10 +33,12 @@ from .plugins import detect_capabilities, discover_runtime_plugins
 
 
 class GatewayClient:
-    def __init__(self, base_url: str, key: str, timeout: int = 60):
+    def __init__(self, base_url: str, key: str, timeout: int = 60, worker_id: str | None = None):
         self.base_url = base_url.rstrip("/")
         self.key = key
         self.timeout = timeout
+        # stated on uploads/done so a shared-secret self-hosted worker is authenticated as this identity
+        self.worker_id = worker_id
 
     def _request(self, method: str, path: str, *, body: Any = None, raw: Any = None, content_type: str = "application/json", timeout: int | None = None) -> tuple[int, Any]:
         url = f"{self.base_url}{path}"
@@ -79,7 +81,7 @@ class GatewayClient:
 
         size = path.stat().st_size
         digest = sha256 or self._sha256(path)
-        common = {"filename": path.name, "kind": kind, "profile": profile or "", "mime": mime, "sha256": digest}
+        common = {"filename": path.name, "kind": kind, "profile": profile or "", "mime": mime, "sha256": digest, **({"workerId": self.worker_id} if self.worker_id else {})}
         if size <= self.PART_BYTES:
             q = urllib.parse.urlencode({**common, "size": size})
             with path.open("rb") as fh:
@@ -158,8 +160,14 @@ class WorkerDaemon:
                     t = threading.Thread(target=self.run_job, args=(job,), name=f"job-{job.get('jobId')}", daemon=True)
                     with self.active_lock:
                         self.active += 1
-                    t.start()
-                    self.threads.append(t)
+                    try:
+                        t.start()
+                    except Exception as err:  # thread exhaustion: the slot must be given back or the daemon polls nothing forever
+                        with self.active_lock:
+                            self.active -= 1
+                        print(json.dumps({"ts": time.time(), "level": "error", "msg": f"could not start job thread: {err}"}), flush=True)
+                    else:
+                        self.threads.append(t)
                     continue  # poll again immediately: more work may be waiting
                 if status >= 400:
                     print(json.dumps({"ts": time.time(), "level": "warn", "msg": "poll failed", "status": status, "error": (body or {}).get("error")}), flush=True)
@@ -180,7 +188,15 @@ class WorkerDaemon:
     def run_job(self, job: dict[str, Any]) -> None:
         job_id = job["jobId"]
         job_dir = self.jobs_dir / job_id
-        job_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            job_dir.mkdir(parents=True, exist_ok=True)
+        except Exception as err:
+            # the slot is still released by the caller's counter (nothing ran); tell the gateway why nothing happened
+            try:
+                self.client.done(job_id, {"status": "FAILED", **({"workerId": self.worker_id} if getattr(self.client, "worker_id", None) else {}), "errorDetails": {"code": "ENGINE_ERROR", "message": f"cannot create the job directory: {err}", "retryable": True}})
+            except Exception:
+                pass
+            return
         log_path = job_dir / "worker.log"
         cancel_event = threading.Event()
         last_progress = [0.0]
@@ -321,18 +337,20 @@ class WorkerDaemon:
                     artifacts.append({**body, "kind": "audio_master", "profileId": None, "filename": master.name, "sizeBytes": master.stat().st_size})
             final_status = "COMPLETED" if status == "COMPLETED" and not errors else "FAILED" if status != "COMPLETED" else "FAILED"
             qc = {pid: {"passed": e.get("qc", {}).get("passed"), "score": e.get("qc", {}).get("score"), "hardFailures": e.get("qc", {}).get("hardFailures"), "videoChecks": e.get("qc", {}).get("videoChecks"), "audioChecks": e.get("qc", {}).get("audioChecks")} for pid, e in report.get("formats", {}).items()}
-            payload = {"status": final_status, "report": report, "qcReports": qc, "artifacts": artifacts,
+            payload = {"status": final_status, **({"workerId": self.worker_id} if getattr(self.client, "worker_id", None) else {}), "report": report, "qcReports": qc, "artifacts": artifacts,
                        "errorDetails": None if final_status == "COMPLETED" else {"code": "QC_FAILED" if status == "QC_FAILED" else "PUBLISHING_ERROR", "message": "; ".join(errors)[:500] or "Quality control did not pass", "retryable": bool(errors)}}
             flush_events()
-            st, body = self.client.done(job_id, payload)
+            st, body = self._done_with_retry(job_id, payload)
             log("info" if st == 200 else "error", f"job finished: {final_status}; artifacts={len(artifacts)}; gateway responded {st}")
             self.cleanup(job_dir, keep_report=True)
         except Exception as err:
             log("error", f"job failed: {type(err).__name__}: {err}", trace=traceback.format_exc()[-1200:])
             try:
-                flush_events(); self.client.done(job_id, {"status": "FAILED", "errorDetails": {"code": "ENGINE_ERROR", "message": f"{type(err).__name__}: {str(err)[:400]}", "retryable": False}})
+                flush_events()
+                self._done_with_retry(job_id, {"status": "FAILED", **({"workerId": self.worker_id} if getattr(self.client, "worker_id", None) else {}), "errorDetails": {"code": "ENGINE_ERROR", "message": f"{type(err).__name__}: {str(err)[:400]}", "retryable": False}})
             except Exception:
                 pass
+            self.cleanup(job_dir, keep_report=True)  # failed jobs must not keep stems, chunks and partials forever
         finally:
             keepalive_stop.set()
             if sender_thread.is_alive() and event_q.unfinished_tasks == 0 and not event_q.full():
@@ -340,6 +358,20 @@ class WorkerDaemon:
                 sender_thread.join(timeout=30)
             with self.active_lock:
                 self.active -= 1
+    def _done_with_retry(self, job_id: str, payload: dict[str, Any]) -> tuple[int, Any]:
+        """A finished render must not be reported FAILED by the gateway only because the final call timed out:
+        the call is idempotent for the claiming worker, so it is retried with backoff."""
+        last: tuple[int, Any] = (0, None)
+        for attempt in range(4):
+            try:
+                last = self.client.done(job_id, payload)
+                if last[0] != 0 and last[0] < 500:
+                    return last
+            except Exception:
+                last = (0, None)
+            time.sleep(2.0 * (attempt + 1))
+        return last
+
     def cleanup(self, job_dir: Path, keep_report: bool = True) -> None:
         import shutil
 
@@ -367,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if not args.key:
         ap.error("--key or RKF_WORKER_KEY is required")
-    client = GatewayClient(args.gateway, args.key)
+    client = GatewayClient(args.gateway, args.key, worker_id=args.worker_id)
     daemon = WorkerDaemon(client, worker_id=args.worker_id, name=args.name, jobs_dir=Path(args.jobs_dir), cache_dir=None if args.no_cache else Path(args.cache_dir), poll_interval=args.poll_interval, max_concurrency=args.max_concurrency)
     try:
         return daemon.run()

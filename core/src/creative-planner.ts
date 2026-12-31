@@ -198,7 +198,7 @@ const RICH_TRANSITIONS: TransitionSpec[] = [
 
 type SceneDraft = { kind: string; title: string; subtitle?: string; body?: string; visual?: Record<string, unknown>; narration?: string; durationFrames?: number; align?: "center" | "left" | "right" | "top" | "bottom"; transition?: TransitionSpec | string; transitionDurationFrames?: number; energy?: number; seed?: number; customHtml?: string; customCss?: string; customJs?: string; libs?: string[]; id?: string };
 
-type DraftInput = { title: string; brief: string; topic?: string; script?: string; narrationScript?: string; scenes?: Array<Record<string, unknown>>; brandText?: string; genre: Genre; durationSeconds?: number };
+type DraftInput = { title: string; brief: string; topic?: string; script?: string; narrationScript?: string; scenes?: Array<Record<string, unknown>>; brandText?: string; genre: Genre; durationSeconds?: number; fps?: number };
 
 /** Variety for long-form briefs: the same content re-staged through a different generative system (cycle ≥ 2). */
 const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> = {
@@ -269,7 +269,7 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
       const kind = raw.kind ? sceneKindOrError(String(raw.kind)) : inferKind({ ...v, title: typeof raw.title === "string" ? raw.title : undefined, body: typeof raw.body === "string" ? raw.body : undefined });
       return {
         kind, id: typeof raw.id === "string" ? raw.id : undefined, title: String(raw.title ?? (kind === "outro_cta" ? input.title : "")), subtitle: typeof raw.subtitle === "string" ? raw.subtitle : undefined, body: typeof raw.body === "string" ? raw.body : undefined,
-        visual: v, narration: typeof raw.narration === "string" ? raw.narration : undefined, durationFrames: raw.durationSeconds ? Math.round(Number(raw.durationSeconds) * PLATFORM_FPS) : undefined,
+        visual: v, narration: typeof raw.narration === "string" ? raw.narration : undefined, durationFrames: raw.durationSeconds ? Math.round(Number(raw.durationSeconds) * (input.fps ?? PLATFORM_FPS)) : undefined,
         align: raw.align as SceneDraft["align"], transitionIn: typeof raw.transitionIn === "string" ? raw.transitionIn : undefined, transition: (raw.transition as TransitionSpec | undefined) || (typeof raw.transitionIn === "string" ? raw.transitionIn : undefined),
         transitionDurationFrames: typeof raw.transitionDurationFrames === "number" ? raw.transitionDurationFrames : undefined, energy: typeof raw.energy === "number" ? raw.energy : undefined, seed: typeof raw.seed === "number" ? raw.seed : undefined,
         customHtml: typeof raw.customHtml === "string" ? raw.customHtml : undefined, customCss: typeof raw.customCss === "string" ? raw.customCss : undefined, customJs: typeof raw.customJs === "string" ? raw.customJs : undefined, libs: Array.isArray(raw.libs) ? (raw.libs as string[]) : undefined,
@@ -378,7 +378,7 @@ export function createProductionManifest(input: CreativeInput, projectId: string
   const requestedRatios = Array.isArray(input.aspectRatios) && input.aspectRatios.length ? input.aspectRatios : (["16:9"] as unknown as typeof input.aspectRatios);
   const kindOf = input.genre as string | undefined;
   const profiles = dedupeProfiles(requestedRatios.map((r) => resolveRenderProfile(r as string | { width: number; height: number; bitrateKbps?: number }, fps)));
-  const { drafts, keywords: kw } = buildDrafts({ title, brief: input.brief, topic, script: input.script, narrationScript: input.narrationScript, scenes: input.scenes as Array<Record<string, unknown>> | undefined, brandText: input.brandText, genre, durationSeconds }, seed);
+  const { drafts, keywords: kw } = buildDrafts({ title, brief: input.brief, topic, script: input.script, narrationScript: input.narrationScript, scenes: input.scenes as Array<Record<string, unknown>> | undefined, brandText: input.brandText, genre, durationSeconds, fps }, seed);
   const voiceover = Boolean(input.voiceoverEnabled);
   const explicitScenes = Array.isArray(input.scenes);
 

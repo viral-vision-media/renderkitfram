@@ -34,7 +34,7 @@ export function mcp(baseUrl, token, { timeoutMs = 60_000 } = {}) {
     return { ok: !result.isError && !(structured && structured.error), isError: Boolean(result.isError), data: structured, text: result.content?.[0]?.text, httpStatus: r.status };
   }
   async function initialize(protocolVersion = "2025-06-18") {
-    const r = await rpc("initialize", { protocolVersion, capabilities: {}, clientInfo: { name: "renderkitfram-scripts", version: "3.0.0" } });
+    const r = await rpc("initialize", { protocolVersion, capabilities: {}, clientInfo: { name: "renderkitfram-scripts", version: "3.1.0" } });
     // notifications/initialized → 202, no body
     await rpc("notifications/initialized", undefined);
     return r;

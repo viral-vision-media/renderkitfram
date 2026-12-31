@@ -373,17 +373,27 @@ def list_drums() -> list[dict]:
 _CACHE: dict[tuple, np.ndarray] = {}
 
 
+def stable_seed(key: object) -> int:
+    """Deterministic 32-bit seed for a cache key. Python's hash() of tuples/strings/floats is salted per process
+    (PYTHONHASHSEED), so seeding a Generator with it made two renders of the same manifest sound different."""
+    import hashlib
+
+    return int.from_bytes(hashlib.blake2b(repr(key).encode("utf-8"), digest_size=4).digest(), "little")
+
+
+
 def hit(name: str, velocity: float = 0.8, seed: int = 1, tune_semitones: float = 0.0, *, cache: bool = True) -> np.ndarray:
     """Synthesise a drum hit (mono float32); `tune_semitones` pitch-shifts the one-shot (resample)."""
     if name not in DRUMS:
         raise KeyError(f"Unknown drum '{name}'. Known: {', '.join(sorted(DRUMS))}")
-    vq = round(min(max(velocity, 0.05), 1.0), 2)
+    vq = round(min(max(velocity, 0.05), 1.0) * 20) / 20  # 20 velocity levels: musical, and cache-friendly
     tq = round(tune_semitones, 1)
     key = (name, vq, tq)
     if cache and key in _CACHE:
         return _CACHE[key]
-    rng = np.random.default_rng((hash(key) & 0xFFFFFFFF) ^ seed)
-    y = dsp.normalize_peak(_SYNTH[name](vq, rng), -6.0)  # consistent kit level: −6 dBFS peak at any velocity
+    rng = np.random.default_rng(stable_seed(key) ^ seed)
+    # consistent kit level at full velocity (−6 dBFS peak); velocity now shapes the level too (−7 dB at v=0.3)
+    y = dsp.normalize_peak(_SYNTH[name](vq, rng), -6.0) * np.float32(0.3 + 0.7 * vq)
     if abs(tq) > 0.05:
         y = dsp.resample_ratio(y, 2 ** (tq / 12))
     if cache and len(_CACHE) < 4096:

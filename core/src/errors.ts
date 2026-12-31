@@ -6,6 +6,8 @@ export type RenderKitErrorCode =
   | "CONFLICT"                // state transition not allowed (idempotency conflict, terminal job)
   | "RATE_LIMITED"
   | "INSTABOX_CARD_REQUIRED"  // Instabox refuses to create sandboxes until a verification card is added
+  | "INSTABOX_KEY_INVALID"    // the Instabox API key is revoked / expired / unknown (401) — never retried, the key is disabled
+  | "INSTABOX_PAYMENT_REQUIRED" // Instabox 402: credits, spend limit, subscription or payment method — not retryable
   | "INSTABOX_UNAVAILABLE"    // 5xx / 429 / capacity / cooldown — retryable
   | "INSTABOX_API_ERROR"     // other 4xx from Instabox
   | "SANDBOX_TIMEOUT"
@@ -30,7 +32,7 @@ const RETRYABLE_CODES = new Set<RenderKitErrorCode>([
 ]);
 const HTTP_STATUS: Record<RenderKitErrorCode, number> = {
   VALIDATION_ERROR: 400, AUTH_REQUIRED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, RATE_LIMITED: 429,
-  INSTABOX_CARD_REQUIRED: 403, INSTABOX_UNAVAILABLE: 503, INSTABOX_API_ERROR: 502, SANDBOX_TIMEOUT: 504,
+  INSTABOX_CARD_REQUIRED: 403, INSTABOX_KEY_INVALID: 401, INSTABOX_PAYMENT_REQUIRED: 402, INSTABOX_UNAVAILABLE: 503, INSTABOX_API_ERROR: 502, SANDBOX_TIMEOUT: 504,
   NO_EXECUTOR: 503, NO_CAPABLE_WORKER: 503, QUEUE_TIMEOUT: 504, JOB_INTERRUPTED: 503, CANCELLED: 409,
   BROWSER_CRASH: 500, SCENE_SCRIPT_ERROR: 500, FFMPEG_FAILURE: 500, AUDIO_ERROR: 500, QC_FAILED: 422,
   PUBLISHING_ERROR: 502, STORAGE_ERROR: 502, UPSTREAM_TIMEOUT: 504, INTERNAL_ERROR: 500
@@ -74,7 +76,7 @@ export const ERROR_RESPONSES: Record<RenderKitErrorCode, { status: number; retry
 ) as Record<RenderKitErrorCode, { status: number; retry: boolean; retryAfterSeconds?: number }>;
 
 export function retryPolicyFor(code: RenderKitErrorCode): { retryable: boolean; maxRetries: number; backoffSeconds: number[] } {
-  if (code === "INSTABOX_CARD_REQUIRED" || code === "NO_CAPABLE_WORKER") return { retryable: false, maxRetries: 0, backoffSeconds: [] };
+  if (code === "INSTABOX_CARD_REQUIRED" || code === "INSTABOX_KEY_INVALID" || code === "INSTABOX_PAYMENT_REQUIRED" || code === "NO_CAPABLE_WORKER") return { retryable: false, maxRetries: 0, backoffSeconds: [] };
   if (code === "JOB_INTERRUPTED" || code === "BROWSER_CRASH" || code === "SANDBOX_TIMEOUT") return { retryable: true, maxRetries: 3, backoffSeconds: [5, 20, 60] };
   if (RETRYABLE_CODES.has(code)) return { retryable: true, maxRetries: 2, backoffSeconds: [15, 60] };
   return { retryable: false, maxRetries: 0, backoffSeconds: [] };

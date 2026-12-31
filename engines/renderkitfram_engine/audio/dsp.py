@@ -368,14 +368,20 @@ def vibrato_curve(freq: np.ndarray | float, n: int, rate_hz: float, depth_cents:
 
 
 def envelope_follower(x: np.ndarray, attack_ms: float = 5.0, release_ms: float = 120.0, sr: int = SR) -> np.ndarray:
-    """Smoothed peak envelope (attack/release one-poles) normalised like a compressor detector."""
+    """Smoothed peak envelope (attack/release one-poles) for a compressor detector. Stereo input is linked: the
+    detector follows the louder channel and the returned envelope keeps the input's shape so the same gain
+    applies to L/R (an unlinked compressor shifts the image on every transient)."""
     a = math.exp(-1.0 / (attack_ms * sr / 1000))
     r = math.exp(-1.0 / (release_ms * sr / 1000))
     env = np.abs(x)
-    # asymmetric one-pole via lfilter in two passes (attack on rising, release on falling)
-    att = signal.lfilter([1 - a], [1, -a], env)
-    rel = signal.lfilter([1 - r], [1, -r], env)
-    return np.maximum(att, rel).astype(FLOAT)
+    stereo = env.ndim == 2 and env.shape[1] > 1
+    if stereo:
+        env = env.max(axis=1)
+    # asymmetric one-pole via lfilter in two passes (attack on rising, release on falling) along time
+    att = signal.lfilter([1 - a], [1, -a], env, axis=-1)
+    rel = signal.lfilter([1 - r], [1, -r], env, axis=-1)
+    out = np.maximum(att, rel).astype(FLOAT)
+    return out[:, None] if stereo else out
 
 
 def compressor(x: np.ndarray, threshold_db: float = -18.0, ratio: float = 3.0, attack_ms: float = 8.0, release_ms: float = 120.0, knee_db: float = 6.0, makeup_db: float = 0.0, sr: int = SR) -> np.ndarray:

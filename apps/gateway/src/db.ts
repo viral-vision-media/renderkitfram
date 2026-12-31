@@ -9,6 +9,16 @@ export const iso = () => new Date().toISOString();
 
 export const PRIORITY_ORDER = `CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END`;
 
+/** jobs.idempotency_key is globally UNIQUE (v1 schema) but the contract is per tenant: the stored value carries the
+ *  tenant prefix so two tenants may reuse the same key; the agent never sees the prefix. */
+const IDEM_SCOPE_RE = /^@t:([A-Za-z0-9_-]+)::([\s\S]*)$/;
+export const scopedIdempotencyKey = (tenantId: string, key: string | undefined): string | null => (key ? (IDEM_SCOPE_RE.test(key) ? key : `@t:${tenantId}::${key}`) : null);
+export function scopedIdempotencyRead(v: string | null | undefined): string | undefined {
+  if (!v) return undefined;
+  const m = IDEM_SCOPE_RE.exec(v);
+  return m ? m[2] : v;
+}
+
 // ---- row mappers -------------------------------------------------------------------
 export function jobFromRow(r: DbJobRow): JobRecord {
   return {
@@ -20,7 +30,7 @@ export function jobFromRow(r: DbJobRow): JobRecord {
     artifacts: parse<ArtifactRecord[]>(r.artifacts_json, []), qcReports: parse<Record<string, QcReport>>(r.qc_reports_json, {}),
     errorDetails: parse<JobRecord["errorDetails"]>(r.error_details_json, undefined), retryCount: r.retry_count, maxRetries: r.max_retries, attempts: r.attempts ?? 0,
     publishingStatus: r.publishing_status as JobRecord["publishingStatus"], releaseUrl: r.release_url || undefined, releaseTag: r.release_tag || undefined,
-    galleryUrl: r.gallery_url || undefined, galleryPublished: Boolean(r.gallery_published), idempotencyKey: r.idempotency_key || undefined,
+    galleryUrl: r.gallery_url || undefined, galleryPublished: Boolean(r.gallery_published), idempotencyKey: scopedIdempotencyRead(r.idempotency_key),
     leaseUntil: r.lease_until || undefined, lastHeartbeatAt: r.last_heartbeat_at || undefined, cancelRequested: Boolean(r.cancel_requested),
     checkpoint: parse<Record<string, unknown> | undefined>(r.checkpoint_json, undefined), resourceUsage: parse<JobRecord["resourceUsage"]>(r.resource_usage_json, undefined),
     stageHistory: parse<JobRecord["stageHistory"]>(r.stage_history_json, []),
@@ -99,7 +109,7 @@ export class ControlPlaneDb {
         publishing_status, idempotency_key, max_retries, stage_history_json, queue_deadline_at, created_at, updated_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).bind(j.jobId, j.projectId, j.tenantId, j.agentId, j.title, j.status, j.priority, JSON.stringify(j.progress), JSON.stringify(j.manifest), JSON.stringify(j.requiredCapabilities),
-      JSON.stringify([]), j.executor || "external", j.publishingStatus, j.idempotencyKey ?? null, j.maxRetries, JSON.stringify(j.stageHistory), null, j.createdAt, j.updatedAt);
+      JSON.stringify([]), j.executor || "external", j.publishingStatus, scopedIdempotencyKey(j.tenantId, j.idempotencyKey), j.maxRetries, JSON.stringify(j.stageHistory), null, j.createdAt, j.updatedAt);
   }
   async insertJob(j: JobRecord): Promise<void> {
     await this.jobInsertStmt(j).run();
@@ -119,7 +129,7 @@ export class ControlPlaneDb {
     return r ? jobFromRow(r) : null;
   }
   async getJobByIdempotency(tenantId: string, key: string): Promise<JobRecord | null> {
-    const r = await this.db.prepare("SELECT * FROM jobs WHERE tenant_id = ? AND idempotency_key = ?").bind(tenantId, key).first<DbJobRow>();
+    const r = await this.db.prepare("SELECT * FROM jobs WHERE tenant_id = ? AND idempotency_key IN (?, ?) ORDER BY created_at DESC LIMIT 1").bind(tenantId, scopedIdempotencyKey(tenantId, key), key).first<DbJobRow>();
     return r ? jobFromRow(r) : null;
   }
   async listJobs(tenantId: string, opts: { status?: JobStatus | JobStatus[]; projectId?: string; limit?: number; offset?: number } = {}): Promise<JobRecord[]> {
@@ -156,10 +166,13 @@ export class ControlPlaneDb {
     const res = await this.db.prepare("UPDATE jobs SET lease_until = ?, last_heartbeat_at = ?, updated_at = ? WHERE job_id = ? AND assigned_worker_id = ? AND status IN ('RUNNING','ASSEMBLING','QC','PUBLISHING')").bind(leaseUntil, now, now, jobId, workerId).run();
     return (res.meta.changes ?? 0) > 0;
   }
+  /** Claim candidates. Capability filtering happens in JS, so a wide window is read: otherwise a few
+   *  specialised jobs at the head of the queue would hide claimable work behind them. */
   async claimableJobs(capabilities: string[], tenantId: string, limit = 10): Promise<JobRecord[]> {
+    const window = Math.min(200, Math.max(50, limit * 10));
     const { results } = await this.db.prepare(
       `SELECT * FROM jobs WHERE status = 'QUEUED' AND tenant_id = ? AND (lease_until IS NULL OR lease_until < ?) ORDER BY ${PRIORITY_ORDER}, created_at ASC LIMIT ?`
-    ).bind(tenantId, iso(), limit).all<DbJobRow>();
+    ).bind(tenantId, iso(), window).all<DbJobRow>();
     const caps = new Set(capabilities);
     return (results || []).map(jobFromRow).filter((j) => j.requiredCapabilities.every((c) => caps.has(c)));
   }
@@ -197,12 +210,30 @@ export class ControlPlaneDb {
     await this.db.prepare("UPDATE jobs SET status = ?, error_details_json = ?, updated_at = ?, completed_at = ?, lease_until = NULL, assigned_worker_id = CASE WHEN ? THEN NULL ELSE assigned_worker_id END WHERE job_id = ?")
       .bind(status, errorDetails ? JSON.stringify(errorDetails) : null, now, status === "INTERRUPTED" ? null : now, clearWorker ? 1 : 0, jobId).run();
   }
-  async requeueJob(jobId: string, reason: string, queueDeadline: string | null, retryable: boolean): Promise<void> {
+  /** Requeue a job whose worker went stale. With `staleBefore` the write is compare-and-set: it only lands while
+   *  the job is still in a running state with a stale heartbeat (a worker that reported meanwhile keeps its job, and
+   *  two overlapping reconciler runs cannot burn two attempts). Returns whether the transition happened. */
+  async requeueJob(jobId: string, reason: string, queueDeadline: string | null, retryable: boolean, staleBefore?: string): Promise<boolean> {
     if (!retryable) {
       await this.setError(jobId, "FAILED", { code: "JOB_INTERRUPTED", message: reason, retryable: false });
-      return;
+      return true;
     }
-    await this.db.prepare("UPDATE jobs SET status = 'QUEUED', lease_until = NULL, assigned_worker_id = NULL, error_details_json = NULL, queue_deadline_at = ?, updated_at = ? WHERE job_id = ?").bind(queueDeadline, iso(), jobId).run();
+    if (!staleBefore) {
+      await this.db.prepare("UPDATE jobs SET status = 'QUEUED', lease_until = NULL, assigned_worker_id = NULL, error_details_json = NULL, queue_deadline_at = ?, updated_at = ? WHERE job_id = ?").bind(queueDeadline, iso(), jobId).run();
+      return true;
+    }
+    const res = await this.db.prepare(
+      "UPDATE jobs SET status = 'QUEUED', lease_until = NULL, assigned_worker_id = NULL, error_details_json = NULL, queue_deadline_at = ?, attempts = attempts + 1, updated_at = ? WHERE job_id = ? AND status IN ('RUNNING','ASSEMBLING','QC') AND (last_heartbeat_at IS NULL OR last_heartbeat_at < ?)"
+    ).bind(queueDeadline, iso(), jobId, staleBefore).run();
+    return (res.meta.changes ?? 0) > 0;
+  }
+  /** Fail a job only if it is still stale (same guard as requeueJob). */
+  async failStale(jobId: string, errorDetails: JobRecord["errorDetails"], staleBefore: string): Promise<boolean> {
+    const now = iso();
+    const res = await this.db.prepare(
+      "UPDATE jobs SET status = 'FAILED', error_details_json = ?, updated_at = ?, completed_at = ?, lease_until = NULL, assigned_worker_id = NULL WHERE job_id = ? AND status IN ('RUNNING','ASSEMBLING','QC') AND (last_heartbeat_at IS NULL OR last_heartbeat_at < ?)"
+    ).bind(JSON.stringify(errorDetails), now, now, jobId, staleBefore).run();
+    return (res.meta.changes ?? 0) > 0;
   }
   async staleRunningJobs(staleBefore: string, limit = 50): Promise<JobRecord[]> {
     const { results } = await this.db.prepare("SELECT * FROM jobs WHERE status IN ('RUNNING','ASSEMBLING','QC','PUBLISHING') AND (last_heartbeat_at IS NULL OR last_heartbeat_at < ?) LIMIT ?").bind(staleBefore, limit).all<DbJobRow>();
@@ -219,9 +250,8 @@ export class ControlPlaneDb {
 
   // artifacts
   async replaceArtifacts(jobId: string, artifacts: ArtifactRecord[], tenantId = ""): Promise<void> {
-    await this.db.prepare("DELETE FROM artifacts WHERE job_id = ?").bind(jobId).run();
-    if (!artifacts.length) return;
-    const stmts = artifacts.map((a) => this.db.prepare(
+    const stmts = [this.db.prepare("DELETE FROM artifacts WHERE job_id = ?").bind(jobId)];
+    for (const a of artifacts) stmts.push(this.db.prepare(
       "INSERT INTO artifacts (id, job_id, tenant_id, profile_id, kind, filename, mime_type, size_bytes, sha256, url, storage_backend, created_at, meta_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
     ).bind(a.id, a.jobId, tenantId, a.profileId ?? null, a.kind, a.filename, a.mimeType, a.sizeBytes, a.sha256 ?? null, a.url ?? null, a.storageBackend, a.createdAt, a.meta ? JSON.stringify(a.meta) : null));
     await this.db.batch(stmts);
@@ -266,7 +296,7 @@ export class ControlPlaneDb {
       `INSERT INTO workers (worker_id, tenant_id, kind, name, role, state, capabilities_json, max_concurrency, active_jobs, sandbox_id, machine_name, vcpus, mem_mib, disk_gib, key_hash, key_prefix, engine_json, last_heartbeat_at, created_at)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(worker_id) DO UPDATE SET kind=excluded.kind, name=excluded.name, role=excluded.role, capabilities_json=excluded.capabilities_json, max_concurrency=excluded.max_concurrency,
-         sandbox_id=COALESCE(excluded.sandbox_id, workers.sandbox_id), machine_name=COALESCE(excluded.machine_name, workers.machine_name), engine_json=excluded.engine_json, last_heartbeat_at=excluded.last_heartbeat_at`
+         sandbox_id=COALESCE(excluded.sandbox_id, workers.sandbox_id), machine_name=COALESCE(excluded.machine_name, workers.machine_name), engine_json=json_patch(COALESCE(workers.engine_json, '{}'), COALESCE(excluded.engine_json, '{}')), last_heartbeat_at=excluded.last_heartbeat_at`
     ).bind(w.workerId, w.tenantId ?? "default", w.kind, w.name, w.role, w.state, JSON.stringify(w.capabilities), w.maxConcurrency, w.activeJobs, w.sandboxId ?? null, w.machineName ?? null,
       w.vcpus, w.memMiB, w.diskGiB, w.keyHash ?? null, w.keyPrefix ?? null, JSON.stringify(w.engine || {}), w.lastHeartbeatAt || now, now).run();
   }
@@ -330,15 +360,18 @@ export class ControlPlaneDb {
     const r = await this.db.prepare("SELECT release_id FROM releases WHERE tag = ? AND deleted_at IS NULL").bind(tag).first<{ release_id: number | null }>();
     return r?.release_id ?? null;
   }
-  async rememberReleaseId(tag: string, releaseId: number): Promise<void> {
-    await this.db.prepare("UPDATE releases SET release_id = ? WHERE tag = ?").bind(releaseId, tag).run().catch(async () => {
-      await this.db.prepare("INSERT INTO releases (tag, tenant_id, name, release_id, created_at) VALUES (?,?,?,?,?) ON CONFLICT(tag) DO UPDATE SET release_id=excluded.release_id").bind(tag, "default", tag, releaseId, iso()).run();
-    });
+  /** Remember a release id so later uploads reuse the release without listing. The UPDATE hits only when the
+   *  finalisation already wrote the row; otherwise the row is created here (with its job/tenant). */
+  async rememberReleaseId(tag: string, releaseId: number, tenantId = "default", jobId: string | null = null): Promise<void> {
+    const upd = await this.db.prepare("UPDATE releases SET release_id = ?, job_id = COALESCE(?, job_id), tenant_id = CASE WHEN tenant_id = 'default' THEN ? ELSE tenant_id END WHERE tag = ?").bind(releaseId, jobId, tenantId, tag).run().catch(() => null);
+    if (upd && (upd.meta.changes ?? 0) > 0) return;
+    await this.db.prepare("INSERT INTO releases (tag, job_id, tenant_id, name, release_id, created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(tag) DO UPDATE SET release_id=excluded.release_id, job_id=COALESCE(releases.job_id, excluded.job_id), tenant_id=CASE WHEN releases.tenant_id='default' THEN excluded.tenant_id ELSE releases.tenant_id END").bind(tag, jobId, tenantId, tag, releaseId, iso()).run().catch(() => undefined);
   }
   async upsertRelease(tag: string, jobId: string, tenantId: string, name: string, url: string, assetCount: number, sizeBytes: number, draft = false): Promise<void> {
     await this.db.prepare(
       `INSERT INTO releases (tag, job_id, tenant_id, name, url, asset_count, size_bytes, draft, created_at) VALUES (?,?,?,?,?,?,?,?,?)
-       ON CONFLICT(tag) DO UPDATE SET url=excluded.url, asset_count=excluded.asset_count, size_bytes=excluded.size_bytes, draft=excluded.draft`
+       ON CONFLICT(tag) DO UPDATE SET url=excluded.url, asset_count=excluded.asset_count, size_bytes=excluded.size_bytes, draft=excluded.draft, release_id=COALESCE(releases.release_id, excluded.release_id),
+         tenant_id=CASE WHEN releases.tenant_id='default' THEN excluded.tenant_id ELSE releases.tenant_id END, job_id=COALESCE(excluded.job_id, releases.job_id)`
     ).bind(tag, jobId, tenantId, name, url, assetCount, sizeBytes, draft ? 1 : 0, iso()).run();
   }
   async listReleases(tenantId: string, includeDeleted = false): Promise<Array<{ tag: string; jobId: string | null; name: string; url: string | null; assetCount: number; sizeBytes: number; draft: boolean; createdAt: string; deletedAt: string | null }>> {

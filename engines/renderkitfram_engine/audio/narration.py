@@ -155,16 +155,17 @@ def ensure_kokoro_model(model_dir: Path | str | None = None, timeout: int = 600)
     a half model that later looks complete.
     """
     d = Path(model_dir) if model_dir else Path(os.environ.get("KOKORO_MODEL_DIR", KOKORO_DIR))
-    wanted = (("kokoro-v1.0.onnx", KOKORO_MODEL_URL), ("voices-v1.0.bin", KOKORO_VOICES_URL), ("config.json", KOKORO_CONFIG_URL))
+    # The engine needs the model and the voices only. config.json used to be fetched too, but its release asset
+    # no longer exists (404): treating it as required made provisioning fail forever and — because the tag file
+    # was never written — deleted and re-downloaded the 325 MB model on every call.
+    wanted = (("kokoro-v1.0.onnx", KOKORO_MODEL_URL), ("voices-v1.0.bin", KOKORO_VOICES_URL))
     try:
         import urllib.request
 
         d.mkdir(parents=True, exist_ok=True)
         tag_file = d / ".model-tag"
-        if tag_file.exists() and tag_file.read_text(encoding="utf-8").strip() == KOKORO_MODEL_TAG:
-            tag_ok = True
-        else:
-            tag_ok = False
+        tag_text = tag_file.read_text(encoding="utf-8").strip() if tag_file.exists() else None
+        if tag_text is not None and tag_text != KOKORO_MODEL_TAG:
             # a cache written by an older engine (model without the duration output) is upgraded once
             (d / "kokoro-v1.0.onnx").unlink(missing_ok=True)
         for name, url in wanted:
@@ -177,11 +178,10 @@ def ensure_kokoro_model(model_dir: Path | str | None = None, timeout: int = 600)
                 shutil.copyfileobj(resp, fh)
             if part.stat().st_size < _KOKORO_MIN_BYTES[name]:
                 part.unlink(missing_ok=True)
-                log.warning("kokoro download of %s too small (%d bytes); ignored", name, part.stat().st_size)
+                log.warning("kokoro download of %s too small; ignored", name)
                 return None
             part.replace(target)
-        if not tag_ok:
-            tag_file.write_text(KOKORO_MODEL_TAG + "\n", encoding="utf-8")
+        tag_file.write_text(KOKORO_MODEL_TAG + "\n", encoding="utf-8")
         return d
     except Exception as exc:  # network failure must never break a render: narration falls back to espeak
         log.warning("kokoro model download failed: %s", exc)
@@ -232,8 +232,8 @@ def _synthesize_kokoro(text: str, voice: str, speed: float, language: str, out_w
         spans: list[tuple[float, float, str]] = []
         for t in timings or []:
             text_piece = getattr(t, "text", None) or getattr(t, "token", None) or getattr(t, "label", None) or getattr(t, "phoneme", None)
-            start = getattr(t, "start", None) or getattr(t, "start_seconds", None) or getattr(t, "start_s", None)
-            end = getattr(t, "end", None) or getattr(t, "end_seconds", None) or getattr(t, "end_s", None)
+            start = _first_attr(t, "start", "start_seconds", "start_s")  # a start of 0.0 is a real value
+            end = _first_attr(t, "end", "end_seconds", "end_s")
             if text_piece is not None and start is not None and end is not None and isinstance(start, (int, float)):
                 spans.append((float(start), float(end), str(text_piece)))
         return spans
@@ -282,6 +282,15 @@ def _synthesize_piper(text: str, voice: str, speed: float, language: str, out_wa
 
 
 _SYNTH = {"kokoro": _synthesize_kokoro, "espeak": _synthesize_espeak, "espeak-ng": _synthesize_espeak, "piper": _synthesize_piper}
+
+
+def _first_attr(obj: object, *names: str) -> object:
+    """First attribute that is present and not None (never treat 0.0 as missing)."""
+    for n in names:
+        v = getattr(obj, n, None)
+        if v is not None:
+            return v
+    return None
 
 
 def _split_sentences(text: str) -> list[str]:

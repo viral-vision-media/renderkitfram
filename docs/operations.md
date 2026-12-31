@@ -19,7 +19,11 @@
 | How long will a render take? | `estimate_render { durationSeconds, aspectRatios? }` — computed from the farm's measured throughput |
 | Many videos at once | `create_video_batch { jobs: [ …≤100 create_video inputs ], stopOnError? }`; watch `get_queue_stats`; resend from `resumeAtIndex` if the per-call budget was reached |
 | What can I put in a scene / score / sound? | `list_scene_kinds`, `describe_scene`, `list_instruments`, `list_sfx_kinds`, `list_voices`, `list_moods`, `list_transitions`, `get_manifest_schema` |
-| Call a new Instabox endpoint | add it to `infrastructure/instabox/endpoints.json`, deploy, then `instabox_api { id, pathParams?, body?, query? }` (admin) |
+| Call a new Instabox endpoint | add it to `infrastructure/instabox/endpoints.json`, deploy, then `instabox_api { id, pathParams?, body?, query?, keyId? }` (admin) |
+| Add another Instabox key (a second workspace, a spare for failover) | gallery → **Instabox Keys** → paste → Add (validated live), or `admin_add_instabox_key { key, label? }` |
+| `401 revoked_key` / `INSTABOX_KEY_INVALID` on jobs | a key died: create a new one at https://dashboard.instabox.sh/api-keys, `admin_add_instabox_key`, then `retry_job` |
+| Card or payment added — unblock the keys | `admin_check_instabox_keys` (or *Check* in the panel) → `health_check.instabox.keys.summary` |
+| Which key is which? Disable one | `admin_list_instabox_keys`, `admin_update_instabox_key { keyId, enabled: false }`, `admin_remove_instabox_key { keyId }` |
 
 ## Lease keep-alive (long films)
 

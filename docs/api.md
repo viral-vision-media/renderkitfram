@@ -43,10 +43,27 @@ BGM sources), and priority is `high > normal > low`.
   compared with a constant-time check and grants admin. Scopes: `projects:write/read`, `jobs:write/read/cancel/retry`,
   `publish:write`, `releases:write`, `workers:read/write`, `admin`.
 - **Workers**: `rkf_worker_<id>_<secret>` → SHA-256 → `workers.key_hash`. Instabox daemons get HMAC-derived keys from
-  `WORKER_CALLBACK_SECRET`; the shared secret itself also authenticates self-hosted test workers.
+  `WORKER_CALLBACK_SECRET`; the shared secret itself also authenticates self-hosted test workers. Every worker call
+  names its `workerId` (body on `poll`/`events`/`done`, query on `artifacts`/`assemble`) and is accepted only for jobs
+  assigned to that very worker.
 - **Rate limits**: per agent requests/minute (D1 `usage` table) and concurrent active jobs per agent.
+
+## Admin REST — Instabox key ring (admin key, `Authorization: Bearer rkf_admin_…`)
+
+Used by the gallery's *Instabox Keys* panel. CORS is an explicit origin allow-list (`*.workers.dev`,
+`*.cloudflareworkers.com`, `localhost`, optional `ADMIN_ORIGINS`); preflights are answered for these routes only.
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| `GET` | `/v1/admin/instabox-keys` | — | `200 { keys: [{ keyId, label, keyPrefix, orgId, tier, maxMachines, machineCount, status, statusMessage, enabled, priority, lastCheckedAt, lastUsedAt, failCount }], env: {…}, summary: {…} }` — never a secret |
+| `POST` | `/v1/admin/instabox-keys` | `{ key, label?, priority? }` | `201 { key… }` — validated live first: `401 INSTABOX_KEY_INVALID` (nothing stored), `409` duplicate |
+| `POST` | `/v1/admin/instabox-keys/check` | — | `200 { keys: [{ keyId, status, statusMessage }], summary }` — re-validates every key now |
+| `PATCH` | `/v1/admin/instabox-keys/{id}` | `{ label?, priority?, enabled? }` | `200 { key }` |
+| `DELETE` | `/v1/admin/instabox-keys/{id}` | — | `200 { removed: true }` (`404` unknown id; the `env` key cannot be deleted this way) |
+| `GET` | `/v1/admin/health` | — | `200 { ok, version, keys: summary }` |
 
 ## Headers added to every response
 
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`; MCP responses add
-`Mcp-Session-Id` and `MCP-Protocol-Version`.
+`Mcp-Session-Id` and `MCP-Protocol-Version`. CORS headers are added only on `/mcp` and `/v1/admin/*`, and only for
+the allow-listed origins above.

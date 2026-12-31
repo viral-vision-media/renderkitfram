@@ -65,6 +65,16 @@ function zodToJsonSchemaInner(schema: ZodTypeAny, seen = new Set<ZodTypeAny>()):
       const value = typeof def.defaultValue === "function" ? (def.defaultValue as () => unknown)() : def.defaultValue;
       return value === undefined ? inner : { ...inner, default: value };
     }
+    case "ZodIntersection": {
+      // z.object({...}).and(other): MCP clients need the merged object shape, not an opaque {type:"object"}
+      const left = zodToJsonSchema(def.left as ZodTypeAny, seen), right = zodToJsonSchema(def.right as ZodTypeAny, seen);
+      if (left.type === "object" && right.type === "object") {
+        const req = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
+        const props = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+        return withDesc({ ...left, ...right, type: "object", properties: { ...props(left.properties), ...props(right.properties) }, required: [...new Set([...req(left.required), ...req(right.required)])] });
+      }
+      return withDesc({ allOf: [left, right] });
+    }
     case "ZodUnion": {
       const options = (def.options as ZodTypeAny[]).map((o) => zodToJsonSchema(o, seen));
       return withDesc({ anyOf: options });

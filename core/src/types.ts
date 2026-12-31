@@ -80,7 +80,7 @@ export interface BgmSpec {
   duckUnderVoiceDb: number; source: "auto" | "procedural" | "supercollider" | "csound" | "faust" | "external_url"; externalUrl?: string;
   introSeconds: number; outroSeconds: number; intensityCurve?: number[];
   /** multi-track arrangement controls (procedural composer): role → instrument override, extra layers, mode, chord progression, grooves, density, humanisation */
-  instruments?: Record<string, string>; tracks?: BgmTrackSpec[]; mode?: string; progression?: number[][]; drumStyle?: string; bassStyle?: string;
+  instruments?: Record<string, string>; tracks?: BgmTrackSpec[]; mode?: string; progression?: Array<number | number[]>; drumStyle?: string; bassStyle?: string;
   density?: number; humanize?: boolean; leadRegister?: number; seed?: number;
 }
 

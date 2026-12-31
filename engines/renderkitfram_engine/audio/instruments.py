@@ -675,6 +675,15 @@ _CACHE: dict[tuple, Note] = {}
 _CACHE_LIMIT = 1600
 
 
+def stable_seed(key: object) -> int:
+    """Deterministic 32-bit seed for a cache key. Python's hash() of tuples/strings/floats is salted per process
+    (PYTHONHASHSEED), so seeding a Generator with it made two renders of the same manifest sound different."""
+    import hashlib
+
+    return int.from_bytes(hashlib.blake2b(repr(key).encode("utf-8"), digest_size=4).digest(), "little")
+
+
+
 def play(name: str, midi: float, dur_s: float, velocity: float = 0.8, seed: int = 1, *, cache: bool = True) -> Note:
     """Synthesise (and cache) a note. Returns stereo float32 with the natural release tail included."""
     if name not in INSTRUMENTS:
@@ -687,11 +696,12 @@ def play(name: str, midi: float, dur_s: float, velocity: float = 0.8, seed: int 
     if cache and key in _CACHE:
         return _CACHE[key]
     n_held = int(round(dq * SR))
-    rng = np.random.default_rng((hash(key) & 0xFFFFFFFF) ^ seed)
+    rng = np.random.default_rng(stable_seed(key) ^ seed)
     out = _SYNTH[name](dsp.midi_hz(midi), n_held, vq, rng)
     out = np.asarray(out, dtype=FLOAT)
     if out.ndim == 1:
         out = dsp.stereo(out, d.pan)
+    out = _soft_release(out)
     pk = float(np.max(np.abs(out))) if out.size else 0.0
     if pk > 0.99:  # per-note ceiling (tracks are levelled by instrument_gain when mixed)
         out = (out * (0.99 / pk)).astype(FLOAT)
@@ -704,6 +714,26 @@ def play(name: str, midi: float, dur_s: float, velocity: float = 0.8, seed: int 
 
 
 _GAIN_CACHE: dict[str, float] = {}
+
+
+def _soft_release(x: np.ndarray, sr: int = SR) -> np.ndarray:
+    """Ring out a note that still has energy at the end of its buffer: mallets, plucks and bells are cut by
+    their (short) release tail while still ringing, with only a micro fade against the click. A 45 ms cosine
+    release replaces that when the last 12 ms are louder than -50 dB of the note's own peak."""
+    n = x.shape[0]
+    w = max(2, int(0.012 * sr))
+    fo = min(n // 2, int(0.045 * sr))
+    if fo < 8:
+        return x
+    tail = x[-w:]
+    level = float(np.max(np.abs(tail)))
+    ref = float(np.max(np.abs(x))) if x.size else 0.0
+    if level <= 1e-4 or ref <= 0.0 or level < 0.003 * ref:
+        return x
+    ramp = (0.5 + 0.5 * np.cos(np.linspace(0.0, math.pi, fo, dtype=np.float32))).astype(FLOAT)
+    x[-fo:] *= ramp[..., None] if x.ndim == 2 else ramp
+    return x
+
 
 
 def instrument_gain(name: str) -> float:

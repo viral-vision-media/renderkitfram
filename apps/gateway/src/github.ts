@@ -137,6 +137,18 @@ export class GitHubClient {
     const r = await this.req<Record<string, unknown>>("PUT", `/repos/${this.owner}/${this.repo}/contents/${path.replace(/^\/+/, "")}`, { message, content: btoa(unescape(encodeURIComponent(content))), sha: existing?.sha, branch: ref });
     return { sha: String((r?.commit as Record<string, unknown>)?.sha ?? "") };
   }
+  /** `putFile` that survives one lost race (two jobs publishing to the same file concurrently): the second
+   *  writer merges its entry into the fresh content and retries instead of failing the publish. */
+  async putFileMerging<T extends string>(path: string, content: T, message: string, merge: (fresh: T, mine: T) => T, ref = "main"): Promise<{ sha: string }> {
+    try {
+      return await this.putFile(path, content, message, ref);
+    } catch (err) {
+      if (!(err instanceof RenderKitError) || err.httpStatus !== 409) throw err;
+      const fresh = await this.getFile(path, ref);
+      if (!fresh) throw err;
+      return this.putFile(path, merge(fresh as unknown as T, content), `${message} (merged after a concurrent publish)`, ref);
+    }
+  }
   repoUrl(): string { return `https://github.com/${this.owner}/${this.repo}`; }
   releaseDownloadUrl(tag: string, filename: string): string { return `https://github.com/${this.owner}/${this.repo}/releases/download/${tag}/${filename}`; }
 }

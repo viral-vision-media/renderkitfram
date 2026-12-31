@@ -4,7 +4,8 @@
 
 | Credential | Where it lives | Who sees it |
 |---|---|---|
-| Instabox API key (`ibk_…`) | Worker secret `INSTABOX_API_KEY`; local `.env.local` (git-ignored, chmod 600) | Gateway only — used for provisioning, activity leases and health |
+| Instabox API keys (`ibk_…`) | Worker secret `INSTABOX_API_KEY` (the implicit `env` key) **and the key ring**: D1 table `instabox_keys`, sealed with AES-256-GCM (lookup by SHA-256, display by prefix only); local `.dev.vars` / `.env.local` (git-ignored, chmod 600) | Gateway only — provisioning, activity leases and health. A key added at runtime is validated live *before* it is stored and is never echoed (masked `ibk_…last4`) |
+| `INSTABOX_KEY_ENC_SECRET` | Worker secret (optional; default: HKDF-derived from `WORKER_CALLBACK_SECRET` + `AGENT_TOKEN`) | Gateway only — seals the key ring. Rotating it requires re-adding the keys |
 | GitHub PAT (`github_pat_…`) | Worker secret `GITHUB_TOKEN`; local `.env.local` | Gateway only — Releases storage and gallery manifest |
 | Cloudflare API token | Local `.env.local` only (for `wrangler deploy`); or `wrangler login` | The deploying operator |
 | Admin bootstrap key | Worker secret `AGENT_TOKEN`; local `.local-admin-key` (git-ignored) | Operator; compared in constant time, never stored in D1 |
@@ -20,6 +21,7 @@ Rules applied throughout:
   `rkf_agent/worker/admin_…` and PEM blocks from every tool result, log line and error body before it leaves the
   Worker (the only exception is the key a `register_worker`/`admin_create_agent` call hands to its admin, once).
 - **Verify without revealing.** Scripts read secrets from files/env and report only validity (`scripts/verify-deployment.mjs`).
+- **Revoked keys are not retried.** A key refused with `revoked_key`/`invalid_api_key` gets the durable status `invalid` (non-retryable `INSTABOX_KEY_INVALID`) and is skipped by the ring until it is re-added or explicitly re-checked; a card block (`card_required`) or a billing stop is recorded per key the same way, so one dead key never freezes the pool.
 - **Production code has no gateway credentials.** Worker daemons get a single scoped key; the sandbox bootstrap
   (`scripts/setup-instabox-worker.sh`) receives only the gateway URL and that worker key. Instabox metadata is
   never used for secrets (it is visible in the dashboard API).
@@ -32,13 +34,21 @@ Rules applied throughout:
   per-minute rate limits (`usage` table, pruned by cron) and concurrent-job limits. Revocation is immediate.
 - **Tenant isolation**: every projects/jobs query is scoped by the caller's `tenantId` from the agent record.
 - **Workers**: can only `poll` (jobs whose capabilities they advertise, tenant-scoped), report on **their own
-  assigned** jobs (`requireAssigned`), upload artifacts for those jobs and mark them done. A revoked worker is rejected.
-- **Admin endpoints** (`register_worker`, `revoke_worker`, `admin_*`) require the admin flag; they are never exposed
+  assigned** jobs (`requireAssigned`: the worker id in the payload, the query and the job's assignment must all match),
+  upload artifacts for those jobs and mark them done. A revoked worker is rejected. Worker leases to an Instabox
+  machine are issued with that machine's owning key, never with another tenant's key.
+- **Admin endpoints** (`register_worker`, `revoke_worker`, `admin_*`, the key-ring tools) require the admin flag; they are never exposed
   through public routes without auth (`/health` and `/` are the only anonymous endpoints).
+- **Admin REST for the gallery panel** (`GET/POST /v1/admin/instabox-keys`, `…/check`, `PATCH/DELETE /{id}`, `/v1/admin/health`):
+  admin bearer required on every call, CORS limited to an origin allow-list (`*.workers.dev`, `*.cloudflareworkers.com`, `localhost`,
+  optional `ADMIN_ORIGINS`), preflight handled, `Cache-Control: no-store`.
+- **Key ring invariants**: a key is sealed before it is written and unsealed only for the duration of one API call; the
+  gateway never returns a stored key (not even to admins); machines are addressed only through the key that owns them.
 - **MCP transport**: `initialize` negotiates the protocol version; unknown sessions are tolerated (stateless
   isolates); malformed/empty bodies → `400` JSON-RPC errors; notifications → `202`.
-- **Responses**: `nosniff`, `no-referrer`, `no-store`; no CORS; stack traces never returned (`INTERNAL_ERROR` with a
-  generic message; details only in observability logs, redacted).
+- **Responses**: `nosniff`, `no-referrer`, `no-store`; CORS headers only on the MCP and admin routes, with an explicit
+  origin allow-list; stack traces never returned (`INTERNAL_ERROR` with a generic message; details only in observability
+  logs, redacted).
 
 ## Supply chain & runtime
 

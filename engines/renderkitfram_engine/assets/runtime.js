@@ -18,9 +18,11 @@
   const AN = (M.audio && M.audio.analysis) || null;
   function audioLevel(frame) { if (!AN || !AN.envelope || !AN.envelope.length) return 0; const e = AN.envelope[Math.max(0, Math.min(AN.envelope.length - 1, Math.round(frame * AN.envelope.length / TOTAL)))]; return Math.max(0, Math.min(1, Number(e) || 0)); }
   function audioBand(frame, name) { const b = AN && AN.bands && AN.bands[name]; if (!b || !b.length) return 0; return Math.max(0, Math.min(1, Number(b[Math.max(0, Math.min(b.length - 1, Math.round(frame * b.length / TOTAL)))]) || 0)); }
+  // 24 log-spaced bands (40 Hz–16 kHz) per frame when the analysis carries a spectrum (the pipeline adds it)
+  function audioSpectrum(frame) { if (!AN || !Array.isArray(AN.spectrum) || !AN.spectrum.length) return null; const row = AN.spectrum[Math.max(0, Math.min(AN.spectrum.length - 1, Math.round(frame * AN.spectrum.length / TOTAL)))]; return Array.isArray(row) ? row : null; }
   function beatPulse(frame) { // 1 right on a beat, decaying to 0 over the following 8 frames
     if (!AN || !AN.beats || !AN.beats.length) return 0; const t = frame / FPS; const next = AN.beats.findIndex((b) => b >= t); const prev = next < 0 ? AN.beats.length - 1 : next - 1; const d = t - (AN.beats[prev] || -1); return Math.max(0, 1 - d * FPS / 8); }
-  const AUDIO = { level: audioLevel, band: audioBand, beat: beatPulse, bpm: (AN && AN.bpm) || null, has: !!AN };
+  const AUDIO = { level: audioLevel, band: audioBand, spectrum: audioSpectrum, beat: beatPulse, bpm: (AN && AN.bpm) || null, has: !!AN };
   window.__RKF_AUDIO__ = AUDIO;
   const LAYOUT = P.layoutMode || "wide";
   const LIGHT = ["paper", "minimal"].includes(STYLE.visualSystem);
@@ -455,7 +457,7 @@
       const comp = COMPONENTS[sc.kind] || COMPONENTS.kinetic_title;
       const en = easeOutCubic(lf / T);
       const live = comp.live !== false; // canvas/framework kinds register with { live: false } and mount once
-      if (live) { content.innerHTML = `<div class="scene">${comp(sc, lf, lp, en, st)}</div>`; if (sc.kind === "custom") applyDeclarative(content, lp); }
+      if (live) { content.innerHTML = `<div class="scene" style="transform:translateY(${((0.5 - lp) * U * 1.4).toFixed(2)}px)">${comp(sc, lf, lp, en, st)}</div>`; if (sc.kind === "custom") applyDeclarative(content, lp); } // slow rise: an entrance-only scene never freezes
       else if (!st.built) { content.innerHTML = `<div class="scene">${comp(sc, lf, lp, en, st)}</div>`; st.built = true; if (st.after) st.after(); }
       st.frameNow = lf; st.lf = lf;
       if (st.frame) st.frame(lf, lp, en);

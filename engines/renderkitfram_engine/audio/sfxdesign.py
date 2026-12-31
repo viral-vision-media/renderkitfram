@@ -538,7 +538,14 @@ def synthesize_designed(kind: str, duration_s: float | None = None, seed: int = 
         clip = apply_design(clip, design, seed)
     clip = np.asarray(clip, dtype=np.float32)
     if len(clip) != n_target:
+        # a pitched-down clip is longer than its slot: fit_length truncates, so ring the end out instead of
+        # cutting it mid-sound (a 4 ms cosine release — inaudible as an edit, removes the click)
+        shortened = len(clip) > n_target
         clip = np.stack([dsp.fit_length(clip[:, c], n_target) for c in range(2)], axis=1)
+        if shortened:
+            fo = min(len(clip) // 2, int(0.004 * SR))
+            if fo > 2:
+                clip[-fo:] *= (0.5 + 0.5 * np.cos(np.linspace(0.0, np.pi, fo, dtype=np.float32)))[:, None]
     pk = float(np.max(np.abs(clip))) if clip.size else 0.0
     if pk > 0.98:
         clip = (clip / pk * 0.98).astype(np.float32)

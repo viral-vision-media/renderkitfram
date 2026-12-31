@@ -9,6 +9,7 @@ plane; `cancel_event` stops between frames; every stage is checkpointed so an in
 without re-rendering finished chunks."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import resource
@@ -30,7 +31,7 @@ from .browser_renderer import JobCancelled, render_profile_chunks
 from .cache import ContentCache, sha256_file
 from . import ENGINE_VERSION
 from .checkpoint import CheckpointStore
-from .manifest import AspectRatioProfile, ProductionManifest, build_timeline_chunks
+from .manifest import AspectRatioProfile, ProductionManifest, build_timeline_chunks, engine_fingerprint
 from .media_engine import concat_and_mux_master, extract_qa_frames, contact_sheet, extract_thumbnail, generate_preview_clip
 from .qc_engine import run_strict_qc
 
@@ -67,9 +68,23 @@ class Reporter:
             (self.job_dir / "heartbeat").write_text(str(now), encoding="utf-8")
 
 
+def _die_with_parent() -> None:
+    """Children of the render pool are killed by the kernel when the daemon dies (PR_SET_PDEATHSIG), so a
+    daemon that is killed mid-render leaves no orphan Chromium/FFmpeg processes racing the resumed job."""
+    try:
+        import ctypes
+        import signal
+
+        ctypes.CDLL("libc.so.6", use_errno=True).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG = 1
+    except Exception:
+        pass  # non-Linux or restricted: the parent check in on_progress still applies
+
+
 def _render_profile_worker(args: tuple[dict[str, Any], str]) -> dict[str, Any]:
     """Runs in a child process: render one profile's chunks; progress is shared through a json file."""
     payload, progress_path = args
+    parent_pid = os.getppid()
+    _die_with_parent()
     manifest = ProductionManifest.model_validate(payload["manifest"])
     profile = AspectRatioProfile.model_validate(payload["profile"])
     job_dir = Path(payload["job_dir"])
@@ -81,6 +96,9 @@ def _render_profile_worker(args: tuple[dict[str, Any], str]) -> dict[str, Any]:
         Path(progress_path).write_text(json.dumps({**info, "ts": time.time()}), encoding="utf-8")
         if cancel_path.exists():
             raise JobCancelled("cancel requested")
+        if os.getppid() != parent_pid:
+            # the parent died: stop rendering instead of racing the resumed job for the same directory
+            raise JobCancelled("parent render process exited")
 
     paths, stats = render_profile_chunks(
         manifest, profile, job_dir, checkpoint, stop_after_chunks=payload.get("stop_after_chunks"), cache=cache,
@@ -104,7 +122,13 @@ def run_production_pipeline(
     started = time.time()
     cpu0 = resource.getrusage(resource.RUSAGE_SELF)
     output_dir.mkdir(parents=True, exist_ok=True)
-    checkpoint = CheckpointStore(output_dir)
+    # The checkpoint belongs to one cut of the film: re-rendering an edited manifest into the same directory
+    # must never hand back the previous cut's chunks, audio or finished formats as if they were new.
+    # (the score analysis the pipeline writes back into the manifest is derived, not an input: it is excluded)
+    cut = manifest.model_dump(exclude={"contentHash", "createdAt"}, mode="json")
+    cut["audio"]["analysis"] = None
+    cut_hash = hashlib.sha256(f"{json.dumps(cut, sort_keys=True, separators=(',', ':'))}:{engine_fingerprint()}".encode("utf-8")).hexdigest()[:32]
+    checkpoint = CheckpointStore(output_dir, manifest_hash=cut_hash)
     rep = Reporter(output_dir, on_event, heartbeat)
     cache = ContentCache(cache_dir) if cache_dir else None
 
@@ -215,6 +239,9 @@ def run_production_pipeline(
             checkpoint.set_audio("master", master_wav)
             if srt_path and srt_path.exists():
                 checkpoint.set_audio("srt", srt_path)
+            dropped = checkpoint.drop_formats()  # a master muxed with the previous audio is not a master of this audio
+            if dropped:
+                rep.emit("warning", "audio", f"{dropped} finished format(s) invalidated: the audio was regenerated, they are assembled again")
             checkpoint.state["metadata"].update({"audioStats": audio_stats, "bgm": bgm_info, "sfx": sfx_info, "narration": nar_report, "analysis": manifest.audio.analysis})
             checkpoint.save()
 
@@ -223,7 +250,7 @@ def run_production_pipeline(
         profiles = manifest.profiles
         if skip_render:
             for profile in profiles:
-                entry = checkpoint.state.get("completedFormats", {}).get(profile.id)
+                entry = checkpoint.format_done(profile.id)
                 if entry:
                     formats_out[profile.id] = entry
         else:
@@ -246,6 +273,7 @@ def run_production_pipeline(
                     render_results = wait_workers([ex.submit(_render_profile_worker, a) for a in payloads], payloads, chunks_total, STAGE_PERCENT["mix"], STAGE_PERCENT["render"] - STAGE_PERCENT["mix"])
             else:
                 render_results = {}
+            checkpoint.refresh()  # the children recorded their chunk entries on disk
             rep.emit("stage", "assemble", "Assembling final masters with FFmpeg", STAGE_PERCENT["assemble"])
 
             for profile in profiles:

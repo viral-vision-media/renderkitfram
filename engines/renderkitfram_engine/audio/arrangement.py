@@ -104,7 +104,7 @@ class Arrangement:
     mode: str
     scale: list[int]
     chords: list[Chord]  # one per chord-slot (repeats through the song)
-    progression_degrees: list[int]
+    progression_degrees: list[int | list[int]]  # scale-degree roots and/or explicit semitone stacks
     sections: list[Section]
     tracks: list[TrackSpec]
     drums: list[TrackSpec]  # drum voices
@@ -153,6 +153,23 @@ def build_chord(scale: list[int], degree: int, sevenths: bool, rng: np.random.Ge
     elif add9 and rng.random() < 0.6:
         tones.append(degree_to_semitone(scale, degree + 8) + 12)
     return Chord(degree, tones, quality)
+
+
+def _build_chord_spec(spec: int | list[int], scale: list[int], sevenths: bool, rng: np.random.Generator, *, add9: bool = False) -> Chord:
+    """One chord of the progression. A number is a scale-degree root (voiced automatically as triad/seventh);
+    a list is an explicit chord as a semitone stack relative to the tonic (0 = tonic), e.g. [0, 3, 7, 10] = minor seventh
+    or [-4, 0, 3, 7] = the major chord a major third below the tonic. Explicit stacks are moved into the tonic octave so
+    they sit in the same register as the automatically voiced chords."""
+    if not isinstance(spec, (list, tuple)):
+        return build_chord(scale, int(spec), sevenths, rng, add9=add9)
+    tones = sorted({int(round(float(t))) for t in spec}) or [0, 3, 7]
+    root = tones[0] % 12  # the root moves into the tonic octave; the stack keeps its shape ([-4, 0, 3, 7] → [8, 12, 15, 19])
+    tones = [root + t - tones[0] for t in tones]
+    quality = "explicit"
+    if len(tones) >= 3:
+        third, fifth = (tones[1] - tones[0]) % 12, (tones[2] - tones[0]) % 12
+        quality = {(4, 7): "maj", (3, 7): "min", (3, 6): "dim", (4, 8): "aug", (2, 7): "sus2", (5, 7): "sus4"}.get((third, fifth), "explicit")
+    return Chord(0, tones, quality)
 
 
 def _sections(total_bars: int, rng: np.random.Generator) -> list[Section]:
@@ -247,7 +264,7 @@ def plan_arrangement(mood: str, total_seconds: float, key: str, bpm: int, seed: 
     sections = _sections(total_bars, rng)
     progression = list(override.get("progression") or st["progressions"][int(rng.integers(0, len(st["progressions"])))])
     sevenths = bool(override.get("sevenths", st["sevenths"]))
-    chords = [build_chord(scale, d, sevenths, rng, add9=(mood in ("warm_inspirational", "corporate_clean", "playful_tech"))) for d in progression]
+    chords = [_build_chord_spec(d, scale, sevenths, rng, add9=(mood in ("warm_inspirational", "corporate_clean", "playful_tech"))) for d in progression]
     density = float(override.get("density", st["density"]))
     mix = st["mix"]
 

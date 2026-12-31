@@ -5,7 +5,8 @@
 - Cloudflare account with Workers, **D1**, **Queues** and **Cron Triggers** (the live deployment uses the
   `renderkitfram` subdomain, D1 `renderkitfram-db`, queue `renderkitfram-jobs`).
 - GitHub repository with a fine-grained PAT allowing **contents** (gallery manifest) and **releases** (video storage).
-- Optional: Instabox API key (`ibk_…`) — see [instabox-integration.md](instabox-integration.md) for the plan requirement.
+- Optional: Instabox API key(s) (`ibk_…`) — one as a Worker secret, any number more added at runtime in the key
+  ring — see [instabox-integration.md](instabox-integration.md) for plan facts and the per-key statuses.
 - Node 20+, pnpm 9, Wrangler 3 (devDependency of `apps/gateway`).
 
 Secrets stay out of git. Keep them locally in the git-ignored `.env.local` (loaded into the shell when needed) and in
@@ -13,12 +14,27 @@ Cloudflare as **Worker secrets**:
 
 ```bash
 cd apps/gateway
-wrangler d1 migrations apply renderkitfram-db --remote       # 0001_init.sql, 0002_v2.sql
-wrangler secret put INSTABOX_API_KEY        # ibk_…
+wrangler d1 migrations apply renderkitfram-db --remote       # 0001 … 0005_instabox_keys.sql
+wrangler secret put INSTABOX_API_KEY        # ibk_… (optional: keys can also be added later in the key ring)
 wrangler secret put GITHUB_TOKEN            # github_pat_… (contents + releases)
 wrangler secret put WORKER_CALLBACK_SECRET  # random string; derives Instabox worker keys, authenticates test workers
 wrangler secret put AGENT_TOKEN             # rkf_admin_… bootstrap admin key for MCP
+wrangler secret put INSTABOX_KEY_ENC_SECRET # optional: seals the keys stored in D1 (default: derived from the two secrets above)
 wrangler deploy
+```
+
+Migration `0005` creates the `instabox_keys` table of the key ring; apply it **before** deploying the 3.1 gateway
+(`wrangler d1 migrations apply` is idempotent — already-applied files are skipped). `ADMIN_ORIGINS` is an optional
+`vars` entry in `wrangler.toml` (comma-separated) for extra browser origins that may call `/v1/admin/*`; the gallery
+is served from `*.github.io`, `*.workers.dev`, `*.cloudflareworkers.com` and localhost by default.
+
+### Adding Instabox keys at runtime
+
+Open the gallery → **Instabox Keys** (admin key from `admin_create_agent`/`AGENT_TOKEN`, kept only in the browser's
+`sessionStorage`) → paste the key → **Add**: the gateway validates it live against `GET /v1/me` before storing it,
+so a revoked key is refused on the spot. The same through MCP: `admin_add_instabox_key` → `admin_check_instabox_keys`
+→ `health_check` (`instabox.keys.summary`). A key never appears in logs, tool output or the gallery: it is shown
+masked (`ibk_…last4`), sealed with AES-256-GCM in D1 and redacted by `scripts/secret-scan.mjs` in CI.
 ```
 
 Public variables live in `apps/gateway/wrangler.toml` (`BASE_URL`, `EXECUTOR_MODE`, GitHub owner/repo, gallery URL,
@@ -38,9 +54,9 @@ node scripts/acceptance.mjs --gateway <url> --token-file <agent key> --tests A,B
 ```
 
 `scripts/verify-deployment.mjs` checks, without printing secrets: `/`, `/health`, MCP `initialize` + `tools/list`
-(54 tools), rejection of unauthenticated calls, `health_check` (Instabox status, storage, workers), the v3 creative
-catalogue (`list_scene_kinds`, `list_instruments`, `list_sfx_kinds`, `list_voices`, `get_manifest_schema`,
-`get_queue_stats`, `instabox_list_endpoints`), error handling and the live release list.
+(59 tools), rejection of unauthenticated calls, `health_check` (Instabox status incl. the key-ring summary, storage,
+workers), the v3 creative catalogue (`list_scene_kinds`, `list_instruments`, `list_sfx_kinds`, `list_voices`,
+`get_manifest_schema`, `get_queue_stats`, `instabox_list_endpoints`), error handling and the live release list.
 
 Before deploying engine changes, keep the generated artefacts in sync (CI enforces both):
 
@@ -66,5 +82,7 @@ version for some requests.
 - `EXECUTOR_MODE=instabox`: Instabox only; jobs fail with `NO_EXECUTOR` when it is unavailable.
 
 Self-hosted worker: `register_worker` (admin) → run the printed command on any Linux box with FFmpeg, eSpeak-NG and
-Playwright Chromium (see README "Run a production worker locally"). Instabox worker: automatic once a card is on
-file — the pool bootstraps a sandbox from `scripts/setup-instabox-worker.sh`, snapshots it and starts the same daemon.
+Playwright Chromium (see README "Run a production worker locally"). Instabox worker: automatic once one key of
+the ring is `ok` (card on file, key valid, billing open) — the pool picks the best eligible key, bootstraps a sandbox
+from `scripts/setup-instabox-worker.sh`, snapshots it and starts the same daemon. With no eligible key the job
+fails fast with `NO_EXECUTOR`/`INSTABOX_*` and the dashboard URL to fix it (no silent retries of a dead key).

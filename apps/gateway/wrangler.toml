@@ -30,10 +30,11 @@ migrations_dir = "migrations"
 binding = "JOB_QUEUE"
 queue = "renderkitfram-jobs"
 
+# One message per invocation: provisioning a cold sandbox can take minutes, and a batch of cold jobs would run
+# back-to-back inside one consumer (the 15-minute Queues limit) and bootstrap the same sandbox twice.
 [[queues.consumers]]
-binding = "JOB_QUEUE"
 queue = "renderkitfram-jobs"
-max_batch_size = 5
+max_batch_size = 1
 max_batch_timeout = 5
 max_retries = 3
 

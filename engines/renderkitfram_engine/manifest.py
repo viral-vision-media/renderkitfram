@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo  # noqa: F401  (kept for deterministic local-time helpers)
 
@@ -51,6 +53,29 @@ class AspectRatioProfile(BaseModel):
     sampleRate: int = SAMPLE_RATE
     bitrateKbps: int = 10000
     description: str = ""
+
+    @field_validator("id")
+    @classmethod
+    def _safe_id(cls, v: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", v):
+            raise ValueError("profile id may contain only letters, digits, '-' and '_' (it names files and release assets)")
+        return v
+
+    @field_validator("width", "height")
+    @classmethod
+    def _even_dimensions(cls, v: int, info) -> int:
+        # yuv420p needs even dimensions; an odd value from a hand-written manifest would otherwise fail inside
+        # FFmpeg on the first chunk and surface as a misleading "Chromium crashed"
+        if v <= 0 or v % 2 != 0:
+            raise ValueError(f"{info.field_name}={v}px is invalid: width and height must be positive even numbers (yuv420p)")
+        return v
+
+    @field_validator("bitrateKbps")
+    @classmethod
+    def _positive_bitrate(cls, v: int) -> int:
+        if v <= 0:
+            raise ValueError("bitrateKbps must be positive")
+        return v
 
     @property
     def resolution(self) -> str:
@@ -297,7 +322,7 @@ class BgmSpec(BaseModel):
     instruments: dict[str, str] | None = None  # role → instrument: pad, keys, arp, bass, lead, counter, texture
     tracks: list[BgmTrackSpec] = Field(default_factory=list)  # extra melodic voices on top of the roles
     mode: str | None = None  # major, minor, dorian, phrygian, lydian, mixolydian, harmonic_minor, pent_major, pent_minor
-    progression: list[int] | None = None  # chord roots as scale-degree indices (0-based, e.g. [0, 5, 3, 4])
+    progression: list[int | list[int]] | None = None  # chord roots as 0-based scale-degree indices (e.g. [0, 5, 3, 4]) and/or explicit chords as semitone stacks relative to the tonic (e.g. [0, 3, 7, 10])
     drumStyle: str | None = None  # four_on_floor, boom_bap, soft_kit, cinematic, epic, trap, jazz_brushes, latin, …
     bassStyle: str | None = None  # sustained, root_pulse, root_eighths, octave_bounce, walking, root_syncopated
     density: float | None = Field(default=None, ge=0.0, le=1.0)
@@ -400,8 +425,15 @@ class RenderConfig(BaseModel):
     maxParallelBrowsers: int = Field(1, ge=1, le=4)
     maxParallelPages: int = Field(2, ge=0, le=8)  # pages rendering chunks of the same profile concurrently (0/1 = sequential)
     jpegQuality: int = Field(92, ge=60, le=98)
-    deviceScaleFactor: int = 1
-    maxMemoryMiB: int = 2048
+    deviceScaleFactor: int = Field(1)  # fixed: every frame is captured at exactly the profile resolution
+    maxMemoryMiB: int = Field(2048, ge=256, le=16384)  # browser memory budget → V8 heap cap (half of it)
+
+    @field_validator("deviceScaleFactor")
+    @classmethod
+    def _dsf_is_fixed(cls, v: int) -> int:
+        if int(v) != 1:
+            raise ValueError("render.deviceScaleFactor must be 1 — frames are captured at exactly the profile resolution; use a larger profile instead")
+        return 1
     encoderPreset: str = Field("veryfast", pattern="^(ultrafast|superfast|veryfast|faster|fast|medium|slow)$")
     encoderCrf: int = Field(20, ge=16, le=30)
     encoderThreads: int = Field(0, ge=0, le=64)  # 0 = auto
@@ -527,6 +559,23 @@ def format_srt_timestamp(seconds: float) -> str:
     return format_timestamp(seconds, comma=True)
 
 
+_FINGERPRINT: str | None = None
+
+
 def engine_fingerprint() -> str:
-    """Version identity of the production plane, used in content-cache keys."""
-    return f"{ENGINE_VERSION}+schema{SCHEMA_VERSION}"
+    """Version identity of the production plane, used in content-cache keys and checkpoint binding: the
+    schema version together with a digest of the sources that decide every frame (composition builder,
+    renderer, runtime scripts, stylesheet). A hand-bumped string alone would serve stale cached chunks after a
+    code change that does not bump it."""
+    global _FINGERPRINT
+    if _FINGERPRINT is None:
+        import hashlib
+
+        h = hashlib.sha256(f"{ENGINE_VERSION}+schema{SCHEMA_VERSION}".encode("utf-8"))
+        here = Path(__file__).resolve().parent
+        for rel in ("creative.py", "browser_renderer.py", "assets/runtime.js", "assets/runtime3.js", "assets/runtime4.js", "assets/runtime.css"):
+            p = here / rel
+            if p.exists():
+                h.update(p.read_bytes())
+        _FINGERPRINT = h.hexdigest()[:24]
+    return _FINGERPRINT
