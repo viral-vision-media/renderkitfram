@@ -1,0 +1,309 @@
+{
+ "title": "renderkitfram \u2014 Drawn, Not Recorded",
+ "projectId": "rkf_film_drawn_not_recorded",
+ "engineVersion": "3.1.0",
+ "status": "COMPLETED",
+ "brief": "showcase/renderkitfram-3min.brief.json",
+ "timeline": {
+  "fps": 60,
+  "frames": 10800,
+  "durationSeconds": 180.0,
+  "audioSamples": 8640000
+ },
+ "independentProbe": {
+  "decodedFrames": 10800,
+  "rFrameRate": "60/1",
+  "size": "1920x1080",
+  "pixelFormat": "yuv420p",
+  "colorSpace": "bt709",
+  "codec": "h264",
+  "integratedLufs": -14.1,
+  "truePeakDbtp": -1.6,
+  "freezeSegments": 0
+ },
+ "qc": {
+  "score": 100.0,
+  "passed": true,
+  "hardFailures": [],
+  "warnings": [],
+  "videoChecks": {
+   "codec": "h264",
+   "profile": "High",
+   "width": 1920,
+   "height": 1080,
+   "aspectRatio": "1920:1080",
+   "fps": 60.0,
+   "rFrameRate": "60/1",
+   "avgFrameRate": "60/1",
+   "isCfr60": true,
+   "isExactFps": true,
+   "durationSeconds": 180.0,
+   "expectedDurationSeconds": 180.0,
+   "decodedFrames": 10800,
+   "expectedFrames": 10800,
+   "pixelFormat": "yuv420p",
+   "bitrateKbps": 2290,
+   "colorSpace": "bt709",
+   "blackSegments": 0,
+   "blackSeconds": 0,
+   "frozenSegments": 0,
+   "frozenSeconds": 0
+  },
+  "audioChecks": {
+   "present": true,
+   "codec": "aac",
+   "sampleRate": 48000,
+   "channels": 2,
+   "durationSeconds": 180.0,
+   "integratedLufs": -14.1,
+   "truePeakDb": -1.6,
+   "loudnessRangeLu": 5.3,
+   "peakDb": -2.42,
+   "clippingDetected": false,
+   "syncDeltaMs": 0.0
+  }
+ },
+ "scenes": [
+  {
+   "id": "cold_open",
+   "kind": "starfield_warp",
+   "startSeconds": 0.0,
+   "durationSeconds": 4.8
+  },
+  {
+   "id": "name",
+   "kind": "particle_text",
+   "startSeconds": 4.8,
+   "durationSeconds": 12.0
+  },
+  {
+   "id": "ch1",
+   "kind": "chapter_card",
+   "startSeconds": 16.8,
+   "durationSeconds": 3.6
+  },
+  {
+   "id": "brief_typed",
+   "kind": "typewriter",
+   "startSeconds": 20.4,
+   "durationSeconds": 9.0
+  },
+  {
+   "id": "plan_board",
+   "kind": "split_flap",
+   "startSeconds": 29.4,
+   "durationSeconds": 8.4
+  },
+  {
+   "id": "vocabulary",
+   "kind": "word_cloud",
+   "startSeconds": 37.8,
+   "durationSeconds": 10.2
+  },
+  {
+   "id": "ch2",
+   "kind": "chapter_card",
+   "startSeconds": 48.0,
+   "durationSeconds": 3.6
+  },
+  {
+   "id": "frames",
+   "kind": "big_stat",
+   "startSeconds": 51.6,
+   "durationSeconds": 9.6
+  },
+  {
+   "id": "pipeline",
+   "kind": "process_diagram",
+   "startSeconds": 61.2,
+   "durationSeconds": 11.4
+  },
+  {
+   "id": "chunks",
+   "kind": "chart_scene",
+   "startSeconds": 72.6,
+   "durationSeconds": 10.8
+  },
+  {
+   "id": "qc_table",
+   "kind": "table_scene",
+   "startSeconds": 83.4,
+   "durationSeconds": 10.2
+  },
+  {
+   "id": "ch3",
+   "kind": "chapter_card",
+   "startSeconds": 93.6,
+   "durationSeconds": 3.6
+  },
+  {
+   "id": "spectrum",
+   "kind": "spectrum_dance",
+   "startSeconds": 97.2,
+   "durationSeconds": 12.6
+  },
+  {
+   "id": "orchestra",
+   "kind": "d3_viz",
+   "startSeconds": 109.8,
+   "durationSeconds": 11.4
+  },
+  {
+   "id": "loudness",
+   "kind": "gauge_scene",
+   "startSeconds": 121.2,
+   "durationSeconds": 10.2
+  },
+  {
+   "id": "voice_hud",
+   "kind": "hud_dashboard",
+   "startSeconds": 131.4,
+   "durationSeconds": 10.2
+  },
+  {
+   "id": "ch4",
+   "kind": "chapter_card",
+   "startSeconds": 141.6,
+   "durationSeconds": 3.6
+  },
+  {
+   "id": "score",
+   "kind": "big_stat",
+   "startSeconds": 145.2,
+   "durationSeconds": 9.0
+  },
+  {
+   "id": "formats",
+   "kind": "split_comparison",
+   "startSeconds": 154.2,
+   "durationSeconds": 9.6
+  },
+  {
+   "id": "creed",
+   "kind": "editorial_quote",
+   "startSeconds": 163.8,
+   "durationSeconds": 9.0
+  },
+  {
+   "id": "outro",
+   "kind": "outro_cta",
+   "startSeconds": 172.8,
+   "durationSeconds": 7.2
+  }
+ ],
+ "audio": {
+  "provider": "kokoro",
+  "spokenSeconds": 125.514,
+  "narrationSegments": 17,
+  "sfxCues": 86,
+  "normalization": {
+   "after": {
+    "integratedLufs": -14.1,
+    "loudnessRangeLu": 5.3,
+    "truePeakDb": -1.6
+   },
+   "appliedGainDb": 6.2,
+   "before": {
+    "integratedLufs": -19.9,
+    "loudnessRangeLu": 5.8,
+    "truePeakDb": -2.4
+   },
+   "limitPasses": 3,
+   "normalized": true,
+   "sampleCeilingDb": -2.1,
+   "targetLufs": -14.0,
+   "truePeakOk": true,
+   "truePeakTargetDb": -1.5,
+   "withinTarget": true
+  },
+  "score": {
+   "mood": "cinematic_ambient",
+   "bpm": 100,
+   "key": "Dmin",
+   "mode": "minor",
+   "bars": 75,
+   "drumStyle": "cinematic",
+   "bassStyle": "root_pulse",
+   "instrumentCount": 14
+  },
+  "sections": [
+   {
+    "bars": 7,
+    "energy": 0.35,
+    "name": "intro"
+   },
+   {
+    "bars": 14,
+    "energy": 0.55,
+    "name": "a"
+   },
+   {
+    "bars": 14,
+    "energy": 0.8,
+    "name": "b"
+   },
+   {
+    "bars": 14,
+    "energy": 0.7,
+    "name": "a2"
+   },
+   {
+    "bars": 7,
+    "energy": 0.45,
+    "name": "bridge"
+   },
+   {
+    "bars": 14,
+    "energy": 1.0,
+    "name": "b2"
+   },
+   {
+    "bars": 5,
+    "energy": 0.3,
+    "name": "outro"
+   }
+  ],
+  "analysisBands": 24
+ },
+ "render": {
+  "resourceUsage": {
+   "elapsedSeconds": 132.17,
+   "cpuSecondsSelf": 1.59,
+   "peakRssMiBChildren": 191.7,
+   "peakRssMiBSelf": 185.8
+  },
+  "chunkStats": {
+   "totalChunks": 36,
+   "completedChunks": 36,
+   "renderedChunks": 0,
+   "resumedChunks": 36,
+   "cachedChunks": 0,
+   "frames": 0,
+   "renderSeconds": 0.0,
+   "framesPerSecond": 0.0,
+   "browserRestarts": 0,
+   "errors": []
+  },
+  "elapsedSeconds": 132.17
+ },
+ "file": {
+  "name": "rkf_film_drawn_not_recorded_landscape_1080p60.mp4",
+  "bytes": 57718224,
+  "sha256": "dff97faeee94b7db3b88314bd2231c69c36280583e08a72d9ea0229a8502acf0"
+ },
+ "captions": {
+  "srtCues": 47
+ },
+ "recordedAt": "2026-12-31T19:55:14Z",
+ "note": "Stage timings shown inside the film (65 s audio, 675 s render, 125 s assembly/QC) come from the first full render of this brief, a solo run of 867 s. The published master was assembled again after the last two engine fixes (ducking start state, master invalidation): 36/36 chunks resumed from the checkpoint, 0 frames re-rendered, 132 s. Independent of the engine's own QC: full decode, EBU R128 meter and freeze detection on the released file.",
+ "host": {
+  "vcpu": 2,
+  "renderSettings": {
+   "encoderPreset": "fast",
+   "encoderCrf": 19,
+   "maxParallelPages": 2,
+   "jpegQuality": 94,
+   "capture": "cdp"
+  }
+ }
+}

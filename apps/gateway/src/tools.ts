@@ -260,7 +260,7 @@ export const TOOLS: ToolDef[] = [
     const [instabox, workers, jobs] = await Promise.all([ctx.scheduler.instaboxStatus().catch((): InstaboxStatus => ({ configured: false, blocked: false, cardRequired: null, message: "unavailable" })), ctx.db.listWorkers(), ctx.db.listJobs(ctx.auth.tenantId, { limit: 200 })]);
     const online = workers.filter((w) => Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000);
     return {
-      ok: true, service: "renderkitfram-gateway", version: "3.0.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
+      ok: true, service: "renderkitfram-gateway", version: "3.1.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
       standards: { fps: 60, allowedFps: [...ALLOWED_FPS], constantFrameRate: true, sampleRate: 48000, samplesPerFrameAt60: 800, codec: "h264 yuv420p BT.709", audioCodec: "aac 48 kHz stereo" },
       instabox: {
         configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null,

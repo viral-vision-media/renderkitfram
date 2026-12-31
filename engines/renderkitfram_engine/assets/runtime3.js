@@ -36,6 +36,13 @@
     st.capEl = C.content.querySelector(".full-wrap .cap-block");
     return st.canvas;
   }
+  // Components that mount once ({ live: false }) animate their caption from here: a caption built once at mount
+  // would be frozen at its first frame (opacity 0) for the whole scene.
+  function refreshCaption(st, sc, lp) {
+    if (!st.capOpts) return;
+    const el = C.content.querySelector(".full-wrap .cap-block");
+    if (el) el.outerHTML = caption(sc, lp, st.capOpts);
+  }
   const warn = (msg) => `<div class="lib-missing">${esc(msg)}</div>`;
 
   // ------------------------------------------------------------ three_scene (3D)
@@ -359,13 +366,15 @@
   DOC("d3_viz", "Data visualization drawn with d3 (SVG): tree, radial_tree, treemap, pack, sunburst, force graph, sankey, chord, world map with markers, contour field, histogram, strip plot, matrix.", "d3,type,data,margins,title", ["d3"]);
   R("d3_viz", (sc, lf, lp, en, st) => {
     const v = sc.visual.d3 || {};
+    st.capOpts = { pos: sc.visual.caption === "top" ? "top" : "bottom", delay: 0.1 };  // `visual.caption: "top"` moves it above the plot
     st.after = () => { st.host = C.content.querySelector(".full-wrap .svg-host"); };
     st.frame = (lf2, lp2) => {
+      refreshCaption(st, sc, lp2);
       const host = st.host; if (!host) return;
       const d3 = lib("d3"); if (!d3) { host.innerHTML = warn("d3"); return; }
       host.innerHTML = renderD3(d3, v, sc, lf2, lp2, st);
     };
-    const cap = caption(sc, lp, { pos: "bottom", delay: 0.1 });
+    const cap = caption(sc, lp, st.capOpts);
     return `<div class="full-wrap"><div class="svg-host" style="width:${W}px;height:${H}px">${warn("d3")}</div>${cap}</div>`;
   }, { live: false });
 
@@ -436,8 +445,10 @@
   R("chart_scene", (sc, lf, lp, en, st) => {
     const v = sc.visual.echarts || {};
     const option = v.option || sc.visual.echartsOption || {};
+    st.capOpts = sc.title || sc.body || sc.subtitle ? { pos: "top", delay: 0.1, size: fs(3.6, 3.8, 3.4, 3.6) } : null;
     st.after = () => { st.canvas = C.content.querySelector(".full-wrap canvas"); };
     st.frame = (lf2, lp2) => {
+      refreshCaption(st, sc, lp2);
       const canvas = st.canvas; if (!canvas) return;
       const ec = lib("echarts"); if (!ec) { canvas.replaceWith(warn("echarts")); st.canvas = null; return; }
       if (!st.chart) { st.chart = ec.init(canvas, null, { renderer: "canvas", animation: false, devicePixelRatio: 1, useDirtyRect: false }); st.base = injectTheme(JSON.parse(JSON.stringify(option))); }
@@ -445,7 +456,7 @@
       const p = easeOutCubic(clamp(lp2 / num(v.reveal, 0.55))); const o = reveal(st.base, p); st.chart.setOption(o, { lazyUpdate: false, silent: true }); st.lastReveal = lp2 >= 1 ? 1 : 0;
     };
     st.dispose = () => { if (st.chart) { try { st.chart.dispose(); } catch (e) { /* ignore */ } } st.chart = null; };
-    const cap = sc.title || sc.body || sc.subtitle ? caption(sc, lp, { pos: "top", delay: 0.1, size: fs(3.6, 3.8, 3.4, 3.6) }) : "";
+    const cap = st.capOpts ? caption(sc, lp, st.capOpts) : "";
     return fullCanvas(1, "echarts-canvas", cap);
     function injectTheme(o) {
       const mono = "Inter"; o.color = o.color || [PAL.primary, PAL.secondary, PAL.accent, PAL.text, PAL.muted]; o.backgroundColor = o.backgroundColor || "transparent";
@@ -456,8 +467,9 @@
     }
     function reveal(o, p) {
       const c = JSON.parse(JSON.stringify(o));
-      const series = c.series || []; series.forEach((s) => { if (s && Array.isArray(s.data)) { s.data = s.data.map((d) => typeof d === "number" ? d * p : (d && typeof d === "object" && d.value != null ? { ...d, value: (typeof d.value === "number" ? d.value * p : d.value) } : d)); } });
-      if (c.dataset && Array.isArray(c.dataset.source)) c.dataset = { ...c.dataset, source: c.dataset.source.map((row) => Array.isArray(row) ? row.map((x) => typeof x === "number" ? x * p : x) : row) };
+      const tick = (v) => { const x = v * p; return Math.abs(x) >= 100 ? Math.round(x) : Math.abs(x) >= 10 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100; }; // count-up labels never show raw floats
+      const series = c.series || []; series.forEach((s) => { if (s && Array.isArray(s.data)) { s.data = s.data.map((d) => typeof d === "number" ? tick(d) : (d && typeof d === "object" && d.value != null ? { ...d, value: (typeof d.value === "number" ? tick(d.value) : d.value) } : d)); } });
+      if (c.dataset && Array.isArray(c.dataset.source)) c.dataset = { ...c.dataset, source: c.dataset.source.map((row) => Array.isArray(row) ? row.map((x) => typeof x === "number" ? tick(x) : x) : row) };
       return c;
     }
   }, { live: false });

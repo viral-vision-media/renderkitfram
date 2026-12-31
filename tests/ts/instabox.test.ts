@@ -4,7 +4,7 @@ import {
   type InstaboxKeySource
 } from "../../infrastructure/instabox/src/index.ts";
 import registry from "../../infrastructure/instabox/endpoints.json";
-import { RenderKitError } from "../../core/src/index.ts";
+import { RenderKitError, createProductionManifest, createVideoProjectSchema } from "../../core/src/index.ts";
 import { openSecret, sealSecret, statusFromReport, summarizeKeys, type InstaboxKeyPublicView } from "../../apps/gateway/src/instabox-keys.ts";
 import { allowedOrigins, corsHeaders } from "../../apps/gateway/src/admin-rest.ts";
 
@@ -306,6 +306,21 @@ describe("gateway fixes", () => {
   it("job error details never carry Instabox key identities", () => {
     const st = publicInstaboxStatus({ configured: true, blocked: true, cardRequired: true, message: "m", keys: [{ keyId: "rkf_ik_1" } as never, { keyId: "env" } as never], summary: { total: 2 } as never });
     expect((st as Record<string, unknown>).keys).toBeUndefined(); expect(st.summary).toEqual({ total: 2 });
+  });
+});
+describe("bgm.progression: scale-degree roots and explicit chord stacks", () => {
+  it("accepts both forms (the tool description's example) and passes them to the manifest", () => {
+    const base = { title: "Chords", brief: "A brief about a chord progression.", durationSeconds: 2 } as const;
+    const mixed = createVideoProjectSchema.parse({ ...base, bgm: { progression: [0, [0, 3, 7, 10], [-4, 0, 3, 7], 5] } });
+    expect((mixed.bgm as { progression?: unknown }).progression).toEqual([0, [0, 3, 7, 10], [-4, 0, 3, 7], 5]);
+    const m = createProductionManifest({ ...base, bgm: { progression: [[0, 3, 7, 10], [-4, 0, 3, 7]] } }, "proj_chords");
+    expect(m.audio.bgm.progression).toEqual([[0, 3, 7, 10], [-4, 0, 3, 7]]);
+  });
+  it("rejects what the composer cannot voice: out-of-range semitones, strings, single-note stacks, more than 8 tones", () => {
+    const base = { title: "Chords", brief: "A brief about a chord progression.", durationSeconds: 2 } as const;
+    for (const progression of [[[0, 3, 7, 25]], [["0", 3, 7]], [[0]], [[0, 1, 2, 3, 4, 5, 6, 7, 8]], [[0, 3, 7, -13]], [26], [-13]]) {  // out of range, strings, single-note stacks, > 8 tones
+      expect(createVideoProjectSchema.safeParse({ ...base, bgm: { progression } }).success).toBe(false);
+    }
   });
 });
 function require_zod() { return { zodToJsonSchema: (s: never) => zodToJsonSchemaInner(s) }; }

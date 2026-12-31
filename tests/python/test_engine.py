@@ -318,7 +318,7 @@ def test_engine_adapters_generate_real_programs_and_fall_back():
 
 
 def test_engine_version_is_reported():
-    assert ENGINE_VERSION == "3.0.0"
+    assert ENGINE_VERSION == "3.1.0"
 
 
 # ------------------------------------------------------------------ v3: creative audio, score analysis, new scene kinds
@@ -725,8 +725,10 @@ def test_mix_streams_in_blocks_and_matches_the_full_length_math(tmp_path: Path) 
     env = np.convolve(np.abs(nx).max(axis=1), np.ones(int(0.08 * SR)) / int(0.08 * SR), mode="same")
     tgt = np.where(env > 0.012, 10 ** (-9 / 20), 1.0)
     af, as_ = 1 - np.exp(-1 / (0.05 * SR)), 1 - np.exp(-1 / (0.35 * SR))
-    fast = lfilter([af], [1.0, -(1.0 - af)], tgt)
-    slow = lfilter([as_], [1.0, -(1.0 - as_)], tgt)
+    # both followers start in steady state at the first target (nobody speaks in the first quarter → unity gain),
+    # exactly as the mixer does: a zero initial state would mute the first milliseconds of the score
+    fast = lfilter([af], [1.0, -(1.0 - af)], tgt, zi=[(1.0 - af) * tgt[0]])[0]
+    slow = lfilter([as_], [1.0, -(1.0 - as_)], tgt, zi=[(1.0 - as_) * tgt[0]])[0]
     g = np.where(np.abs(tgt - fast) < np.abs(tgt - slow), fast, slow)
     ref = bx * g[:, None] + sx + nx
     over = np.abs(ref) > 0.89

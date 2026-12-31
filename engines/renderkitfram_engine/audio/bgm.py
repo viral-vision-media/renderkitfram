@@ -86,12 +86,15 @@ class _BlockFx:
             self.rev_tail[:, ch] = y[self.block : self.block + tail_in]
         del_out = np.empty_like(del_send)
         for ch in range(2):
-            joined = np.concatenate([self.del_carry[:, ch], del_send[:, ch]])
-            y = dsp.echo(joined, self.delay_s, 0.32)
-            y = y[: self.carry_len + self.block + self.carry_len]
-            del_out[:, ch] = y[self.carry_len : self.carry_len + self.block]
-            tail = y[self.carry_len + self.block :]
+            # echo the new send only and ADD the previous block's echo tail (re-echoing the carried tail
+            # doubled/tripled every repeat after a block boundary)
+            y = dsp.echo(del_send[:, ch].astype(np.float64), self.delay_s, 0.32)
+            y = y[: self.block + self.carry_len]
+            take = min(self.carry_len, y.shape[0])
+            y[:take] += self.del_carry[:take, ch]
+            del_out[:, ch] = y[: self.block]
             pad = np.zeros(self.carry_len, dtype=np.float32)
+            tail = y[self.block :]
             take = min(len(tail), self.carry_len)
             pad[:take] = tail[:take]
             self.del_carry[:, ch] = pad
@@ -263,7 +266,7 @@ def _place_melody(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, e
     bar_notes = [n for n in phrase if (n[0] // 16) == bar_in_phrase] or phrase
     if sparse and len(bar_notes) > 3 and rng.random() < 0.5:
         bar_notes = bar_notes[::2]
-    tones = set(_chord_tones(chord, arr, 1))
+    tones = {t % 12 for t in _chord_tones(chord, arr, 1)}  # pitch classes (relative to tonic), not MIDI numbers
     lift = 1 if section_name in ("a2", "b2") else 0
     g = _lin(track.gain_db) * gate
     for step, degree, length, vel in bar_notes:
@@ -275,7 +278,7 @@ def _place_melody(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, e
             midi -= 12
         if s % 8 == 0 and (midi - arr.tonic) % 12 not in tones:
             cands = sorted(_chord_tones(chord, arr, 1), key=lambda t: abs(t - midi))
-            if cands and abs(cands[0] - midi) <= 3:
+            if cands and abs(cands[0] - midi) <= 2:  # nudge onto the chord tone only when it is a step away
                 midi = cands[0]
         off = _human_offset(arr.humanize_ms, rng, humanize, arr.swing, s, bar_sec / 4)
         start = bar_offset + int(s / 16 * bar_sec * SR + off * SR)
@@ -403,7 +406,7 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
                     target = duck if role in DUCKABLE else buf
                     if in_intro and role not in ("pad", "texture", "keys"):
                         continue
-                    if in_outro and role in ("arp", "counter", "lead"):
+                    if in_outro and role in ("arp", "counter", "lead", "extra"):  # the outro resolves; melodic layers thin out
                         continue
                     trng = np.random.default_rng(seed ^ (b * 7919 + ti * 104729))
                     pan = track.pan + float(trng.uniform(-0.03, 0.03))
@@ -515,7 +518,9 @@ def _finish_level_and_fades(path, n_samples: int, volume_db: float, fade_in: flo
             peak2 = max(peak2, float(np.max(np.abs(blk))))
             out.write(blk.astype(np.float32))
             pos += len(blk)
-    fix = _lin(-1.0) / peak2 if peak2 > 1e-6 else 1.0
+    # the configured BGM volume is the final true-peak target (volumeDb − 1 dBFS): without this the earlier
+    # limiter pass + rescale discarded it and the stem always came out at −1 dBFS, burying the narration
+    fix = _lin(volume_db) * _lin(-1.0) / peak2 if peak2 > 1e-6 else 1.0
     with sf.SoundFile(str(final), "w", samplerate=SR, channels=2, subtype="FLOAT") as out:
         for blk in sf.blocks(str(tmp), blocksize=SR * 10, dtype="float32", always_2d=True):
             out.write((blk * fix).astype(np.float32))

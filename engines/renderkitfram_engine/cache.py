@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -20,8 +21,30 @@ def hash_payload(payload: Any) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _complete(path: Path, suffix: str) -> bool:
+    """A cached file must be a whole file. An MP4 written by FFmpeg ends with its `moov` atom, so a copy that
+    was interrupted (OOM kill, full disk, two writers) has no `moov` near the end and is detected here."""
+    try:
+        size = path.stat().st_size
+        if size <= 0:
+            return False
+        if suffix != ".mp4":
+            return True
+        with path.open("rb") as fh:
+            head = fh.read(12)
+            if head[4:8] != b"ftyp":
+                return False
+            fh.seek(max(0, size - 1_048_576))
+            return b"moov" in fh.read()
+    except OSError:
+        return False
+
+
 class ContentCache:
-    """Content-hash cache for rendered chunks, audio stems, and generated scene HTML."""
+    """Content-hash cache for rendered chunks, audio stems, and generated scene HTML.
+
+    Entries are written atomically (copy to a temp file + rename) and validated on lookup; an invalid entry
+    is deleted instead of being served, so one truncated file can never poison later renders."""
 
     def __init__(self, cache_dir: Path) -> None:
         self.cache_dir = cache_dir
@@ -34,12 +57,25 @@ class ContentCache:
 
     def lookup(self, namespace: str, key: str, suffix: str) -> Path | None:
         p = self.path_for(namespace, key, suffix)
-        if p.exists() and p.stat().st_size > 0:
+        if not p.exists():
+            return None
+        if _complete(p, suffix):
             return p
+        try:
+            p.unlink()
+        except OSError:
+            pass
         return None
 
     def store(self, namespace: str, key: str, suffix: str, source: Path) -> Path:
         dst = self.path_for(namespace, key, suffix)
-        if source.resolve() != dst.resolve():
-            shutil.copy2(source, dst)
+        if source.resolve() == dst.resolve():
+            return dst
+        tmp = dst.with_name(dst.name + ".tmp")
+        try:
+            shutil.copy2(source, tmp)
+            os.replace(tmp, dst)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         return dst

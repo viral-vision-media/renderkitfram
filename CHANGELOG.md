@@ -1,5 +1,121 @@
 # Changelog — renderkitfram
 
+## 3.1.0 (2027-01-01)
+
+Reliability release: **one revoked Instabox key can no longer freeze the studio**, long films are cheaper to edit,
+the master honours its true-peak ceiling, and a 3-minute brand film (`showcase/renderkitfram-3min.brief.json`) was
+produced with the real pipeline as the acceptance piece. Engine and gateway are versioned 3.1.0.
+
+### Added
+- **Instabox key ring.** Several Instabox API keys can be registered at once: the Worker secret `INSTABOX_API_KEY`
+  is the implicit `env` key, any number of keys are added at runtime (D1 `instabox_keys`, migration `0005`,
+  AES-256-GCM at rest with a HKDF-derived sealing key — optional `INSTABOX_KEY_ENC_SECRET`; SHA-256 lookup hash,
+  prefix-only display). Every key is **validated live before it is stored** (`GET /v1/me`, org, usage) and carries a
+  durable status — `ok`, `card_blocked`, `invalid`, `payment_blocked`, `unavailable` — refreshed by every call and
+  a 10-minute TTL. The pool provisions with the best eligible key (tier headroom, recency, priority; card-blocked keys
+  only as a last resort for creating machines), fails over to the next key on refusal, and addresses each machine
+  through the key that owns it. A revoked or invalid key is never retried until it is re-added or re-checked.
+- **Gallery admin panel — "Instabox Keys"** (`apps/gallery/admin.js`): add (validated on the spot — a revoked key is
+  refused with Instabox's own message and nothing is stored), enable/disable, priority, remove, check-now, masked
+  list with status and limits. The admin key lives only in the browser's `sessionStorage` and is sent only to an
+  allow-listed gateway origin; CORS on the gateway is an explicit allow-list (`*.workers.dev`,
+  `*.cloudflareworkers.com`, localhost, optional `ADMIN_ORIGINS`).
+- **MCP: 59 tools** (+5): `admin_list_instabox_keys`, `admin_add_instabox_key`, `admin_update_instabox_key`,
+  `admin_remove_instabox_key`, `admin_check_instabox_keys`. `health_check` and `get_usage` show the key-ring summary
+  (per-key details for admins); `instabox_api` takes `keyId` to address a machine through its owning key.
+- **New error codes**: `INSTABOX_KEY_INVALID` (401, non-retryable — all keys revoked/invalid, with the dashboard URL
+  to create a new key) and `INSTABOX_PAYMENT_REQUIRED` (402).
+- **Instabox REST v1 contract** verified against the published OpenAPI document (181 routes, 79 error codes): the
+  registry `infrastructure/instabox/endpoints.json` grew from 25 to **40 endpoints** with scopes, content types,
+  body fields and a `destructive` flag; `POST /v1/machines/{id}/wake` (resume fallback), `X-Confirm-Delete`,
+  exec body (`cmd/argv/envs/cwd/timeoutSeconds/stdin/noHistory`), metrics, history, processes, disk, usage,
+  upload URL, ports, restore, errors and health. Key management itself is dashboard-session-only and is therefore not
+  callable with an API key (the panel stores keys; it does not create them).
+- **Scoped chunk cache keys**: a chunk's identity covers only the scenes that reach it (overlapping it) and the
+  captions inside it, plus the global look. Editing one title of a 30-minute film re-renders that scene's chunks only.
+- **Explicit chords in `bgm.progression`**: scale-degree roots (`[0, 5, 3, 4]` = i–VI–iv–v) and/or semitone stacks
+  relative to the tonic (`[0, 3, 7, 10]` = minor seventh, `[-4, 0, 3, 7]` = the major chord a third below), which
+  the tool description already promised (it crashed before — see Fixed).
+- `update_job { queue: true }` queues a job created with `autoExecute: false`.
+- **A real spectrum for audio-reactive scenes**: the score analysis now carries 24 log-spaced bands per frame
+  (40 Hz–16 kHz, one 43 ms STFT window per frame, auto-ranged per band with a silence gate) next to the RMS
+  envelope and the three classic bands. `spectrum_dance` maps every bar onto it (interpolated), so bars, mirror,
+  ring and wave modes move with the actual register of the score instead of repeating three heights; the
+  three-band behaviour stays as the fallback when no analysis is present.
+- **`scripts/plan-manifest.mjs`**: plan a creative brief JSON (the `create_video` input) into a ProductionManifest
+  for local renders; **`showcase/`** holds the brief of the 3-minute film "renderkitfram — Drawn, Not Recorded"
+  (21 scenes on a 100 BPM grid, 17 Kokoro narration lines, 86 sound cues, D-minor score with an explicit
+  Dm7–B♭maj7–Fmaj7–Cmaj7 progression).
+
+### Fixed
+- **Mastering did not honour the true-peak ceiling**: `alimiter` is a sample-peak limiter, so a "−1.5 dBTP" master
+  measured −1.0 dBTP (`truePeakOk: false`). The normaliser now measures the true peak after limiting, lowers the
+  sample ceiling by the overshoot and re-limits until the true peak is inside the target, then refines the gain so the
+  integrated loudness lands on target (the 3-minute film: −14.1 LUFS, −1.6 dBTP).
+- **`bgm.progression` crashed the composer** with the documented example (`TypeError: can only concatenate list`) — the
+  gateway schema accepted only nested arrays while the engine understood only scale degrees. Both forms work now.
+- **A finished master outlived its soundtrack**: when audio was regenerated (stems missing, a new mixer), the pipeline
+  re-synthesised it and then reported the old master from `completedFormats` without re-assembling. Finished formats are
+  now invalidated by a generation counter whenever the audio is regenerated (robust even if a sibling process writes
+  back stale entries); the 3-minute film's final master was re-assembled that way from 36 resumed chunks (0 frames).
+- **Ducking started from silence**: the side-chain followers began at a zero initial state, so the first ~5 ms of
+  the score were muted (−67 dB at sample 0, inaudible under a fade-in but wrong); they now start in steady state at
+  unity.
+- **Checkpoint staleness**: a checkpoint of a different cut of the manifest (edited brief rendered into the same
+  directory) reused stale chunks/audio; the store is now bound to the manifest hash and discards foreign entries;
+  parent and child writers merge on save under a file lock instead of overwriting each other's chunk records.
+- **Content cache**: a truncated cached MP4 (interrupted copy) was served and broke later renders; entries are
+  validated (`ftyp` + `moov`) and deleted when incomplete, and stored atomically (copy + rename).
+- **Chunk cache keys missed render inputs** (encoder preset/CRF, audio-reactive score analysis, BGM changes, runtime
+  assets, engine sources) and served stale chunks.
+- **Kokoro provisioning loop**: a 404 on `config.json` made provisioning fail on every call and re-download 325 MB;
+  it is idempotent now and never deletes a good model.
+- **Frozen tails**: DOM scenes whose entrance animation ends before the cut (chapter cards, quotes, comparisons) held a
+  perfectly still frame for a second or more (QC counted 2.07 s of `freezedetect` hits in the 3-minute film); live DOM
+  scenes now rise slowly (≈15 px over the scene) and the word cloud breathes, so no frame is ever frozen.
+- **Captions of once-mounted components never appeared**: `d3_viz` and `chart_scene` mount at local frame 0 and built
+  their caption once — at opacity 0 — so a real render never showed it (single stills sought mid-scene and hid the bug;
+  the film's instrument-tree scene had no caption). Both now animate their caption from the frame loop like the canvas kinds.
+- **ECharts** count-up labels showed raw floats (`56.862435569234194 s`) during the reveal; values are rounded while they
+  count. `d3_viz` captions can be placed on top (`visual.caption: "top"`) so tree labels clear them.
+- **Runtime scenes**: `split_flap` split its text on the two characters `\n` (never a real newline); `spectrum_dance`
+  "mirror" drew its reflection detached at screen centre; `hud_dashboard` drew its widgets under the caption in 16:9;
+  split-flap tiles were invisible on dark palettes; seek/capture had no timeout (a hung scene blocked a render forever).
+- **Audio**: knee saturates at 1.0; ducking ignored its sign and could boost music under the voice; the envelope
+  follower mixed channels/axis; random seeds drifted between renders (blake2b-stable); BGM delay carry lost its echo
+  tail and chord tones drifted off pitch class; SFX could start/end with a click; `_first_attr` dropped a real 0.0 s
+  timing span (first caption); narration never lost a line when pitch/polish fails.
+- **Gateway**: idempotency lookups leaked across tenants (keys are scoped `@tenant::key`); a worker could report on jobs
+  it was not assigned to (`requireAssigned` must match the worker id in payload, query and job); poll/event/done/artifact
+  routes lacked worker authentication; the daemon heartbeat overwrote `engine_json` (losing the owning Instabox key);
+  `delete_release` was not tenant-scoped; `retry_job` re-queued with no executor available; batch creation ignored its
+  concurrency budget; `get_job`/`list_jobs` exposed statuses to keys without `jobs:read` (now implied); MCP
+  `structuredContent` was not redacted; zod intersection schemas merged incorrectly; release upserts clobbered fields
+  with NULL; stale-job reconcile could double-requeue (now a compare-and-set with `staleBefore`).
+- **Worker daemon**: bound to the parent process (`PR_SET_PDEATHSIG`) so an Instabox `pkill` never leaves orphans;
+  failed jobs clean up; `done` is retried; the checkpoint is refreshed before assembly; the bootstrap installs
+  `libasound2t64` on Ubuntu 24.04; `scripts/run-acceptance-tests.py` used the old manifest schema.
+- **Render settings that were accepted but ignored**: `render.deviceScaleFactor` is validated to be `1` (frames are
+  captured at exactly the profile resolution — use a larger profile instead) and `render.maxMemoryMiB` now caps the
+  browser's JS heap (half of the budget), so a leaking scene fails inside its own chunk instead of OOM-killing the
+  browser.
+
+### Tests
+- Vitest **59** (was 29) and pytest **89** (was 62), every new test asserting the measured property of a defect fixed
+  above: key-ring selection and failover, sealing, live validation, CORS, the documented `progression` example, the
+  true-peak ceiling on an inter-sample-heavy signal, the 24-band spectrum, chunk-cache scoping, checkpoint binding
+  and merge-on-save, the completion check of cached MP4s, profile validators and idempotent Kokoro provisioning.
+- Real A–F acceptance script (`scripts/run-acceptance-tests.py`) rerun on the 3.1 engine: exit 0 (16:9 + 9:16 QC 100,
+  interrupted 12 s render resumed 2 chunks, two parallel jobs).
+- The 3-minute showcase film rendered three times end to end while its defects were being fixed; the final file's
+  numbers are in `docs/evidence/showcase-film-3.1.json` (full decode = 10,800 frames, EBU R128, true peak, 0 freezes).
+
+### Docs
+- `docs/instabox-integration.md`: key ring, error-code table, registry; `docs/deployment.md`: migration `0005`,
+  optional secrets, runtime key management; `docs/security.md`: sealing, admin REST CORS, key invariants;
+  `docs/limitations.md`: the revoked key, measured throughput; `docs/mcp-tools.md`: the five tools and two error codes;
+  README: 59 tools, local planning, honest status.
+
 ## 3.0.0 (2026-12-30)
 
 Creative-control release: "nothing pre-built, everything through the MCP link", long films, hundreds of videos,

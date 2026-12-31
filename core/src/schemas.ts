@@ -77,7 +77,8 @@ const bgmInputSchema = z.object({
   mood: z.string().min(2).max(40).describe("BGM mood — see list_moods"),
   bpm: z.number().min(40).max(220), key: z.string().max(12),
   mode: z.string().min(2).max(20).describe("scale/mode: minor, major, dorian, phrygian, lydian, mixolydian, locrian…"),
-  progression: z.array(z.array(z.number().int().min(-12).max(24)).max(8)).max(32).describe("chord degrees as semitone stacks, e.g. [[0,3,7,10],[-4,0,3,7]]"),
+  progression: z.array(z.union([z.number().int().min(-12).max(24), z.array(z.number().int().min(-12).max(24)).min(2).max(8)])).max(32)
+    .describe("chord progression: scale-degree roots (0-based, e.g. [0, 5, 3, 4] = i–VI–iv–v) and/or explicit chords as semitone stacks relative to the tonic (0 = tonic), e.g. [[0, 3, 7, 10], [-4, 0, 3, 7]]"),
   instruments: z.record(z.string().max(40)).describe("role → instrument override (pad, keys, arp, bass, lead, counter, drums, perc, texture) — see list_instruments"),
   tracks: z.array(z.object({ instrument: z.string().min(2).max(40), gainDb: z.number().min(-40).max(6).optional(), pan: z.number().min(-1).max(1).optional(), octaves: z.number().int().min(-3).max(3).optional() })).max(32)
     .describe("extra layered tracks (multi-track BGM)"),

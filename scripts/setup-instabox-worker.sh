@@ -15,7 +15,7 @@ set -euo pipefail
 
 REPO_URL="${RKF_REPO_URL:-https://github.com/viral-vision-media/renderkitfram.git}"
 BASE_DIR="/data/home/renderkitfram"
-ENGINE_VERSION="${RKF_ENGINE_VERSION:-3.0.0}"
+ENGINE_VERSION="${RKF_ENGINE_VERSION:-3.1.0}"
 MARKER="${RKF_MARKER:-$BASE_DIR/.bootstrap-ok}"
 KOKORO="${RKF_KOKORO:-1}"
 export KOKORO_MODEL_DIR="${KOKORO_MODEL_DIR:-$BASE_DIR/models/kokoro}"
@@ -29,19 +29,25 @@ mkdir -p "$BASE_DIR/jobs" "$BASE_DIR/cache" "$BASE_DIR/models"
 [ -f "$MARKER" ] && grep -q "engine=$ENGINE_VERSION" "$MARKER" && { log "already bootstrapped ($MARKER)"; exit 0; }
 
 log "system packages: ffmpeg espeak-ng fonts + audio engines"
+# defined unconditionally: a re-run on an image that already has the tools would otherwise expand an unset
+# $SUDO under `set -u` ("unbound variable") and report BOOTSTRAP FAILED
+SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null || ! command -v espeak-ng >/dev/null; then
-  SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
   $SUDO apt-get update -qq
   $SUDO apt-get install -y -qq ffmpeg espeak-ng libsndfile1 git curl fonts-inter fonts-dejavu-core \
     libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 \
-    libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 libx11-xcb1 \
+    libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libx11-xcb1 \
     libxcb1 libxext6 libxi6 libxtst6 libglib2.0-0 libdbus-1-3 2>&1 | tail -3
+  # ALSA: Debian 13 / Ubuntu 24.04 name it libasound2t64, older releases libasound2
+  $SUDO apt-get install -y -qq libasound2t64 >/dev/null 2>&1 || $SUDO apt-get install -y -qq libasound2 >/dev/null 2>&1 || log "optional libasound unavailable on this image"
 fi
-# Optional offline synthesis engines (plugin adapters degrade gracefully when absent).
+# Optional offline synthesis engines (plugin adapters degrade gracefully when absent). Each package is tried on
+# its own; the old `csound || sclang || faust || install $pkg` chain stopped after the first one installed.
+declare -A RKF_ENGINE_BIN=([csound]=csound [supercollider]=sclang [faust]=faust)
 for pkg in csound supercollider faust; do
-  command -v csound >/dev/null 2>&1 || command -v sclang >/dev/null 2>&1 || command -v faust >/dev/null 2>&1 || \
-    $SUDO apt-get install -y -qq "$pkg" 2>/dev/null | tail -1 || log "optional engine $pkg unavailable on this image (adapter stays optional)"
-  SUDO="${SUDO:-}"
+  if ! command -v "${RKF_ENGINE_BIN[$pkg]}" >/dev/null 2>&1; then
+    $SUDO apt-get install -y -qq "$pkg" >/dev/null 2>&1 || log "optional engine $pkg unavailable on this image (adapter stays optional)"
+  fi
 done
 export PATH="$HOME/.local/bin:$PATH"
 

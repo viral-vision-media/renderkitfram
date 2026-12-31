@@ -1,0 +1,1397 @@
+{
+  "title": "renderkitfram — Drawn, Not Recorded",
+  "brief": "A three-minute brand film about renderkitfram, the pure-generative cloud video studio: every frame is drawn by code sixty times a second, the score is synthesised sample by sample, and every file is verified before it ships.",
+  "topic": "How renderkitfram makes video",
+  "genre": "brand_story",
+  "style": "cinematic generative motion graphics; deep navy with cyan, violet and amber signal colours",
+  "styleParams": {
+    "visualSystem": "cinema",
+    "motionIntensity": 0.7,
+    "grain": false,
+    "vignette": true,
+    "letterbox": true,
+    "audioReactivity": 0.4
+  },
+  "palette": {
+    "name": "Obsidian Signal",
+    "background": "#060A14",
+    "surface": "#0D1526",
+    "primary": "#38BDF8",
+    "secondary": "#818CF8",
+    "accent": "#FBBF24",
+    "text": "#F8FAFC",
+    "muted": "#94A3B8"
+  },
+  "typography": {
+    "display": "bebas",
+    "body": "inter",
+    "mono": "jetbrains-mono",
+    "displayWeight": 400,
+    "bodyWeight": 400,
+    "scale": 1,
+    "letterSpacingEm": 0.015
+  },
+  "durationSeconds": 180,
+  "fps": 60,
+  "aspectRatios": [
+    "16:9"
+  ],
+  "scenes": [
+    {
+      "id": "cold_open",
+      "kind": "starfield_warp",
+      "durationSeconds": 4.8,
+      "energy": 0.55,
+      "seed": 11,
+      "transitionIn": "fade",
+      "title": "Nothing here was filmed.",
+      "subtitle": "A PURE-GENERATIVE FILM",
+      "visual": {
+        "stars": 420,
+        "speed": 2.4,
+        "streaks": 0.03,
+        "react": 0.35,
+        "lineWidth": 0.45
+      }
+    },
+    {
+      "id": "name",
+      "kind": "particle_text",
+      "durationSeconds": 12.0,
+      "energy": 0.8,
+      "seed": 23,
+      "transitionIn": "zoom_through",
+      "title": "",
+      "subtitle": "A PURE-GENERATIVE VIDEO STUDIO",
+      "visual": {
+        "text": "renderkitfram",
+        "grid": 0.2,
+        "scatter": 110,
+        "glow": 0.35,
+        "react": 0.5,
+        "fontSize": 15,
+        "dur": 0.06,
+        "colorMode": "palette"
+      }
+    },
+    {
+      "id": "ch1",
+      "kind": "chapter_card",
+      "durationSeconds": 3.5999999999999996,
+      "energy": 0.85,
+      "seed": 31,
+      "transitionIn": "dip_to_color",
+      "title": "The brief",
+      "visual": {
+        "statValue": 1,
+        "statLabel": "PART ONE"
+      }
+    },
+    {
+      "id": "brief_typed",
+      "kind": "typewriter",
+      "durationSeconds": 9.0,
+      "energy": 0.6,
+      "seed": 37,
+      "transitionIn": "cut",
+      "title": "> Make a three-minute brand film about this studio.",
+      "subtitle": "THE BRIEF",
+      "body": "Sixty frames a second, 1080p. A warm voice. A score written for this film. No cameras, no stock footage, no editing suite."
+    },
+    {
+      "id": "plan_board",
+      "kind": "split_flap",
+      "durationSeconds": 8.4,
+      "energy": 0.7,
+      "seed": 41,
+      "transitionIn": "whip",
+      "title": "",
+      "subtitle": "THE PLAN",
+      "visual": {
+        "text": [
+          "BRIEF RECEIVED",
+          "20 SCENES",
+          "10800 FRAMES",
+          "48 KHZ SCORE"
+        ],
+        "rows": 4,
+        "stagger": 0.012,
+        "speed": 1,
+        "fontSize": 5.6,
+        "color": "#F5E7C4"
+      }
+    },
+    {
+      "id": "vocabulary",
+      "kind": "word_cloud",
+      "durationSeconds": 10.2,
+      "energy": 0.75,
+      "seed": 43,
+      "transitionIn": "blur",
+      "title": "Staged from your words",
+      "subtitle": "THE PLANNER",
+      "caption": "top",
+      "visual": {
+        "rotate": 0.12,
+        "maxWords": 22,
+        "words": [
+          {
+            "text": "deterministic",
+            "weight": 100
+          },
+          {
+            "text": "frame-accurate",
+            "weight": 92
+          },
+          {
+            "text": "procedural",
+            "weight": 88
+          },
+          {
+            "text": "generative",
+            "weight": 86
+          },
+          {
+            "text": "60 fps",
+            "weight": 95
+          },
+          {
+            "text": "pure code",
+            "weight": 90
+          },
+          {
+            "text": "verified",
+            "weight": 82
+          },
+          {
+            "text": "headless",
+            "weight": 78
+          },
+          {
+            "text": "synthesised",
+            "weight": 80
+          },
+          {
+            "text": "motion",
+            "weight": 74
+          },
+          {
+            "text": "typography",
+            "weight": 70
+          },
+          {
+            "text": "neural voice",
+            "weight": 72
+          },
+          {
+            "text": "scalable",
+            "weight": 66
+          },
+          {
+            "text": "cloud",
+            "weight": 64
+          },
+          {
+            "text": "offline",
+            "weight": 60
+          },
+          {
+            "text": "48 kHz",
+            "weight": 62
+          },
+          {
+            "text": "H.264",
+            "weight": 58
+          },
+          {
+            "text": "Chromium",
+            "weight": 56
+          },
+          {
+            "text": "FFprobe",
+            "weight": 54
+          },
+          {
+            "text": "Playwright",
+            "weight": 52
+          },
+          {
+            "text": "FFmpeg",
+            "weight": 50
+          },
+          {
+            "text": "storyboard",
+            "weight": 68
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch2",
+      "kind": "chapter_card",
+      "durationSeconds": 3.5999999999999996,
+      "energy": 0.85,
+      "seed": 53,
+      "transitionIn": "dip_to_color",
+      "title": "The engine",
+      "visual": {
+        "statValue": 2,
+        "statLabel": "PART TWO"
+      }
+    },
+    {
+      "id": "frames",
+      "kind": "big_stat",
+      "durationSeconds": 9.6,
+      "energy": 0.8,
+      "seed": 59,
+      "transitionIn": "zoom_through",
+      "title": "One frame, sixty times a second",
+      "subtitle": "CONSTANT FRAME RATE",
+      "visual": {
+        "statValue": 60,
+        "statUnit": "FPS",
+        "statLabel": "FRAMES PER SECOND · CFR"
+      },
+      "body": "Each one is a web page. A headless browser seeks to an exact frame number, draws it, and hands it to FFmpeg."
+    },
+    {
+      "id": "pipeline",
+      "kind": "process_diagram",
+      "durationSeconds": 11.4,
+      "energy": 0.8,
+      "seed": 61,
+      "transitionIn": "wipe_left",
+      "title": "From brief to verified film",
+      "subtitle": "ONE CLOCK FOR PICTURE AND SOUND",
+      "visual": {
+        "steps": [
+          "Brief → plan",
+          "Frames → video",
+          "Score in the same clock",
+          "Probe → release"
+        ]
+      }
+    },
+    {
+      "id": "chunks",
+      "kind": "chart_scene",
+      "durationSeconds": 10.799999999999999,
+      "energy": 0.7,
+      "seed": 67,
+      "transitionIn": "slide_push",
+      "title": "",
+      "subtitle": "",
+      "visual": {
+        "echarts": {
+          "reveal": 0.6,
+          "option": {
+            "color": [
+              "#38BDF8"
+            ],
+            "backgroundColor": "transparent",
+            "title": {
+              "text": "Where the render time goes",
+              "subtext": "THIS FILM · MEASURED ON A 2 vCPU WORKER",
+              "left": 118,
+              "top": 66,
+              "textStyle": {
+                "fontSize": 46,
+                "fontWeight": 800,
+                "color": "#F8FAFC"
+              },
+              "subtextStyle": {
+                "fontSize": 22,
+                "color": "#FBBF24",
+                "fontWeight": 600
+              }
+            },
+            "grid": {
+              "left": 130,
+              "right": 70,
+              "top": 190,
+              "bottom": 120
+            },
+            "xAxis": {
+              "type": "category",
+              "data": [
+                "Score, SFX & narration",
+                "36 render chunks",
+                "Assembly & QC"
+              ],
+              "axisLabel": {
+                "fontSize": 26,
+                "color": "#F8FAFC",
+                "interval": 0
+              },
+              "axisLine": {
+                "lineStyle": {
+                  "color": "rgba(248,250,252,0.35)"
+                }
+              },
+              "axisTick": {
+                "show": false
+              }
+            },
+            "yAxis": {
+              "type": "value",
+              "max": 800,
+              "axisLabel": {
+                "fontSize": 22,
+                "color": "#94A3B8"
+              },
+              "splitLine": {
+                "lineStyle": {
+                  "color": "rgba(248,250,252,0.10)"
+                }
+              }
+            },
+            "series": [
+              {
+                "type": "bar",
+                "barWidth": 150,
+                "data": [
+                  {
+                    "value": 65,
+                    "itemStyle": {
+                      "color": "#818CF8",
+                      "borderRadius": [
+                        10,
+                        10,
+                        0,
+                        0
+                      ]
+                    }
+                  },
+                  {
+                    "value": 675,
+                    "itemStyle": {
+                      "color": "#38BDF8",
+                      "borderRadius": [
+                        10,
+                        10,
+                        0,
+                        0
+                      ]
+                    }
+                  },
+                  {
+                    "value": 125,
+                    "itemStyle": {
+                      "color": "#FBBF24",
+                      "borderRadius": [
+                        10,
+                        10,
+                        0,
+                        0
+                      ]
+                    }
+                  }
+                ],
+                "label": {
+                  "show": true,
+                  "position": "top",
+                  "fontSize": 30,
+                  "fontWeight": 700,
+                  "color": "#FBBF24",
+                  "formatter": "{c} s"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "qc_table",
+      "kind": "table_scene",
+      "durationSeconds": 10.2,
+      "energy": 0.7,
+      "seed": 71,
+      "transitionIn": "cut",
+      "title": "Every file is probed before it ships",
+      "subtitle": "FFPROBE · STRICT QC",
+      "visual": {
+        "columns": [
+          "CHECK",
+          "MEASURED",
+          "TARGET"
+        ],
+        "fontSize": 2.6,
+        "highlight": [
+          5
+        ],
+        "rows": [
+          [
+            "Frame rate",
+            "60.000",
+            "60.000 CFR"
+          ],
+          [
+            "Resolution",
+            "1920 × 1080",
+            "1920 × 1080"
+          ],
+          [
+            "Audio / video sync",
+            "0.0 ms",
+            "≤ 16.7 ms"
+          ],
+          [
+            "Integrated loudness",
+            "−14.1 LUFS",
+            "−14 LUFS"
+          ],
+          [
+            "True peak",
+            "−1.6 dBTP",
+            "≤ −1.5 dBTP"
+          ],
+          [
+            "QC score",
+            "100 / 100",
+            "≥ 90"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ch3",
+      "kind": "chapter_card",
+      "durationSeconds": 3.5999999999999996,
+      "energy": 0.85,
+      "seed": 73,
+      "transitionIn": "dip_to_color",
+      "title": "The sound",
+      "visual": {
+        "statValue": 3,
+        "statLabel": "PART THREE"
+      }
+    },
+    {
+      "id": "spectrum",
+      "kind": "spectrum_dance",
+      "durationSeconds": 12.6,
+      "energy": 0.95,
+      "seed": 79,
+      "transitionIn": "zoom_through",
+      "title": "Written for this film",
+      "subtitle": "AUDIO-REACTIVE · THE ACTUAL SCORE",
+      "visual": {
+        "mode": "mirror",
+        "bars": 72,
+        "react": 1.0,
+        "smoothing": 4
+      }
+    },
+    {
+      "id": "orchestra",
+      "kind": "d3_viz",
+      "durationSeconds": 11.4,
+      "energy": 0.85,
+      "seed": 83,
+      "transitionIn": "wipe_right",
+      "title": "Forty-one instruments, twelve grooves",
+      "subtitle": "THE PROCEDURAL ORCHESTRA",
+      "visual": {
+        "d3": {
+          "type": "radial_tree",
+          "fontSize": 2.2,
+          "margins": {
+            "top": 270,
+            "right": 110,
+            "bottom": 120,
+            "left": 110
+          },
+          "data": {
+            "name": "Score",
+            "children": [
+              {
+                "name": "Keys",
+                "children": [
+                  {
+                    "name": "Grand piano"
+                  },
+                  {
+                    "name": "Electric piano"
+                  },
+                  {
+                    "name": "Synth keys"
+                  },
+                  {
+                    "name": "Celesta"
+                  },
+                  {
+                    "name": "Music box"
+                  }
+                ]
+              },
+              {
+                "name": "Strings",
+                "children": [
+                  {
+                    "name": "Ensemble"
+                  },
+                  {
+                    "name": "Solo violin"
+                  },
+                  {
+                    "name": "Cello"
+                  },
+                  {
+                    "name": "Harp"
+                  },
+                  {
+                    "name": "Pizzicato"
+                  }
+                ]
+              },
+              {
+                "name": "Bass",
+                "children": [
+                  {
+                    "name": "Synth bass"
+                  },
+                  {
+                    "name": "Electric bass"
+                  },
+                  {
+                    "name": "Acoustic bass"
+                  }
+                ]
+              },
+              {
+                "name": "Leads",
+                "children": [
+                  {
+                    "name": "Saw lead"
+                  },
+                  {
+                    "name": "Square lead"
+                  },
+                  {
+                    "name": "Brass"
+                  },
+                  {
+                    "name": "French horn"
+                  },
+                  {
+                    "name": "Flute"
+                  }
+                ]
+              },
+              {
+                "name": "Pads",
+                "children": [
+                  {
+                    "name": "Analog pad"
+                  },
+                  {
+                    "name": "Soft pad"
+                  },
+                  {
+                    "name": "Strings synth"
+                  },
+                  {
+                    "name": "Choir"
+                  }
+                ]
+              },
+              {
+                "name": "Drums",
+                "children": [
+                  {
+                    "name": "Kick"
+                  },
+                  {
+                    "name": "Snare"
+                  },
+                  {
+                    "name": "Hats"
+                  },
+                  {
+                    "name": "Toms"
+                  },
+                  {
+                    "name": "Timpani"
+                  },
+                  {
+                    "name": "Taiko"
+                  }
+                ]
+              },
+              {
+                "name": "Texture",
+                "children": [
+                  {
+                    "name": "Shimmer"
+                  },
+                  {
+                    "name": "Air"
+                  },
+                  {
+                    "name": "Drone"
+                  },
+                  {
+                    "name": "Glass harp"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "caption": "top"
+      }
+    },
+    {
+      "id": "loudness",
+      "kind": "gauge_scene",
+      "durationSeconds": 10.2,
+      "energy": 0.7,
+      "seed": 89,
+      "transitionIn": "cut",
+      "title": "",
+      "subtitle": "TRUE PEAK CEILING −1.5 dBTP · 48 kHz STEREO",
+      "visual": {
+        "value": -14,
+        "min": -30,
+        "max": 0,
+        "decimals": 0,
+        "unit": " LUFS",
+        "label": "INTEGRATED LOUDNESS",
+        "fontSize": 7,
+        "arcs": [
+          {
+            "to": 0.4,
+            "color": "#38BDF8"
+          },
+          {
+            "to": 0.8,
+            "color": "#818CF8"
+          },
+          {
+            "to": 1,
+            "color": "#FBBF24"
+          }
+        ]
+      }
+    },
+    {
+      "id": "voice_hud",
+      "kind": "hud_dashboard",
+      "durationSeconds": 10.2,
+      "energy": 0.75,
+      "seed": 97,
+      "transitionIn": "slide_push",
+      "title": "Offline neural narration, cut to size",
+      "subtitle": "ON THE RENDER MACHINE",
+      "visual": {
+        "columns": 3,
+        "widgets": [
+          {
+            "type": "readout",
+            "label": "VOICE MODEL · ONNX",
+            "value": 82,
+            "unit": " M params"
+          },
+          {
+            "type": "meter",
+            "label": "LINES FIT IN WINDOW",
+            "value": 100,
+            "min": 0,
+            "max": 100,
+            "unit": "%"
+          },
+          {
+            "type": "gauge",
+            "label": "PACE",
+            "value": 2.4,
+            "min": 0,
+            "max": 4,
+            "unit": " w/s",
+            "decimals": 1
+          },
+          {
+            "type": "oscilloscope",
+            "label": "VOICE BUS",
+            "series": [
+              0.0,
+              0.19,
+              -0.139,
+              -0.139,
+              0.269,
+              -0.023,
+              -0.3,
+              0.093,
+              0.18,
+              -0.384,
+              0.061,
+              0.379,
+              -0.32,
+              -0.191,
+              0.186,
+              -0.107,
+              -0.414,
+              0.382,
+              0.174,
+              -0.5,
+              0.148,
+              0.161,
+              -0.404,
+              -0.136,
+              0.478,
+              -0.172,
+              -0.348,
+              0.38,
+              0.035,
+              -0.406,
+              0.17,
+              0.263,
+              -0.312,
+              -0.043,
+              0.297,
+              -0.056,
+              -0.166,
+              0.21,
+              0.011,
+              -0.169
+            ]
+          },
+          {
+            "type": "sparkline",
+            "label": "PRESENCE BAND",
+            "series": [
+              0.5,
+              0.759,
+              0.79,
+              0.643,
+              0.545,
+              0.579,
+              0.606,
+              0.52,
+              0.43,
+              0.494,
+              0.65,
+              0.662,
+              0.442,
+              0.193,
+              0.156,
+              0.314,
+              0.452,
+              0.468,
+              0.484,
+              0.608,
+              0.729,
+              0.67,
+              0.473,
+              0.383,
+              0.528,
+              0.739,
+              0.77,
+              0.611,
+              0.462,
+              0.434,
+              0.416,
+              0.296,
+              0.177,
+              0.25,
+              0.499,
+              0.673,
+              0.604,
+              0.424,
+              0.377,
+              0.503
+            ]
+          },
+          {
+            "type": "readout",
+            "label": "LINES IN THIS FILM",
+            "value": 17,
+            "unit": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "ch4",
+      "kind": "chapter_card",
+      "durationSeconds": 3.5999999999999996,
+      "energy": 0.85,
+      "seed": 101,
+      "transitionIn": "dip_to_color",
+      "title": "The result",
+      "visual": {
+        "statValue": 4,
+        "statLabel": "PART FOUR"
+      }
+    },
+    {
+      "id": "score",
+      "kind": "big_stat",
+      "durationSeconds": 9.0,
+      "energy": 0.9,
+      "seed": 103,
+      "transitionIn": "zoom_through",
+      "title": "Every film leaves with a score",
+      "subtitle": "OUT OF ONE HUNDRED",
+      "visual": {
+        "statValue": 100,
+        "statUnit": "/ 100",
+        "statLabel": "QUALITY CONTROL SCORE"
+      },
+      "body": "A QC report, subtitles in SRT and VTT, a thumbnail and a permanent link. Ready for release."
+    },
+    {
+      "id": "formats",
+      "kind": "split_comparison",
+      "durationSeconds": 9.6,
+      "energy": 0.8,
+      "seed": 107,
+      "transitionIn": "whip",
+      "title": "One brief, every format",
+      "subtitle": "SAME MANIFEST",
+      "body": "From a one-second sting to a half-hour film.",
+      "visual": {
+        "left": {
+          "title": "You write",
+          "items": [
+            "A brief",
+            "A scene list",
+            "A voice and a mood"
+          ]
+        },
+        "right": {
+          "title": "You get",
+          "items": [
+            "16:9 · 9:16 · 1:1 · 4:5 · 4K",
+            "60 fps, frame-accurate",
+            "Verified MP4 + subtitles",
+            "Thumbnail and preview",
+            "A permanent link"
+          ]
+        }
+      }
+    },
+    {
+      "id": "creed",
+      "kind": "editorial_quote",
+      "durationSeconds": 9.0,
+      "energy": 0.6,
+      "seed": 109,
+      "transitionIn": "blur",
+      "title": "",
+      "body": "Drawn, not recorded. Synthesised, not licensed. Verified, not assumed.",
+      "visual": {
+        "attribution": "renderkitfram, version three"
+      }
+    },
+    {
+      "id": "outro",
+      "kind": "outro_cta",
+      "durationSeconds": 7.199999999999999,
+      "energy": 0.75,
+      "seed": 113,
+      "transitionIn": "morph_glow",
+      "title": "Start with a brief.",
+      "subtitle": "RENDERKITFRAM · PURE-GENERATIVE VIDEO",
+      "body": "",
+      "visual": {
+        "ctaText": "connect · create · verify"
+      }
+    }
+  ],
+  "bgmEnabled": true,
+  "bgm": {
+    "enabled": true,
+    "mood": "cinematic_ambient",
+    "bpm": 100,
+    "key": "Dmin",
+    "mode": "minor",
+    "progression": [
+      [
+        0,
+        3,
+        7,
+        10
+      ],
+      [
+        8,
+        12,
+        15,
+        19
+      ],
+      [
+        3,
+        7,
+        10,
+        14
+      ],
+      [
+        10,
+        14,
+        17,
+        21
+      ]
+    ],
+    "instruments": {
+      "pad": "string_ensemble",
+      "keys": "grand_piano",
+      "arp": "harp",
+      "bass": "synth_bass",
+      "lead": "solo_violin",
+      "counter": "celesta",
+      "texture": "shimmer"
+    },
+    "tracks": [
+      {
+        "instrument": "pluck",
+        "gainDb": -21,
+        "pan": -0.35,
+        "octaves": 1
+      },
+      {
+        "instrument": "strings_synth",
+        "gainDb": -18,
+        "pan": 0.2,
+        "octaves": 0
+      }
+    ],
+    "drumStyle": "cinematic",
+    "bassStyle": "root_pulse",
+    "density": 0.5,
+    "humanize": true,
+    "volumeDb": -13,
+    "duckUnderVoiceDb": -9
+  },
+  "sfxEnabled": true,
+  "sfx": [
+    {
+      "kind": "deep_rumble",
+      "atSeconds": 0.0,
+      "durationSeconds": 2.6,
+      "volumeDb": -16,
+      "design": {
+        "lowCutHz": 30,
+        "reverb": 0.2
+      },
+      "reason": "space under the cold open"
+    },
+    {
+      "sceneId": "name",
+      "atSeconds": 3.9,
+      "kind": "braam",
+      "durationSeconds": 2.2,
+      "volumeDb": -11,
+      "design": {
+        "reverb": 0.35,
+        "tailSeconds": 1.6,
+        "drive": 1.4,
+        "lowCutHz": 40
+      },
+      "reason": "the name settles out of the particles"
+    },
+    {
+      "sceneId": "name",
+      "atSeconds": 4.92,
+      "kind": "sparkle",
+      "durationSeconds": 0.9,
+      "volumeDb": -15,
+      "pan": 0.3,
+      "design": {
+        "brightnessDb": 3
+      },
+      "reason": "glint on the title"
+    },
+    {
+      "sceneId": "brief_typed",
+      "atSeconds": 0.3,
+      "kind": "keyboard_burst",
+      "durationSeconds": 1.0,
+      "volumeDb": -19,
+      "pan": 0.1,
+      "design": {
+        "lowCutHz": 300
+      },
+      "reason": "the brief is typed"
+    },
+    {
+      "sceneId": "brief_typed",
+      "atSeconds": 6.3,
+      "kind": "notification",
+      "durationSeconds": 0.4,
+      "volumeDb": -17,
+      "pan": 0.15,
+      "reason": "brief sent"
+    },
+    {
+      "sceneId": "plan_board",
+      "atSeconds": 0.0,
+      "kind": "servo",
+      "durationSeconds": 0.9,
+      "volumeDb": -20,
+      "design": {
+        "lowCutHz": 180
+      },
+      "reason": "split-flap board starts"
+    },
+    {
+      "sceneId": "plan_board",
+      "atSeconds": 3.48,
+      "kind": "ratchet",
+      "durationSeconds": 0.35,
+      "volumeDb": -18,
+      "pan": -0.2,
+      "reason": "last tile settles"
+    },
+    {
+      "sceneId": "vocabulary",
+      "atSeconds": 0.72,
+      "kind": "magic_cast",
+      "durationSeconds": 1.2,
+      "volumeDb": -18,
+      "design": {
+        "reverb": 0.4,
+        "brightnessDb": 2
+      },
+      "reason": "words bloom"
+    },
+    {
+      "kind": "riser",
+      "atSeconds": 15.24,
+      "durationSeconds": 1.5,
+      "volumeDb": -15,
+      "design": {
+        "lowCutHz": 220,
+        "brightnessDb": 2
+      },
+      "reason": "riser into a chapter card"
+    },
+    {
+      "kind": "riser",
+      "atSeconds": 46.44,
+      "durationSeconds": 1.5,
+      "volumeDb": -15,
+      "design": {
+        "lowCutHz": 220,
+        "brightnessDb": 2
+      },
+      "reason": "riser into a chapter card"
+    },
+    {
+      "kind": "riser",
+      "atSeconds": 92.04,
+      "durationSeconds": 1.5,
+      "volumeDb": -15,
+      "design": {
+        "lowCutHz": 220,
+        "brightnessDb": 2
+      },
+      "reason": "riser into a chapter card"
+    },
+    {
+      "kind": "riser",
+      "atSeconds": 140.04,
+      "durationSeconds": 1.5,
+      "volumeDb": -15,
+      "design": {
+        "lowCutHz": 220,
+        "brightnessDb": 2
+      },
+      "reason": "riser into a chapter card"
+    },
+    {
+      "sceneId": "ch1",
+      "atSeconds": 0.0,
+      "kind": "tympani_hit",
+      "durationSeconds": 1.2,
+      "volumeDb": -12,
+      "design": {
+        "pitchSemitones": -5,
+        "reverb": 0.3,
+        "tailSeconds": 0.8
+      },
+      "reason": "chapter lands"
+    },
+    {
+      "sceneId": "ch2",
+      "atSeconds": 0.0,
+      "kind": "tympani_hit",
+      "durationSeconds": 1.2,
+      "volumeDb": -12,
+      "design": {
+        "pitchSemitones": -5,
+        "reverb": 0.3,
+        "tailSeconds": 0.8
+      },
+      "reason": "chapter lands"
+    },
+    {
+      "sceneId": "ch3",
+      "atSeconds": 0.0,
+      "kind": "tympani_hit",
+      "durationSeconds": 1.2,
+      "volumeDb": -12,
+      "design": {
+        "pitchSemitones": -5,
+        "reverb": 0.3,
+        "tailSeconds": 0.8
+      },
+      "reason": "chapter lands"
+    },
+    {
+      "sceneId": "ch4",
+      "atSeconds": 0.0,
+      "kind": "tympani_hit",
+      "durationSeconds": 1.2,
+      "volumeDb": -12,
+      "design": {
+        "pitchSemitones": -5,
+        "reverb": 0.3,
+        "tailSeconds": 0.8
+      },
+      "reason": "chapter lands"
+    },
+    {
+      "sceneId": "frames",
+      "atSeconds": 0.0,
+      "kind": "powerup",
+      "durationSeconds": 1.2,
+      "volumeDb": -16,
+      "design": {
+        "brightnessDb": 2
+      },
+      "reason": "counter runs up to sixty"
+    },
+    {
+      "sceneId": "frames",
+      "atSeconds": 2.04,
+      "kind": "thud",
+      "durationSeconds": 0.5,
+      "volumeDb": -13,
+      "design": {
+        "lowCutHz": 100
+      },
+      "reason": "number lands"
+    },
+    {
+      "sceneId": "pipeline",
+      "atSeconds": 0.12,
+      "kind": "data_stream",
+      "durationSeconds": 1.2,
+      "volumeDb": -19,
+      "pan": -0.2,
+      "reason": "connector draws"
+    },
+    {
+      "sceneId": "qc_table",
+      "atSeconds": 6.36,
+      "kind": "success_chime",
+      "durationSeconds": 0.9,
+      "volumeDb": -15,
+      "pan": 0.2,
+      "reason": "highlighted score row"
+    },
+    {
+      "sceneId": "orchestra",
+      "atSeconds": 0.0,
+      "kind": "portal",
+      "durationSeconds": 1.4,
+      "volumeDb": -18,
+      "design": {
+        "reverb": 0.45
+      },
+      "reason": "tree opens"
+    },
+    {
+      "sceneId": "loudness",
+      "atSeconds": 0.0,
+      "kind": "servo",
+      "durationSeconds": 1.6,
+      "volumeDb": -21,
+      "design": {
+        "lowCutHz": 150,
+        "pitchSemitones": -3
+      },
+      "reason": "needle sweep"
+    },
+    {
+      "sceneId": "loudness",
+      "atSeconds": 8.16,
+      "kind": "success_chime",
+      "durationSeconds": 0.8,
+      "volumeDb": -17,
+      "reason": "needle settles on −14"
+    },
+    {
+      "sceneId": "voice_hud",
+      "atSeconds": 1.2,
+      "kind": "robot_beep",
+      "durationSeconds": 0.2,
+      "volumeDb": -20,
+      "pan": -0.4,
+      "reason": "widget blip"
+    },
+    {
+      "sceneId": "voice_hud",
+      "atSeconds": 2.4,
+      "kind": "robot_beep",
+      "durationSeconds": 0.2,
+      "volumeDb": -21,
+      "pan": 0.4,
+      "design": {
+        "pitchSemitones": 4
+      },
+      "reason": "widget blip"
+    },
+    {
+      "sceneId": "score",
+      "atSeconds": 1.2,
+      "kind": "impact",
+      "durationSeconds": 0.8,
+      "volumeDb": -13,
+      "design": {
+        "reverb": 0.3
+      },
+      "reason": "100 lands"
+    },
+    {
+      "sceneId": "score",
+      "atSeconds": 3.6,
+      "kind": "sparkle",
+      "durationSeconds": 0.9,
+      "volumeDb": -16,
+      "pan": -0.25,
+      "reason": "glint"
+    },
+    {
+      "sceneId": "creed",
+      "atSeconds": 0.0,
+      "kind": "ambient_pad",
+      "durationSeconds": 3.0,
+      "volumeDb": -20,
+      "design": {
+        "reverb": 0.5,
+        "lowCutHz": 80
+      },
+      "reason": "warm pad under the creed"
+    },
+    {
+      "sceneId": "outro",
+      "atSeconds": 0.12,
+      "kind": "braam",
+      "durationSeconds": 2.4,
+      "volumeDb": -11,
+      "design": {
+        "reverb": 0.4,
+        "tailSeconds": 2.0,
+        "drive": 1.2,
+        "lowCutHz": 35
+      },
+      "reason": "final hit"
+    }
+  ],
+  "voiceoverEnabled": true,
+  "voice": "am_michael",
+  "narration": {
+    "provider": "auto",
+    "voice": "am_michael",
+    "language": "en",
+    "style": "story",
+    "speed": 1.0,
+    "generateSubtitles": true,
+    "burnIn": false,
+    "segments": [
+      {
+        "sceneId": "cold_open",
+        "text": "Nothing you are about to see was filmed."
+      },
+      {
+        "sceneId": "name",
+        "text": "This is renderkitfram: a video studio where every frame is drawn by software, sixty times a second."
+      },
+      {
+        "sceneId": "brief_typed",
+        "text": "You write a brief. The subject, the look, the length. And hand it over."
+      },
+      {
+        "sceneId": "plan_board",
+        "text": "In return you get a plan: a storyboard, a scene list, an exact frame count."
+      },
+      {
+        "sceneId": "vocabulary",
+        "text": "The planner reads your words and stages a film from them. Scenes, palette, score. No two are alike."
+      },
+      {
+        "sceneId": "frames",
+        "text": "Every frame is a web page, drawn by a headless browser at an exact frame number. The same picture, every time."
+      },
+      {
+        "sceneId": "pipeline",
+        "text": "Frames become video. A procedural composer writes the score in the same clock, eight hundred samples per frame, so picture and sound never drift."
+      },
+      {
+        "sceneId": "chunks",
+        "text": "Ten thousand eight hundred frames, in thirty-six five-second chunks. Each one is cached, so an interrupted render resumes where it stopped."
+      },
+      {
+        "sceneId": "qc_table",
+        "text": "Then the proof. Every file is probed: frame rate, resolution, audio sync, loudness. It passes, or it is not published."
+      },
+      {
+        "sceneId": "spectrum",
+        "text": "The music is not licensed. It is composed for this film alone: drums, bass, pads and leads, synthesised sample by sample."
+      },
+      {
+        "sceneId": "orchestra",
+        "text": "Forty-one instruments. Twelve grooves. Every mood from trailer to lo-fi, arranged like a record: intro, verse, lift, outro."
+      },
+      {
+        "sceneId": "loudness",
+        "text": "The mix is mastered to broadcast loudness with a true peak ceiling. Loud enough to stream. Quiet enough to breathe."
+      },
+      {
+        "sceneId": "voice_hud",
+        "text": "And the voice is offline too. A neural voice model, running on the same machine, cutting each line to its exact window."
+      },
+      {
+        "sceneId": "score",
+        "text": "A finished film leaves with a quality score, subtitles, a thumbnail and a permanent link. Ready for release."
+      },
+      {
+        "sceneId": "formats",
+        "text": "One brief, every format: widescreen, vertical, square or 4K, from a one-second sting to a half-hour film."
+      },
+      {
+        "sceneId": "creed",
+        "text": "Drawn, not recorded. Synthesised, not licensed. Verified, not assumed."
+      },
+      {
+        "sceneId": "outro",
+        "text": "That is renderkitfram. Start with a brief; the studio does the rest."
+      }
+    ]
+  },
+  "master": {
+    "targetLufs": -14,
+    "truePeakDb": -1.5,
+    "normalize": true,
+    "sfxPriorityDb": 0
+  },
+  "chunkDurationSeconds": 5,
+  "maxParallelBrowsers": 1,
+  "render": {
+    "chunkDurationSeconds": 5,
+    "maxParallelBrowsers": 1,
+    "maxParallelPages": 2,
+    "jpegQuality": 94,
+    "encoderPreset": "fast",
+    "encoderCrf": 19,
+    "audioReactive": true
+  },
+  "generatePreview": true,
+  "generateThumbnail": true,
+  "preserveStems": true,
+  "publishToGithubRelease": false,
+  "publishToGallery": false,
+  "brandText": "renderkitfram"
+}

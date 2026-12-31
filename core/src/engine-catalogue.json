@@ -353,7 +353,7 @@
       "name": "triangle"
     }
   ],
-  "engineVersion": "3.0.0",
+  "engineVersion": "3.1.0",
   "instruments": [
     {
       "delaySend": 0.0,
@@ -1339,7 +1339,17 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "integer"
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "items": {
+                        "type": "integer"
+                      },
+                      "type": "array"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -1839,6 +1849,8 @@
           },
           "maxMemoryMiB": {
             "default": 2048,
+            "maximum": 16384,
+            "minimum": 256,
             "title": "Maxmemorymib",
             "type": "integer"
           },

@@ -42,7 +42,7 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 
 | Tool | Scope | Description |
 |---|---|---|
-| `health_check` | any | Gateway health, executor mode, **Instabox availability incl. the card-required block and dashboard URL**, online workers, platform standards. |
+| `health_check` | any | Gateway health, executor mode, **Instabox availability incl. the card-required block and dashboard URL**, a summary of the Instabox key ring (admins also get per-key status), online workers, platform standards. |
 | `list_capabilities` / `get_capabilities` / `list_video_capabilities` / `list_audio_capabilities` | any | Scene kinds (60), visual systems (9), genres, BGM moods (8), drum/bass styles, SFX kinds (64) + design stage, narration providers + voice styles, aspect profiles, FPS policy, runtime plugin status. |
 | `list_scene_kinds` | `jobs:read` | Every scene kind with description, parameters and the vendor libraries it needs. Pass `kind` for one kind's full documentation (params, usage example, related kinds). |
 | `describe_scene` | `jobs:read` | Documentation for one scene kind — fuzzy match (`three_scene`, `mindmap`, `glsl`…). |
@@ -82,7 +82,7 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | `list_jobs` | any | `limit?, status?, projectId?`. |
 | `cancel_job` | `jobs:cancel` | Queued → cancelled at once; running → cancel flag the worker honours (sandbox stopped when needed). |
 | `retry_job` | `jobs:retry` | FAILED / INTERRUPTED / CANCELLED / EXPIRED → QUEUED, resuming from the checkpoint. |
-| `update_job` | `jobs:write` | Change a queued job's priority. |
+| `update_job` | `jobs:write` | Change a queued job's priority; `queue: true` also queues a job that was created with `autoExecute: false`. |
 
 ## Publishing & storage
 
@@ -90,7 +90,7 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 |---|---|---|
 | `publish_video` | `publish:write` | Publishes the GitHub Release (draft → public), refreshes public URLs and adds the video to the gallery (`updateGallery`). |
 | `list_releases` | any | Registry view, or `live: true` to query GitHub directly (tags, assets, digests). |
-| `delete_release` | `releases:write` | Deletes a video release (irreversible). |
+| `delete_release` | `releases:write` | Deletes a video release of the caller's **own** jobs (irreversible; releases of other tenants are not reachable). |
 | `get_gallery_url` | any | Gallery URL and published count. |
 
 ## Workers & administration
@@ -106,14 +106,21 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | `admin_revoke_agent` | admin | Revokes an agent key immediately. |
 | `set_executor_mode` | admin | Where jobs run: `auto` (Instabox when available, else self-hosted workers), `instabox`, `external`. |
 | `instabox_list_endpoints` | `workers:read` | The registry of Instabox REST v1 endpoints this integration knows (`infrastructure/instabox/endpoints.json`). Add an entry there and it becomes callable — no gateway code. |
-| `instabox_api` | admin | Call a registered endpoint by `id` (`pathParams`, `body`, `query`, `confirmDelete: "true"` for deletes). Only documented endpoints are reachable; results are redacted; secrets never leave the gateway. |
-| `get_usage` | `workers:read` | Live Instabox usage/limits and control-plane usage (jobs by status, frames rendered, release bytes). |
+| `instabox_api` | admin | Call a registered endpoint by `id` (`pathParams`, `body`, `query`, `confirmDelete: "true"` for deletes, `keyId` to address a machine through the key that owns it). Only documented endpoints are reachable; results are redacted; secrets never leave the gateway. |
+| `admin_list_instabox_keys` | admin | The key ring: every stored key with status (`ok`, `card_blocked`, `invalid`, `payment_blocked`, `unavailable`), org, tier, limits and last check — masked (`ibk_…last4`) — plus the status of the `env` key. |
+| `admin_add_instabox_key` | admin | `{ key, label?, priority? }`. **Validated live before it is stored** (`GET /v1/me`, org and usage): a revoked/invalid key is refused with Instabox's own message and nothing is stored; a card-blocked key is stored as `card_blocked` with a warning. Duplicates → `409`. |
+| `admin_update_instabox_key` | admin | `{ keyId, label?, priority?, enabled? }`. |
+| `admin_remove_instabox_key` | admin | `{ keyId }` deletes a stored key (the `env` key cannot be removed this way). |
+| `admin_check_instabox_keys` | admin | Re-validates every key now (instead of the 10-minute status TTL) — the call to make after adding a card or a payment method. |
+| `get_usage` | `workers:read` | Control-plane usage (jobs by status, frames rendered, release bytes); admins additionally get live Instabox usage and limits per key. |
 
 ## Error codes an agent should handle
 
 | Code | Meaning | Action |
 |---|---|---|
-| `INSTABOX_CARD_REQUIRED` | Instabox refuses to create sandboxes until a card is added | Surface `details.actionUrl` (https://dashboard.instabox.sh/card) or attach a self-hosted worker |
+| `INSTABOX_CARD_REQUIRED` | Every key of the ring is refused for new sandboxes until a card is added | Surface `details.actionUrl` (https://dashboard.instabox.sh/card), then `admin_check_instabox_keys`; or attach a self-hosted worker |
+| `INSTABOX_KEY_INVALID` | No usable key: the keys are revoked/invalid (non-retryable until a new key is added) | Create a key at https://dashboard.instabox.sh/api-keys → `admin_add_instabox_key` |
+| `INSTABOX_PAYMENT_REQUIRED` | Billing blocked on every key | Settle billing at https://dashboard.instabox.sh/billing, then `admin_check_instabox_keys` |
 | `NO_EXECUTOR` / `NO_CAPABLE_WORKER` | Nothing could run the job before its queue deadline | `retry_job` later, or `register_worker` |
 | `JOB_INTERRUPTED` | Worker lost mid-render; checkpoint kept | `retry_job` (resumes from checkpoint) |
 | `QUEUE_TIMEOUT` | Job waited past its deadline | `retry_job` |

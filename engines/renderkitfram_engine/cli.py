@@ -73,7 +73,7 @@ def _benchmark(args: argparse.Namespace) -> int:
                     "qc": {"passed": qc["passed"], "score": qc["score"], "isExactFps": qc["videoChecks"].get("isExactFps"), "decodedFrames": qc["videoChecks"].get("decodedFrames")},
                 })
     _print({"engineVersion": ENGINE_VERSION, "host": {"cpus": __import__("os").cpu_count(), "memGiB": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)}, "plugins": discover_runtime_plugins()["available"], "results": results, "note": "Measured on this host; sandbox capacity must be benchmarked separately."})
-    return 0 if all(r["qc"]["passed"] for r in results) else 0
+    return 0 if all(r["qc"]["passed"] for r in results) else 1
 
 
 def _demo_manifest(project_id: str, frames: int, fps: int, profile: dict | None = None) -> dict:
