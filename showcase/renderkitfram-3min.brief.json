@@ -496,7 +496,7 @@
       "visual": {
         "d3": {
           "type": "radial_tree",
-          "fontSize": 2.2,
+          "fontSize": 2.5,
           "margins": {
             "top": 270,
             "right": 110,
