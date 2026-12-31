@@ -212,5 +212,9 @@ to −14.1 LUFS / −1.6 dBTP. QC 100: 1920×1080, `60/1` CFR, 10,800 decoded fr
 - Csound / SuperCollider / FAUST native synthesis adapters are implemented but not executed in this environment
   (no root to install them); BGM falls back to the procedural composer, which is fully tested.
 - Cloudflare Workers never render: every completed video comes from a real worker execution verified by FFprobe.
+- **The live Worker still runs the 3.0 code.** `main` is 3.1 (key ring, admin REST, new tools); the deployment needs
+  `wrangler d1 migrations apply renderkitfram-db --remote` (adds `instabox_keys`) and `wrangler deploy` with the
+  Cloudflare credentials, which this workspace does not have. Until then the gallery's *Instabox Keys* panel will
+  report an older gateway; the 3-minute showcase film itself was rendered locally and is published.
 
 Full list: [docs/limitations.md](docs/limitations.md). License: MIT — see [LICENSE](LICENSE).

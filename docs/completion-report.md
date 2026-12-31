@@ -120,3 +120,18 @@ Throughput scales with workers (pull model) and vCPUs: Instabox's default sandbo
 - `.github/workflows/ci.yml`: typecheck, bootstrap-script sync, **vendor bundle rebuild diff**, Vitest, secret scan,
   **engine-catalogue sync check**, pytest with real Chromium, `rkf health`.
 - `.github/workflows/pages.yml`: deploys the gallery on every push touching `apps/gallery/**`.
+
+## 3.1 addendum (2027-01-01)
+
+Release 3.1.0 merged to `main` (PR #1, CI green). Everything below was executed in this build unless marked otherwise.
+
+| Area | Result |
+|---|---|
+| Instabox key ring | Several keys, validated live before storage, durable per-key status, best-first failover; migration `0005`; gallery panel; 5 new MCP tools (59). The key supplied for this build answers `401 revoked_key`: refused on validation, nothing stored. |
+| Mastering | True peak measured and re-limited until the ceiling holds: −14.1 LUFS / −1.6 dBTP on the film (was −1.0 dBTP for a −1.5 target). |
+| Audio-reactive visuals | 24-band log-spaced spectrum in the score analysis; `spectrum_dance` moves with the actual registers. |
+| Long-form editing | Chunk cache keys scoped to the scenes that reach a chunk; checkpoints bound to the manifest, merged on save, finished masters invalidated by generation when audio is regenerated (demonstrated on the film: 36/36 chunks resumed, 0 frames re-rendered). |
+| Scene runtime | Frozen tails (2.07 s → 0), d3/chart captions, spectrum mirror, HUD caption room, split-flap newline/tiles, ECharts label rounding. |
+| Showcase film | “renderkitfram — Drawn, Not Recorded”: 180 s, 1920×1080, `60/1`, 10,800 frames, QC 100, 0 freezes, 0 ms sync, 57.7 MB; 21 scenes on a 100 BPM grid, 17 Kokoro lines (unstretched), 86 cues, D-minor score. Published as release `video-job_showcase3min_v31` and added to the gallery. Evidence: `docs/evidence/showcase-film-3.1.json` (independent full decode, EBU R128, freeze detection; published bytes = local master, same SHA-256). |
+| Tests | Vitest 59, pytest 89, secret scan clean, catalogue in sync, real A–F acceptance exit 0. |
+| Not executed | Cloudflare deploy (`wrangler d1 migrations apply --remote` + `wrangler deploy`) — no Cloudflare credentials in this workspace; the live Worker still runs 3.0. Instabox sandbox creation — no valid key (create one at https://dashboard.instabox.sh/api-keys and add it in the gallery panel). |

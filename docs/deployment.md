@@ -24,7 +24,21 @@ wrangler deploy
 ```
 
 Migration `0005` creates the `instabox_keys` table of the key ring; apply it **before** deploying the 3.1 gateway
-(`wrangler d1 migrations apply` is idempotent — already-applied files are skipped). `ADMIN_ORIGINS` is an optional
+(`wrangler d1 migrations apply` is idempotent — already-applied files are skipped).
+
+### Upgrading a live 3.0 deployment to 3.1
+
+```bash
+cd apps/gateway
+wrangler d1 migrations apply renderkitfram-db --remote     # adds instabox_keys
+wrangler deploy                                            # 3.1 code; secrets and vars stay as they are
+node scripts/verify-deployment.mjs (with RKF_ADMIN_TOKEN)  # 59 tools, key-ring summary in health_check
+```
+
+Nothing else is mandatory: `INSTABOX_KEY_ENC_SECRET` and `ADMIN_ORIGINS` are optional, existing keys keep
+working, and the Instabox API key is validated the next time the pool uses it. Until the upgrade is applied the
+live Worker still runs the 3.0 code (the repository on `main` is 3.1; the upgrade needs Cloudflare credentials,
+which are not part of this workspace). `ADMIN_ORIGINS` is an optional
 `vars` entry in `wrangler.toml` (comma-separated) for extra browser origins that may call `/v1/admin/*`; the gallery
 is served from `*.github.io`, `*.workers.dev`, `*.cloudflareworkers.com` and localhost by default.
 
