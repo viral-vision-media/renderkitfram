@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:24:43.916Z",
+  "updatedAt": "2027-01-01T08:24:58.345Z",
   "videos": [
+    {
+      "jobId": "job_6k51086i3a0x6m1e",
+      "title": "Cyber Monday Numbers",
+      "brief": "A bar race and isotype chart of a sale day: visitors, carts, checkouts and delivery trucks racing.",
+      "topic": "Cyber Monday Numbers",
+      "genre": "promo",
+      "visualSystem": "aurora",
+      "durationSeconds": 14,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:24:58.345Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6k51086i3a0x6m1e/landscape_1080p60__prj_6k51086i3a0x6m1e_landscape_1080p60.mp4",
+          "sizeBytes": 10350679,
+          "sha256": "de945271abecf029510d558060f4595db6389c7d37ac103718c819a28e743616",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6k51086i3a0x6m1e/landscape_1080p60__prj_6k51086i3a0x6m1e_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_6k51086i3a0x6m1e",
+      "galleryPublishedAt": "2027-01-01T08:24:58.345Z"
+    },
     {
       "jobId": "job_6x5w544n4h1u1h2n",
       "title": "Tacos Around the World",
