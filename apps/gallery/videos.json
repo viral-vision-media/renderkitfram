@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:25:28.527Z",
+  "updatedAt": "2027-01-01T08:25:42.613Z",
   "videos": [
+    {
+      "jobId": "job_4j3v0a5z4w0p2x0n",
+      "title": "Festival Countdown",
+      "brief": "An event teaser: lineup cards in 3D, kinetic type lineup, tickets flying, a bar race of genres.",
+      "topic": "Festival Countdown",
+      "genre": "promo",
+      "visualSystem": "neon",
+      "durationSeconds": 15,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:25:42.613Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4j3v0a5z4w0p2x0n/portrait_1080p60__prj_4j3v0a5z4w0p2x0n_portrait_1080p60.mp4",
+          "sizeBytes": 16295330,
+          "sha256": "e5ea4106ace95654fa3d6bbf37fbdfebe94098c1df8a665c07486a71119da13b",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4j3v0a5z4w0p2x0n/portrait_1080p60__prj_4j3v0a5z4w0p2x0n_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_4j3v0a5z4w0p2x0n",
+      "galleryPublishedAt": "2027-01-01T08:25:42.613Z"
+    },
     {
       "jobId": "job_1r0j6y0d6b653k4c",
       "title": "Space Debris",
