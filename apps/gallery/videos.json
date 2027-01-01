@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:48:12.972Z",
+  "updatedAt": "2027-01-01T09:48:29.649Z",
   "videos": [
+    {
+      "jobId": "job_622c254u6n001m0u",
+      "title": "Five-Minute Power",
+      "brief": "A high-energy five-minute workout teaser: burpees, squats, planks, rest, repeat.",
+      "topic": "Five-Minute Power",
+      "genre": "promo",
+      "visualSystem": "neon",
+      "durationSeconds": 16,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:48:29.649Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_622c254u6n001m0u/portrait_1080p60__prj_622c254u6n001m0u_portrait_1080p60.mp4",
+          "sizeBytes": 14861971,
+          "sha256": "893d9bc18793e0088f65c5eea09a571e4c4db79974fb54c5c74d09c5525787af",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_622c254u6n001m0u/portrait_1080p60__prj_622c254u6n001m0u_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_622c254u6n001m0u",
+      "galleryPublishedAt": "2027-01-01T09:48:29.649Z"
+    },
     {
       "jobId": "job_0t382h1h1w6g2m2n",
       "title": "Sleep Better",
