@@ -1,6 +1,6 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:48:29.649Z",
+  "updatedAt": "2027-01-01T09:49:15.688Z",
   "videos": [
     {
       "jobId": "job_622c254u6n001m0u",
@@ -12,7 +12,7 @@
       "durationSeconds": 16,
       "fps": 60,
       "executor": "instabox",
-      "createdAt": "2027-01-01T09:48:29.649Z",
+      "createdAt": "2027-01-01T09:49:15.688Z",
       "profiles": [
         {
           "profileId": "portrait_1080p60",
@@ -27,7 +27,7 @@
       ],
       "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_622c254u6n001m0u/portrait_1080p60__prj_622c254u6n001m0u_portrait_1080p60_thumb.jpg",
       "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_622c254u6n001m0u",
-      "galleryPublishedAt": "2027-01-01T09:48:29.649Z"
+      "galleryPublishedAt": "2027-01-01T09:49:15.688Z"
     },
     {
       "jobId": "job_0t382h1h1w6g2m2n",
