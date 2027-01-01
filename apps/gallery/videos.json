@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:26:27.664Z",
+  "updatedAt": "2027-01-01T08:26:42.297Z",
   "videos": [
+    {
+      "jobId": "job_1m6u6e736z2f4y4q",
+      "title": "Growth Mindset",
+      "brief": "A motivational typography piece: words snap, cascade, and zoom with a final message in kinetic type.",
+      "topic": "Growth Mindset",
+      "genre": "data_story",
+      "visualSystem": "paper",
+      "durationSeconds": 14,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:26:42.297Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_1m6u6e736z2f4y4q/portrait_1080p60__prj_1m6u6e736z2f4y4q_portrait_1080p60.mp4",
+          "sizeBytes": 3770470,
+          "sha256": "3e7e2c0496376ad9c43f57ba67c5102e0b878879a46ad209b3698487167f2457",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_1m6u6e736z2f4y4q/portrait_1080p60__prj_1m6u6e736z2f4y4q_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_1m6u6e736z2f4y4q",
+      "galleryPublishedAt": "2027-01-01T08:26:42.297Z"
+    },
     {
       "jobId": "job_652x5v6d023e5j1x",
       "title": "Sprint Retrospective",
