@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T10:01:37.329Z",
+  "updatedAt": "2027-01-01T10:04:56.479Z",
   "videos": [
+    {
+      "jobId": "job_6i0x472c464u3n2a",
+      "title": "The Human Heart",
+      "brief": "An illustrated explainer of the heart: size, valves, rate and care.",
+      "topic": "The Human Heart",
+      "genre": "cinematic_art",
+      "visualSystem": "cinema",
+      "durationSeconds": 43.5,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T10:04:56.479Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6i0x472c464u3n2a/landscape_1080p60__prj_6i0x472c464u3n2a_landscape_1080p60.mp4",
+          "sizeBytes": 11939271,
+          "sha256": "b4a7dfe151b8b200f891cba23de10c16e84e2c75db1c584763cc68a2c47b0c60",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6i0x472c464u3n2a/landscape_1080p60__prj_6i0x472c464u3n2a_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_6i0x472c464u3n2a",
+      "galleryPublishedAt": "2027-01-01T10:04:56.479Z"
+    },
     {
       "jobId": "job_4z1743586e2e4e5l",
       "title": "How Rainbows Form",
