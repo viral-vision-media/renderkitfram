@@ -60,7 +60,11 @@ fi
 
 log "python engine dependencies"
 python3 -m pip install -q --upgrade pip >/dev/null 2>&1 || true
-python3 -m pip install -q -r "$BASE_DIR/repo/engines/renderkitfram_engine/requirements.txt" 2>&1 | tail -2
+# Newer base images mark the system Python "externally managed" (PEP 668) and refuse plain pip installs.
+# In a disposable sandbox that protection buys nothing, so it is overridden; images without the flag
+# (older pip) take the plain install.
+python3 -m pip install -q --break-system-packages -r "$BASE_DIR/repo/engines/renderkitfram_engine/requirements.txt" 2>&1 | tail -2 \
+  || python3 -m pip install -q -r "$BASE_DIR/repo/engines/renderkitfram_engine/requirements.txt" 2>&1 | tail -2
 
 log "chromium for playwright"
 PYTHONPATH="$BASE_DIR/repo/engines" python3 -m playwright install chromium 2>&1 | tail -2
