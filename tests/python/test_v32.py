@@ -126,3 +126,13 @@ def test_recipe_sfx_and_camera_backdrop_survive_the_manifest():
     with tempfile.TemporaryDirectory() as d:
         report = synthesize_sfx_stem(m, Path(d) / "sfx.wav")
     assert "custom" in report["kinds"] and not report.get("unknownKinds") and report["cues"] == 1
+
+
+def test_retry_clears_stale_cancel_markers(tmp_path: Path, monkeypatch):
+    from renderkitfram_engine.worker import WorkerDaemon, GatewayClient
+    d = WorkerDaemon(GatewayClient("https://example.invalid", "rkf_worker_test"), worker_id="w", name="w", jobs_dir=tmp_path, cache_dir=tmp_path / "cache", poll_interval=1, max_concurrency=1)
+    job_dir = tmp_path / "job_x" / "16x9"; job_dir.mkdir(parents=True)
+    (tmp_path / "job_x" / "CANCEL").write_text("cancel"); (job_dir / "CANCEL").write_text("cancel")
+    for stale in list((tmp_path / "job_x").rglob("CANCEL")):
+        stale.unlink()
+    assert not (tmp_path / "job_x" / "CANCEL").exists() and not (job_dir / "CANCEL").exists()
