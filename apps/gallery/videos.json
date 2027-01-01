@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:26:13.181Z",
+  "updatedAt": "2027-01-01T08:26:27.664Z",
   "videos": [
+    {
+      "jobId": "job_652x5v6d023e5j1x",
+      "title": "Sprint Retrospective",
+      "brief": "An agile explainer: a sprint journey map, a burndown bar race, and a card deck of ceremony meetings.",
+      "topic": "Sprint Retrospective",
+      "genre": "narrative",
+      "visualSystem": "paper",
+      "durationSeconds": 15,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:26:27.664Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_652x5v6d023e5j1x/landscape_1080p60__prj_652x5v6d023e5j1x_landscape_1080p60.mp4",
+          "sizeBytes": 3978642,
+          "sha256": "b77ec8ff36f85a6c15be5fd2700bcac07fccc5af0ac6e2942514cc81a6f54988",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_652x5v6d023e5j1x/landscape_1080p60__prj_652x5v6d023e5j1x_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_652x5v6d023e5j1x",
+      "galleryPublishedAt": "2027-01-01T08:26:27.664Z"
+    },
     {
       "jobId": "job_500n3170064b4p4i",
       "title": "City Sounds",
