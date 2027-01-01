@@ -1,5 +1,61 @@
 # Changelog — renderkitfram
 
+## 3.2.0 (2027-01-01)
+
+Creative release: **the picture layer stops being text-only**, the sound library grows four-fold, the score gets
+twelve new moods and Instabox becomes a self-managing production plane (deployed live from this workspace).
+
+### Added — visual layer (68 scene kinds, +8)
+- **Concept scenes** (`assets/runtime5.js`, `runtime6.js`): `icon_story` (a large pictogram draws itself stroke by
+  stroke and comes alive — 55 icons: building, construction crane, rocket with flames and smoke, turning gear,
+  blinking robot, network packets, clock hands, beating heart, DNA helix, turbine blades… — with orbiting secondary
+  icons), `icon_grid` (features pop in as pictograms with labels), `isotype_chart` (rows of icons where a fraction
+  light up — "8 of 10…" made visual, with counters), `bar_race` (animated bars with counting values), `journey_map`
+  (a route draws itself, a traveller follows it, milestones pop up), `blob_mascot` (a squash-and-stretch character
+  that blinks, looks around, waves and "talks" to the music; five moods), `kinetic_type_pro` (six motion-design type
+  modes: word_snap, letter_cascade, mask_reveal, tracking_zoom, wave_text, split_shift + outlined echo headline),
+  `card_deck_3d` (feature cards dealt from a stack in real 3D with self-drawing icons and a light pass).
+- The planner stages briefs **visually first**: every brief-only film opens on its subject as a living pictogram
+  (`iconFor()` maps 50+ topic words to icons — a film about builders opens on a building under construction), and
+  features, numbers, journeys and comparisons default to icon grids, isotypes, journey maps, 3D cards and motion
+  type; text-only scenes carry what pictures cannot. New kinds remix each other on long films.
+- New `visual` fields: `icon`, `secondaryIcons`, `items[{icon,label,text}]`, `milestones[{label,icon}]`, `rows`,
+  `series`, `cards`, `icons` (zod + pydantic). Side captions (`.cap-block.left/right`) for the wide layout.
+- `scripts/preview_frames.py`: renders preview frames of any scene kind in every aspect ratio for visual QA.
+
+### Added — sound
+- **244 SFX kinds** (+180, `audio/sfxextra.py` + `sfxextra2.py` + `sfxregistry.py`): UI/app (20), stingers &
+  idents (30: logo hits, genre stings, fanfares, level-up, coins, gong, rimshot, boing, slide whistle, sad trombone),
+  transitions & clocks (15), sub/bass (5), mechanical (20), sci-fi (17), nature & ambience beds (20), creatures (13),
+  foley (22), impacts (15), whooshes (8). Every kind is normalized to a common peak (beds sit 9 dB lower), verified
+  finite and bounded by a test. `list_sfx_kinds` gains a `group` filter; `list_audio_capabilities` lists groups.
+- The planner layers **event-accurate cues for all 68 scene kinds** (a pictogram that draws gets a pen scratch, a
+  card dealt a whoosh, a milestone a confirm, the type landing a sub boom…) plus topic-driven beds and stingers
+  (nature → birds, city → traffic, sport → crowd, space → energy hum, horror → dread rumble, money → coins…).
+- **12 new BGM moods** (20 total): synthwave_retro, funky_groove, acoustic_folk, jazz_cafe, afro_latin,
+  tropical_house, cinematic_noir, heroic_orchestral, future_bass, ambient_drone, dance_pop, sports_energy — with
+  **10 new drum styles** (22 total) and their bass vocabularies; `selectBgmMood` infers them from the brief.
+
+### Added — Instabox production plane
+- Key ring is **capacity-aware**: for provisioning, a workspace with free machine slots outranks a full one and a
+  sandbox already rendering waits its turn, so a big order spreads over every key's machines (`busyJobs` from the
+  worker table). New MCP tool `admin_sandbox_storage` (disk usage per sandbox + idle-safe purge).
+- **Batch fast path**: when a sandbox daemon heart-beated within 90 s, a queue message only renews the lease —
+  a 50-job batch no longer costs 4–6 Instabox API calls per job for a machine that is already running.
+- **Queue liveness** (`keepQueueAlive`): while any executor is alive, waiting jobs never expire (deadlines are
+  pushed 45 min ahead as they near); a job whose sandbox died is re-dispatched.
+- **Storage hygiene in the daemon**: a delivered job's directory is removed entirely (`done` 200 + no upload
+  errors); failed jobs drop all heavy media and keep reports; the chunk cache is trimmed to `RKF_CACHE_MAX_GB`
+  (4 GiB); a disk guard runs every 60 s and after every job — under pressure every non-running job directory goes,
+  oldest first; before a job the daemon refuses early with a retryable `STORAGE_ERROR` when < 2 GiB are free.
+  The gateway sweeps the closing job's sandbox directory as a second guarantee (`WorkerApi.sweep`) and every
+  running job marks its directory with `.running` so a purge never touches live work.
+- Concurrency defaults to one job per 4 vCPUs (`RKF_MAX_CONCURRENCY`).
+
+### Fixed
+- `wake`-then-poll could leave a job waiting forever when its sandbox died: re-dispatched now.
+- 4 SFX generator defects found by the new exhaustive check (an unbounded bounce loop, an array pan, formant peaks).
+
 ## 3.1.0 (2027-01-01)
 
 Reliability release: **one revoked Instabox key can no longer freeze the studio**, long films are cheaper to edit,

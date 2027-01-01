@@ -326,7 +326,7 @@ def test_sfx_design_library_synthesizes_every_kind_with_design_stage():
     from renderkitfram_engine.audio.sfxdesign import DESIGN_RANGES, all_kinds, catalogue, synthesize_designed
 
     kinds = all_kinds()
-    assert len(kinds) == 64
+    assert len(kinds) == 244  # v3.2: 64 → 244 kinds (UI, stinger, transition, mechanical, sci-fi, nature beds, creatures, foley, impacts, whooshes)
     for k in kinds:
         clip = synthesize_designed(k, 0.2, seed=3)
         assert clip.shape == (round(0.2 * SAMPLE_RATE), 2), k
@@ -334,7 +334,7 @@ def test_sfx_design_library_synthesizes_every_kind_with_design_stage():
     designed = synthesize_designed("whoosh", 0.5, 1, 0.2, {"pitchSemitones": 7, "reverse": True, "reverb": 0.6, "drive": 2, "keepDuration": True, "lowCutHz": 300})
     assert designed.shape == (round(0.5 * SAMPLE_RATE), 2) and np.isfinite(designed).all() and float(np.max(np.abs(designed))) <= 0.98 + 1e-6
     assert set(DESIGN_RANGES) == {"pitchSemitones", "brightnessDb", "drive", "reverse", "reverb", "intensity", "keepDuration", "lowCutHz", "tailSeconds"}
-    assert len(catalogue()) == 64 and all("description" in c for c in catalogue() if c["group"] == "designed")
+    assert len(catalogue()) == 244 and all("description" in c for c in catalogue() if c["group"] == "designed")
 
 
 def test_every_instrument_and_drum_voice_plays_cleanly():
@@ -433,7 +433,7 @@ def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
         "custom": {"speed": 1},
     }
     kinds = sorted(scene_docs())
-    assert len(kinds) == 60
+    assert len(kinds) == 68  # v3.2: +8 concept scenes
     frames_per = 6
     scenes = []
     for i, kind in enumerate(kinds):

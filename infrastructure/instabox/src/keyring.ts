@@ -21,8 +21,11 @@ export interface InstaboxKeySource {
   cardRequired?: boolean | null;
   tier?: string | null;
   limits?: InstaboxLimits | null;
+  maxMachines?: number | null;
   machineCount?: number;
   runningCount?: number;
+  /** Jobs this key's sandboxes are rendering right now (set by the gateway from its worker table). */
+  busyJobs?: number;
   lastCheckedAt?: string | null;
   lastUsedAt?: string | null;
   /** Sandbox ids that were provisioned through this key (an API key only reaches its own org's machines). */
@@ -148,6 +151,11 @@ export class InstaboxKeyRing {
       if (st === "unavailable") score -= 2;
       if (st === "error") score -= 3;
       if (st === "card_blocked") score += purpose === "create" ? -4 : 3; // existing machines of a card-blocked workspace work like any other key
+      // Capacity awareness: for provisioning, a workspace with free machine slots outranks a full one, so a
+      // big order spreads over every key's machines instead of piling onto the first healthy key.
+      const max = s.limits?.maxMachines ?? s.maxMachines;
+      if (purpose === "create" && max && s.machineCount != null) score += 3 * Math.max(0, Math.min(1, 1 - s.machineCount / max)) - (s.machineCount >= max ? 6 : 0);
+      if (s.busyJobs && s.busyJobs > 0 && purpose === "create") score -= 1.5 * Math.min(2, s.busyJobs); // a sandbox already rendering waits its turn
       return { eligible: true, score };
     };
     // For provisioning a card-blocked key goes last whatever its priority (it cannot create a sandbox, and
@@ -158,7 +166,8 @@ export class InstaboxKeyRing {
       .filter((s) => !exclude.has(s.keyId))
       .map((s) => ({ s, r: rank(s), g: group(s) }))
       .filter((x) => x.r.eligible)
-      .sort((a, b) => a.g - b.g || b.s.priority - a.s.priority || b.r.score - a.r.score || (this.lastUsed.get(a.s.keyId) || 0) - (this.lastUsed.get(b.s.keyId) || 0) || a.s.label.localeCompare(b.s.label))
+      // provisioning: health + free capacity decide first (the admin's priority breaks ties); other purposes: priority first
+      .sort((a, b) => a.g - b.g || (purpose === "create" ? b.r.score - a.r.score || b.s.priority - a.s.priority : b.s.priority - a.s.priority || b.r.score - a.r.score) || (this.lastUsed.get(a.s.keyId) || 0) - (this.lastUsed.get(b.s.keyId) || 0) || a.s.label.localeCompare(b.s.label))
       .map(({ s }) => ({ source: s, client: this.clientFor(s) }));
   }
 

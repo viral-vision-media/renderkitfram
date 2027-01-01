@@ -25,7 +25,7 @@ FONT_FILES = ("inter-latin-400-normal", "inter-latin-600-normal", "inter-latin-8
 # Optional raster assets (SVG illustrations, textures) that scenes may reference by name.
 ASSET_DIRS = (ASSETS / "images",)
 
-RUNTIME_FILES = ("runtime.js", "runtime3.js", "runtime4.js")
+RUNTIME_FILES = ("runtime.js", "runtime3.js", "runtime4.js", "runtime5.js", "runtime6.js")
 
 # Open-source libraries bundled by `vendor/build.mjs` (committed under assets/vendor, see LICENSES.md there).
 VENDOR_LIBS: dict[str, dict] = {
@@ -50,7 +50,8 @@ KIND_LIBS: dict[str, list[str]] = {
     "org_chart": ["d3"], "terrain_wire": ["noise"],
 }
 
-_DOC_RE = re.compile(r'(?:DOC|canvasKind|treeDiagram)\("(\w+)", "((?:[^"\\]|\\.)*)"(?:, "([^"]*)")?')
+# DOC(...) (runtime3/4/6) and concept(...) (runtime5) document a scene kind right where it is registered
+_DOC_RE = re.compile(r'(?:DOC|canvasKind|treeDiagram|concept)\("(\w+)", "((?:[^"\\]|\\.)*)"(?:, "([^"]*)")?')
 # kinds whose parameters are passed as variables in the runtime (documented here)
 EXTRA_DOCS: dict[str, str] = {"mind_map": "root,children,nodeSize,fontSize,strokeWidth,labels", "org_chart": "root,children,nodeSize,fontSize,strokeWidth,labels"}
 _CLASSIC_RE = re.compile(r'(\w+):\s*\["((?:[^"\\]|\\.)*)", "([^"]*)"')

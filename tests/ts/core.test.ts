@@ -131,9 +131,12 @@ describe("engine catalogue (generated from the Python engine)", () => {
   it("lists instruments, drums, SFX kinds with a design stage, voices and moods", () => {
     expect(cat.instruments.length).toBe(41);
     expect(cat.drums.length).toBe(36);
-    expect(SFX_KINDS.length).toBe(64);
+    expect(SFX_KINDS.length).toBeGreaterThanOrEqual(244); // 64 → v3.2 families (ui, stinger, mechanical, scifi, nature_bed, creature, foley, impact, whoosh …)
+    for (const g of ["ui", "stinger", "transition", "sub_bass", "mechanical", "scifi", "nature_bed", "creature", "foley", "impact", "whoosh"]) expect(cat.sfx.kinds.some((k: { group: string }) => k.group === g)).toBe(true);
+    expect(new Set(SFX_KINDS).size).toBe(SFX_KINDS.length); // no duplicates across families
     expect(Object.keys(cat.sfx.design)).toEqual(expect.arrayContaining(["pitchSemitones", "reverb", "drive", "reverse"]));
     expect(cat.voices.kokoro.length).toBe(54);
+    expect(BGM_MOODS.length).toBeGreaterThanOrEqual(20);
     expect(Object.keys(cat.moods)).toEqual([...BGM_MOODS]);
     expect(cat.manifestSchema.properties.scenes).toBeDefined();
   });

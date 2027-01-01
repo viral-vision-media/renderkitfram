@@ -52,7 +52,8 @@ export interface ChartSeries { name: string; values: number[]; color?: string; }
 export interface ChartSpec { kind: "bar" | "line" | "donut" | "area"; title?: string; categories: string[]; series: ChartSeries[]; valueSuffix?: string; yMax?: number; }
 
 export interface SceneVisual {
-  metrics?: SceneMetricItem[]; items?: string[]; steps?: string[]; milestones?: string[]; chart?: ChartSpec;
+  metrics?: SceneMetricItem[]; items?: Array<string | { icon?: string; label: string; text?: string }>; steps?: string[]; milestones?: Array<string | { icon?: string; label: string; text?: string }>; chart?: ChartSpec;
+  pictoRows?: Array<{ label: string; icon?: string; count?: number; filled?: number; value?: number; unit?: string }>; series?: Array<{ name?: string; values: number[] }>; cards?: Array<string | { icon?: string; label: string; text?: string }>; icons?: string[];
   attribution?: string; left?: Record<string, unknown>; right?: Record<string, unknown>;
   statLabel?: string; statValue?: number; statUnit?: string; statPrefix?: string;
   keywords?: string[]; ctaText?: string; particleCount?: number; shape?: string; accentColor?: string; image?: string; speed?: number;

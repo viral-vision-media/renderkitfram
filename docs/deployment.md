@@ -32,7 +32,7 @@ Migration `0005` creates the `instabox_keys` table of the key ring; apply it **b
 cd apps/gateway
 wrangler d1 migrations apply renderkitfram-db --remote     # adds instabox_keys
 wrangler deploy                                            # 3.1 code; secrets and vars stay as they are
-node scripts/verify-deployment.mjs (with RKF_ADMIN_TOKEN)  # 59 tools, key-ring summary in health_check
+node scripts/verify-deployment.mjs (with RKF_ADMIN_TOKEN)  # ≥60 tools, key-ring summary in health_check
 ```
 
 Nothing else is mandatory: `INSTABOX_KEY_ENC_SECRET` and `ADMIN_ORIGINS` are optional, existing keys keep
@@ -68,7 +68,7 @@ node scripts/acceptance.mjs --gateway <url> --token-file <agent key> --tests A,B
 ```
 
 `scripts/verify-deployment.mjs` checks, without printing secrets: `/`, `/health`, MCP `initialize` + `tools/list`
-(59 tools), rejection of unauthenticated calls, `health_check` (Instabox status incl. the key-ring summary, storage,
+(≥60 tools), rejection of unauthenticated calls, `health_check` (Instabox status incl. the key-ring summary, storage,
 workers), the v3 creative catalogue (`list_scene_kinds`, `list_instruments`, `list_sfx_kinds`, `list_voices`,
 `get_manifest_schema`, `get_queue_stats`, `instabox_list_endpoints`), error handling and the live release list.
 

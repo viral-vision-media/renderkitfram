@@ -11,7 +11,7 @@ export { RenderKitError };
 
 /** Minimal public health: no credentials, no internal topology. */
 function health(env: Env, executorMode: string): Response {
-  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.1.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.2.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 function gatewayBase(env: Env): string { return (env.BASE_URL || "https://renderkitfram-gateway.renderkitfram.workers.dev").replace(/\/+$/, ""); }
 
@@ -30,7 +30,7 @@ export default {
     try {
       if (path === "/" && request.method === "GET") {
         return securityHeaders(Response.json({
-          name: "renderkitfram", version: "3.1.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
+          name: "renderkitfram", version: "3.2.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
           mcp: { transport: "streamable-http", endpoint: `${gatewayBase(env)}/mcp`, auth: "Authorization: Bearer <rkf_agent_… key from admin_create_agent>" },
           health: "/health", files: "/files/{jobId}/{filename} (public downloads; large films streamed as one file from release parts, HTTP Range supported)", repository: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`, gallery: env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/",
           standards: { fps: 60, allowedFps: [24, 25, 30, 50, 60], sampleRate: 48000, pixelFormat: "yuv420p", codec: "h264" }
@@ -73,7 +73,12 @@ export default {
         if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
         // `manifest` is matched by the regex above but is not a worker action: never let it fall through to `done`
         if (action !== "events" && action !== "artifacts" && action !== "assemble" && action !== "done") return new Response(null, { status: 405 });
-        const res = action === "events" ? await services.workerApi.event(jobId, request) : action === "artifacts" ? await services.workerApi.artifact(jobId, request) : action === "assemble" ? await services.workerApi.assemble(jobId, request) : await services.workerApi.done(jobId, request);
+        if (action === "events") return securityHeaders(await services.workerApi.event(jobId, request));
+        if (action === "artifacts") return securityHeaders(await services.workerApi.artifact(jobId, request));
+        if (action === "assemble") return securityHeaders(await services.workerApi.assemble(jobId, request));
+        const res = await services.workerApi.done(jobId, request);
+        // the response carries the closing worker + status for the background sweep (no body parsing twice)
+        ctx.waitUntil(services.workerApi.sweep(jobId, res).catch(() => undefined));
         return securityHeaders(res);
       }
       return securityHeaders(Response.json({ error: { code: "NOT_FOUND", message: `No route for ${request.method} ${path}` } }, { status: 404 }));

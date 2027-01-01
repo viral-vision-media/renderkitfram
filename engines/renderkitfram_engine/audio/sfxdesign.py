@@ -1,4 +1,7 @@
-"""SFX design library — 30+ additional synthesized sound effects and a generic *design* stage so every cue
+"""SFX design library — 46 designed sound effects + the v3.2 families (UI, stingers, transitions, mechanical,
+sci-fi, nature beds, creatures, foley, impacts, whooshes: see sfxextra.py / sfxextra2.py) — and a generic *design* stage
+so every cue (even the classic ones) can be sculpted: pitch, brightness, drive, reverse, room reverb, stretch, intensity.
+Previously documented as: 30+ additional synthesized sound effects and a generic *design* stage so every cue
 (even the classic ones) can be sculpted: pitch, brightness, drive, reverse, room reverb, stretch, intensity.
 All procedural (no samples), deterministic per seed + design, stereo float32 at 48 kHz.
 
@@ -552,6 +555,16 @@ def synthesize_designed(kind: str, duration_s: float | None = None, seed: int = 
     return clip
 
 
+# ---- v3.2 families (UI, stingers, transitions, mechanical, sci-fi, nature beds, creatures, foley, impacts, whooshes)
+from .sfxregistry import DURATIONS as _EXTRA_DURATIONS, extra_generators as _extra_generators, group_of as _group_of, short_doc as _short_doc  # noqa: E402
+
+GENERATORS.update(_extra_generators())
+DEFAULT_DURATIONS.update({k: v for k, v in _EXTRA_DURATIONS.items() if k in GENERATORS})
+SHORT_DOC.update({k: _short_doc(k) for k in GENERATORS if k not in SHORT_DOC})
+EXTRA_KINDS: tuple[str, ...] = tuple(k for k in GENERATORS if k not in NEW_KINDS)
+CLASSIC_GROUPS = {"whoosh": "whoosh", "swipe": "whoosh", "transition_sweep": "whoosh", "riser": "transition", "riser_reverse": "transition", "impact": "impact", "cinematic_hit": "impact", "sub_drop": "sub_bass", "boom_soft": "impact", "reveal_chime": "ui", "success_chime": "ui", "sparkle": "stinger", "ui_click": "ui", "pop": "ui", "typewriter_key": "ui", "ambient_pad": "nature_bed", "heartbeat": "creature", "glitch": "scifi"}
+
+
 def resolve_any(kind: str) -> str | None:
     """Resolve a cue kind across the classic library, the aliases and the designed library (None when unknown)."""
     k = (kind or "").strip().lower().replace("-", "_").replace(" ", "_")
@@ -564,13 +577,17 @@ def resolve_any(kind: str) -> str | None:
 
 
 def all_kinds() -> list[str]:
-    return list(S.SFX_KINDS) + list(NEW_KINDS)
+    return list(S.SFX_KINDS) + list(NEW_KINDS) + list(EXTRA_KINDS)
+
+
+def groups() -> list[str]:
+    return sorted({_group_of(k) for k in GENERATORS} | set(CLASSIC_GROUPS.values()))
 
 
 def catalogue() -> list[dict]:
     out = []
     for k in S.SFX_KINDS:
-        out.append({"kind": k, "defaultSeconds": S.DEFAULT_DURATIONS.get(k, 0.5), "group": "classic"})
-    for k in NEW_KINDS:
-        out.append({"kind": k, "defaultSeconds": DEFAULT_DURATIONS.get(k, 0.5), "group": "designed", "description": SHORT_DOC.get(k, "")})
+        out.append({"kind": k, "defaultSeconds": S.DEFAULT_DURATIONS.get(k, 0.5), "group": CLASSIC_GROUPS.get(k, "classic")})
+    for k in list(NEW_KINDS) + list(EXTRA_KINDS):
+        out.append({"kind": k, "defaultSeconds": DEFAULT_DURATIONS.get(k, 0.5), "group": _group_of(k), "description": SHORT_DOC.get(k, "")})
     return out

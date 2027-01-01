@@ -16,9 +16,13 @@ const chartSpec = z.object({
   valueSuffix: z.string().max(10).optional(), yMax: z.number().positive().optional(),
 });
 /** Classic visual payloads are typed; every other key passes straight to the generative runtime (see list_scene_kinds). */
+const iconItem = z.object({ icon: z.string().max(40).optional(), label: z.string().max(80), text: z.string().max(160).optional() });
+const isoRow = z.object({ label: z.string().max(60), icon: z.string().max(40).optional(), count: z.number().int().min(1).max(40).optional(), filled: z.number().int().min(0).max(40).optional(), value: z.number().optional(), unit: z.string().max(12).optional() });
+const raceSeries = z.object({ name: z.string().max(40).default(""), values: z.array(z.number()).min(1).max(24).default([50]) });
 const sceneVisual = z.object({
-  metrics: z.array(metricItem).max(6).optional(), items: z.array(z.string().max(400)).max(24).optional(), steps: z.array(z.string().max(80)).max(5).optional(),
-  milestones: z.array(z.string().max(40)).max(5).optional(), chart: chartSpec.optional(), attribution: z.string().max(80).optional(),
+  metrics: z.array(metricItem).max(6).optional(), items: z.array(z.union([z.string().max(400), iconItem])).max(24).optional(), steps: z.array(z.string().max(80)).max(5).optional(),
+  milestones: z.array(z.union([z.string().max(40), iconItem])).max(6).optional(), chart: chartSpec.optional(), attribution: z.string().max(80).optional(),
+  pictoRows: z.array(isoRow).max(8).optional(), series: z.array(raceSeries).max(10).optional(), cards: z.array(z.union([z.string().max(80), iconItem])).max(8).optional(), icons: z.array(z.string().max(40)).max(24).optional(),
   left: z.object({ title: z.string().max(60).optional(), items: z.array(z.string().max(80)).max(5).optional() }).optional(),
   right: z.object({ title: z.string().max(60).optional(), items: z.array(z.string().max(80)).max(5).optional() }).optional(),
   statLabel: z.string().max(60).optional(), statValue: z.number().optional(), statUnit: z.string().max(12).optional(), statPrefix: z.string().max(4).optional(),

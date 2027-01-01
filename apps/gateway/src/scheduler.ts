@@ -134,6 +134,18 @@ export class Scheduler {
     const instaboxWanted = mode !== "external" && (await this.keys.configured());
     if (instaboxWanted) {
       try {
+        // Batch fast path: a sandbox whose daemon heart-beated within the last 90 s is alive and polling —
+        // the queue message only has to make sure that job can reach it. Without this, every message of a
+        // 50-job batch costs 4–6 Instabox API calls (machines, exec, exec, lease) for a machine that is
+        // already running, which is what trips Instabox rate limits on big orders.
+        const live = (await this.db.listWorkers(job.tenantId)).find((w) => w.kind === "instabox" && w.sandboxId && ["idle", "busy", "starting"].includes(w.state) && Date.now() - Date.parse(w.lastHeartbeatAt) < 90_000);
+        if (live && live.sandboxId) {
+          // keep the machine awake for the waiting job too (best effort); the daemon claims it when it polls
+          const c = await this.keys.clientForMachine(live.sandboxId).catch(() => null);
+          if (c) await c.putActivityLease(live.sandboxId, job.jobId, 900).catch(() => undefined);
+          await this.db.appendEvent(job.jobId, job.tenantId, null, "executor.instabox", "gateway", `Queued for running Instabox sandbox ${live.machineName || live.name} (worker ${live.workerId}).`);
+          return;
+        }
         const worker = await this.ensureInstaboxWorker(job);
         this.log(`queue: job ${job.jobId} → instabox worker ${worker?.workerId}`);
         return;
@@ -228,12 +240,12 @@ export class Scheduler {
     if (!(await pool.isBootstrapped(machine))) {
       await this.db.appendEvent(job.jobId, job.tenantId, null, "sandbox.bootstrap", "gateway", `Bootstrapping Instabox sandbox ${machine.name} (FFmpeg, Chromium, audio engines)…`);
       const script = await this.loadBootstrapScript();
-      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.1.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
+      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.2.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
       const result = await pool.waitBootstrap(machine, 9 * 60_000);
       if (!result.ok) throw new RenderKitError("SANDBOX_TIMEOUT", `Sandbox ${machine.name} bootstrap did not complete: ${result.log.slice(-300)}`, { retryable: true });
       await pool.snapshotIfMissing(machine, bootstrapTag).catch(() => null);
     }
-    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.1.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
+    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.2.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
     await this.db.updateWorkerState(workerId, "idle", 0);
     return (await this.db.getWorker(workerId)) ?? null;
   }
@@ -430,7 +442,43 @@ export class Scheduler {
       stats.workersOffline++;
     }
     await this.recoverPublishing();
+    await this.keepQueueAlive();
     return stats;
+  }
+
+  /** Queue liveness for long orders on small plans (a 50-video batch on the free tier's single sandbox):
+   *  (a) while any executor is alive, waiting jobs never expire — their deadline is pushed ahead as it nears;
+   *  (b) a job that took the batch fast path ("queued for a running sandbox") whose sandbox then died is
+   *      re-dispatched so it provisions (wakes / creates) a sandbox instead of waiting for its deadline. */
+  async keepQueueAlive(): Promise<{ extended: number; redispatched: number }> {
+    const now = Date.now();
+    const mode = executorMode(this.env, await this.db.getSetting("executor.mode"));
+    const workers = await this.db.listWorkers();
+    const instaboxAlive = mode !== "external" && workers.some((w) => w.kind === "instabox" && ["idle", "busy", "starting"].includes(w.state) && now - Date.parse(w.lastHeartbeatAt) < 180_000);
+    const externalAlive = mode !== "instabox" && workers.some((w) => w.kind === "external" && w.capabilities.includes("chromium") && now - Date.parse(w.lastHeartbeatAt) < 300_000);
+    const { results } = await this.db.db.prepare("SELECT job_id, tenant_id, queue_deadline_at, updated_at FROM jobs WHERE status = 'QUEUED'").all<{ job_id: string; tenant_id: string; queue_deadline_at: string | null; updated_at: string }>();
+    let extended = 0, redispatched = 0;
+    for (const row of results || []) {
+      const jobId = row.job_id;
+      const deadline = Date.parse(row.queue_deadline_at || "");
+      if (Number.isFinite(deadline)) {
+        const soon = deadline - now < 15 * 60_000;
+        if (soon && (instaboxAlive || externalAlive)) {
+          await this.db.db.prepare("UPDATE jobs SET queue_deadline_at = ? WHERE job_id = ? AND status = 'QUEUED'").bind(new Date(now + 45 * 60_000).toISOString(), jobId).run();
+          await this.db.appendEvent(jobId, row.tenant_id, null, "executor.waiting", "gateway", "All executors are busy with earlier jobs; queue deadline extended by 45 min (job stays queued).").catch(() => undefined);
+          extended++;
+          continue;
+        }
+      }
+      // orphaned by a dead sandbox: no live executor at all and untouched for 4 min → dispatch again
+      if (!instaboxAlive && !externalAlive && mode !== "external" && (await this.keys.configured()) && now - Date.parse(row.updated_at || "") > 4 * 60_000) {
+        await this.db.db.prepare("UPDATE jobs SET updated_at = ? WHERE job_id = ?").bind(iso(), jobId).run();
+        await this.env.JOB_QUEUE.send({ type: "job.requeue", jobId, tenantId: row.tenant_id, attempt: 1 }).catch(() => undefined);
+        await this.db.appendEvent(jobId, row.tenant_id, null, "executor.waiting", "gateway", "No live executor for a queued job (sandbox gone?); dispatching an Instabox sandbox again.").catch(() => undefined);
+        redispatched++;
+      }
+    }
+    return { extended, redispatched };
   }
 }
 

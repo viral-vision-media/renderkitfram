@@ -1,5 +1,9 @@
 {
   "bassStyles": {
+    "afro": [
+      "root_syncopated",
+      "root_eighths"
+    ],
     "boom_bap": [
       "root_syncopated",
       "walking",
@@ -13,9 +17,17 @@
       "sustained",
       "root_pulse"
     ],
+    "dance_pop": [
+      "root_eighths",
+      "octave_bounce"
+    ],
     "epic": [
       "root_eighths",
       "octave_bounce",
+      "sustained"
+    ],
+    "folk_kit": [
+      "root_pulse",
       "sustained"
     ],
     "four_on_floor": [
@@ -26,6 +38,15 @@
     "four_on_floor_soft": [
       "root_eighths",
       "sustained"
+    ],
+    "funk": [
+      "root_syncopated",
+      "walking",
+      "octave_bounce"
+    ],
+    "future_bass": [
+      "root_syncopated",
+      "octave_bounce"
     ],
     "half_time": [
       "root_syncopated",
@@ -38,6 +59,17 @@
       "root_syncopated",
       "root_eighths"
     ],
+    "noir": [
+      "walking",
+      "sustained"
+    ],
+    "none": [
+      "sustained"
+    ],
+    "retro_eight": [
+      "octave_bounce",
+      "root_eighths"
+    ],
     "rock": [
       "root_eighths",
       "octave_bounce"
@@ -47,12 +79,33 @@
       "sustained",
       "walking"
     ],
+    "stadium": [
+      "root_eighths",
+      "octave_bounce",
+      "sustained"
+    ],
     "trap": [
       "root_syncopated",
+      "octave_bounce"
+    ],
+    "tropical": [
+      "root_pulse",
       "octave_bounce"
     ]
   },
   "drumStyles": {
+    "afro": {
+      "gains": {
+        "bongo_hi": -12,
+        "cabasa": -15,
+        "conga_hi": -11,
+        "conga_mid": -11,
+        "djembe": -9,
+        "kick_soft": -8,
+        "shaker": -13
+      },
+      "pattern": "afro"
+    },
     "boom_bap": {
       "gains": {
         "hat_closed": -12,
@@ -80,6 +133,16 @@
       },
       "pattern": "cinematic"
     },
+    "dance_pop": {
+      "gains": {
+        "clap": -10,
+        "hat_closed": -12,
+        "hat_open": -16,
+        "kick": -6,
+        "shaker": -14
+      },
+      "pattern": "dancepop"
+    },
     "epic": {
       "gains": {
         "crash": -13,
@@ -90,6 +153,16 @@
         "timpani": -12
       },
       "pattern": "epic"
+    },
+    "folk_kit": {
+      "gains": {
+        "kick_soft": -9,
+        "shaker": -14,
+        "snare_soft": -13,
+        "stomp": -11,
+        "tambourine": -15
+      },
+      "pattern": "folk"
     },
     "four_on_floor": {
       "gains": {
@@ -109,6 +182,26 @@
         "snare_soft": -15
       },
       "pattern": "pop"
+    },
+    "funk": {
+      "gains": {
+        "conga_hi": -16,
+        "hat_closed": -11,
+        "hat_open": -16,
+        "kick": -7,
+        "snare": -9
+      },
+      "pattern": "funk"
+    },
+    "future_bass": {
+      "gains": {
+        "clap": -12,
+        "hat_closed": -13,
+        "hat_open": -16,
+        "kick_808": -5,
+        "snare": -8
+      },
+      "pattern": "futurebass"
     },
     "half_time": {
       "gains": {
@@ -140,6 +233,31 @@
       },
       "pattern": "latin"
     },
+    "noir": {
+      "gains": {
+        "hat_pedal": -20,
+        "kick_soft": -13,
+        "ride": -9,
+        "snare_soft": -12
+      },
+      "pattern": "noir"
+    },
+    "none": {
+      "gains": {
+        "shaker": -22
+      },
+      "pattern": "none"
+    },
+    "retro_eight": {
+      "gains": {
+        "hat_closed": -14,
+        "hat_open": -17,
+        "kick": -7,
+        "snare": -11,
+        "snare_soft": -20
+      },
+      "pattern": "retro"
+    },
     "rock": {
       "gains": {
         "crash": -15,
@@ -160,6 +278,17 @@
       },
       "pattern": "pop"
     },
+    "stadium": {
+      "gains": {
+        "clap": -10,
+        "crash": -13,
+        "hat_closed": -12,
+        "hat_open": -16,
+        "kick": -6,
+        "snare": -8
+      },
+      "pattern": "stadium"
+    },
     "trap": {
       "gains": {
         "hat_closed": -12,
@@ -169,6 +298,16 @@
         "snare": -8
       },
       "pattern": "trap"
+    },
+    "tropical": {
+      "gains": {
+        "clap": -11,
+        "hat_closed": -16,
+        "hat_open": -13,
+        "kick": -7,
+        "shaker": -14
+      },
+      "pattern": "tropical"
     }
   },
   "drums": [
@@ -2163,6 +2302,29 @@
             "default": null,
             "title": "Attribution"
           },
+          "cards": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cards"
+          },
           "chart": {
             "anyOf": [
               {
@@ -2186,6 +2348,21 @@
             "default": null,
             "title": "Ctatext"
           },
+          "icons": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Icons"
+          },
           "image": {
             "anyOf": [
               {
@@ -2202,7 +2379,15 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -2260,7 +2445,15 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -2283,6 +2476,22 @@
             "default": null,
             "title": "Particlecount"
           },
+          "pictoRows": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pictorows"
+          },
           "right": {
             "anyOf": [
               {
@@ -2295,6 +2504,22 @@
             ],
             "default": null,
             "title": "Right"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Series"
           },
           "shape": {
             "anyOf": [
@@ -2710,6 +2935,270 @@
     "type": "object"
   },
   "moods": {
+    "acoustic_folk": {
+      "bpm_range": [
+        90,
+        114
+      ],
+      "density": 0.55,
+      "drums": "folk_kit",
+      "humanize_ms": 16,
+      "instruments": {
+        "arp": [
+          "guitar_acoustic",
+          "harp"
+        ],
+        "bass": [
+          "bass_acoustic"
+        ],
+        "counter": [
+          "guitar_acoustic",
+          "harp"
+        ],
+        "keys": [
+          "harpsichord",
+          "grand_piano"
+        ],
+        "lead": [
+          "flute",
+          "solo_violin",
+          "pan_flute"
+        ],
+        "pad": [
+          "soft_pad"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -8,
+        "bass": -8,
+        "counter": -13,
+        "drums": -11,
+        "keys": -12,
+        "lead": -8,
+        "pad": -15,
+        "perc": -13,
+        "texture": -20
+      },
+      "modes": [
+        "major",
+        "dorian",
+        "mixolydian"
+      ],
+      "perc": [
+        "shaker",
+        "tambourine",
+        "stomp"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          3,
+          4,
+          5
+        ],
+        [
+          5,
+          3,
+          0,
+          4
+        ]
+      ],
+      "reverb_s": 1.8,
+      "sevenths": false,
+      "swing": 0.06
+    },
+    "afro_latin": {
+      "bpm_range": [
+        100,
+        120
+      ],
+      "density": 0.85,
+      "drums": "afro",
+      "humanize_ms": 9,
+      "instruments": {
+        "arp": [
+          "steel_drum",
+          "guitar_acoustic",
+          "pluck"
+        ],
+        "bass": [
+          "bass_electric"
+        ],
+        "counter": [
+          "marimba",
+          "xylophone"
+        ],
+        "keys": [
+          "marimba"
+        ],
+        "lead": [
+          "trumpet",
+          "steel_drum",
+          "flute"
+        ],
+        "pad": [
+          "soft_pad",
+          "organ"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -9,
+        "bass": -8,
+        "counter": -13,
+        "drums": -9,
+        "keys": -9,
+        "lead": -8,
+        "pad": -15,
+        "perc": -12,
+        "texture": -24
+      },
+      "modes": [
+        "mixolydian",
+        "dorian",
+        "major"
+      ],
+      "perc": [
+        "conga_hi",
+        "conga_mid",
+        "bongo_hi",
+        "djembe",
+        "cabasa",
+        "guiro"
+      ],
+      "progressions": [
+        [
+          0,
+          3,
+          4,
+          3
+        ],
+        [
+          0,
+          0,
+          5,
+          4
+        ],
+        [
+          0,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          3
+        ]
+      ],
+      "reverb_s": 1.5,
+      "sevenths": false,
+      "swing": 0.08
+    },
+    "ambient_drone": {
+      "bpm_range": [
+        60,
+        78
+      ],
+      "density": 0.3,
+      "drums": "none",
+      "humanize_ms": 20,
+      "instruments": {
+        "arp": [
+          "glass_harp",
+          "celesta"
+        ],
+        "bass": [
+          "warm_sine_keys"
+        ],
+        "counter": [
+          "harp"
+        ],
+        "keys": [
+          "music_box",
+          "warm_sine_keys"
+        ],
+        "lead": [
+          "glass_harp",
+          "choir_aah"
+        ],
+        "pad": [
+          "drone",
+          "analog_pad",
+          "choir_aah"
+        ],
+        "texture": [
+          "air_texture",
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -13,
+        "bass": -11,
+        "counter": -16,
+        "drums": -30,
+        "keys": -14,
+        "lead": -12,
+        "pad": -7,
+        "perc": -22,
+        "texture": -16
+      },
+      "modes": [
+        "lydian",
+        "major",
+        "dorian"
+      ],
+      "perc": [
+        "shaker"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          1,
+          4
+        ],
+        [
+          0,
+          3,
+          4,
+          3
+        ],
+        [
+          0,
+          5,
+          1,
+          4
+        ],
+        [
+          0,
+          4,
+          0,
+          3
+        ]
+      ],
+      "reverb_s": 4.5,
+      "sevenths": true,
+      "swing": 0.0
+    },
     "cinematic_ambient": {
       "bpm_range": [
         70,
@@ -2798,6 +3287,93 @@
       "sevenths": true,
       "swing": 0.0
     },
+    "cinematic_noir": {
+      "bpm_range": [
+        68,
+        90
+      ],
+      "density": 0.4,
+      "drums": "noir",
+      "humanize_ms": 18,
+      "instruments": {
+        "arp": [
+          "pizzicato",
+          "harp"
+        ],
+        "bass": [
+          "cello",
+          "bass_acoustic"
+        ],
+        "counter": [
+          "solo_violin",
+          "cello"
+        ],
+        "keys": [
+          "grand_piano"
+        ],
+        "lead": [
+          "solo_violin",
+          "clarinet",
+          "french_horn"
+        ],
+        "pad": [
+          "string_ensemble",
+          "drone"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -15,
+        "bass": -8,
+        "counter": -13,
+        "drums": -14,
+        "keys": -10,
+        "lead": -9,
+        "pad": -9,
+        "perc": -17,
+        "texture": -18
+      },
+      "modes": [
+        "harmonic_minor",
+        "phrygian",
+        "minor"
+      ],
+      "perc": [
+        "rimshot",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          1,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          1,
+          0
+        ],
+        [
+          0,
+          1,
+          4,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          5
+        ]
+      ],
+      "reverb_s": 3.8,
+      "sevenths": true,
+      "swing": 0.3
+    },
     "corporate_clean": {
       "bpm_range": [
         100,
@@ -2883,6 +3459,97 @@
       ],
       "reverb_s": 1.9,
       "sevenths": true,
+      "swing": 0.0
+    },
+    "dance_pop": {
+      "bpm_range": [
+        118,
+        128
+      ],
+      "density": 0.8,
+      "drums": "dance_pop",
+      "humanize_ms": 4,
+      "instruments": {
+        "arp": [
+          "pluck",
+          "marimba",
+          "arp_synth"
+        ],
+        "bass": [
+          "synth_bass",
+          "bass_electric"
+        ],
+        "counter": [
+          "pluck",
+          "bell"
+        ],
+        "keys": [
+          "synth_keys",
+          "electric_piano"
+        ],
+        "lead": [
+          "saw_lead",
+          "square_lead",
+          "electric_piano"
+        ],
+        "pad": [
+          "soft_pad",
+          "strings_synth"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -7,
+        "counter": -14,
+        "drums": -7,
+        "keys": -11,
+        "lead": -7,
+        "pad": -11,
+        "perc": -12,
+        "texture": -22
+      },
+      "modes": [
+        "major",
+        "mixolydian",
+        "minor"
+      ],
+      "perc": [
+        "clap",
+        "snap",
+        "shaker"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          4,
+          0,
+          3
+        ]
+      ],
+      "pump": true,
+      "reverb_s": 1.4,
+      "sevenths": false,
       "swing": 0.0
     },
     "dark_tension": {
@@ -3150,6 +3817,360 @@
       "sevenths": false,
       "swing": 0.0
     },
+    "funky_groove": {
+      "bpm_range": [
+        100,
+        118
+      ],
+      "density": 0.8,
+      "drums": "funk",
+      "humanize_ms": 10,
+      "instruments": {
+        "arp": [
+          "guitar_electric",
+          "pluck"
+        ],
+        "bass": [
+          "bass_electric"
+        ],
+        "counter": [
+          "marimba",
+          "electric_piano"
+        ],
+        "keys": [
+          "electric_piano",
+          "harpsichord"
+        ],
+        "lead": [
+          "brass_section",
+          "trumpet",
+          "vibraphone"
+        ],
+        "pad": [
+          "soft_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -12,
+        "bass": -7,
+        "counter": -13,
+        "drums": -8,
+        "keys": -8,
+        "lead": -9,
+        "pad": -15,
+        "perc": -13,
+        "texture": -24
+      },
+      "modes": [
+        "dorian",
+        "mixolydian"
+      ],
+      "perc": [
+        "conga_hi",
+        "bongo_hi",
+        "cabasa"
+      ],
+      "progressions": [
+        [
+          0,
+          0,
+          3,
+          4
+        ],
+        [
+          0,
+          3,
+          0,
+          5
+        ],
+        [
+          0,
+          0,
+          5,
+          3
+        ],
+        [
+          3,
+          0,
+          0,
+          4
+        ]
+      ],
+      "reverb_s": 1.3,
+      "sevenths": true,
+      "swing": 0.1
+    },
+    "future_bass": {
+      "bpm_range": [
+        136,
+        152
+      ],
+      "density": 0.75,
+      "drums": "future_bass",
+      "humanize_ms": 5,
+      "instruments": {
+        "arp": [
+          "bell",
+          "arp_synth",
+          "pluck"
+        ],
+        "bass": [
+          "synth_bass"
+        ],
+        "counter": [
+          "glass_harp",
+          "music_box"
+        ],
+        "keys": [
+          "synth_keys",
+          "electric_piano"
+        ],
+        "lead": [
+          "saw_lead",
+          "square_lead",
+          "bell"
+        ],
+        "pad": [
+          "strings_synth",
+          "analog_pad",
+          "choir_aah"
+        ],
+        "texture": [
+          "shimmer",
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -6,
+        "counter": -14,
+        "drums": -7,
+        "keys": -12,
+        "lead": -7,
+        "pad": -8,
+        "perc": -13,
+        "texture": -21
+      },
+      "modes": [
+        "major",
+        "lydian",
+        "minor"
+      ],
+      "perc": [
+        "snap",
+        "clap"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          4,
+          1,
+          4
+        ]
+      ],
+      "pump": true,
+      "reverb_s": 2.0,
+      "sevenths": true,
+      "swing": 0.0
+    },
+    "heroic_orchestral": {
+      "bpm_range": [
+        104,
+        126
+      ],
+      "density": 0.72,
+      "drums": "epic",
+      "humanize_ms": 6,
+      "instruments": {
+        "arp": [
+          "harp",
+          "pizzicato"
+        ],
+        "bass": [
+          "cello",
+          "synth_bass"
+        ],
+        "counter": [
+          "solo_violin",
+          "french_horn"
+        ],
+        "keys": [
+          "grand_piano"
+        ],
+        "lead": [
+          "brass_section",
+          "french_horn",
+          "trumpet"
+        ],
+        "pad": [
+          "string_ensemble",
+          "choir_aah"
+        ],
+        "texture": [
+          "shimmer",
+          "drone"
+        ]
+      },
+      "mix": {
+        "arp": -11,
+        "bass": -7,
+        "counter": -11,
+        "drums": -8,
+        "keys": -12,
+        "lead": -7,
+        "pad": -8,
+        "perc": -10,
+        "texture": -19
+      },
+      "modes": [
+        "major",
+        "lydian",
+        "mixolydian"
+      ],
+      "perc": [
+        "timpani",
+        "taiko",
+        "crash",
+        "tambourine"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          5,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          3,
+          4,
+          0
+        ]
+      ],
+      "reverb_s": 2.8,
+      "sevenths": false,
+      "swing": 0.0
+    },
+    "jazz_cafe": {
+      "bpm_range": [
+        98,
+        134
+      ],
+      "density": 0.5,
+      "drums": "jazz_brushes",
+      "humanize_ms": 20,
+      "instruments": {
+        "arp": [
+          "vibraphone",
+          "harp"
+        ],
+        "bass": [
+          "bass_acoustic"
+        ],
+        "counter": [
+          "electric_piano",
+          "harp"
+        ],
+        "keys": [
+          "electric_piano",
+          "grand_piano"
+        ],
+        "lead": [
+          "clarinet",
+          "flute",
+          "vibraphone"
+        ],
+        "pad": [
+          "soft_pad"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -13,
+        "bass": -7,
+        "counter": -14,
+        "drums": -10,
+        "keys": -7,
+        "lead": -8,
+        "pad": -16,
+        "perc": -16,
+        "texture": -22
+      },
+      "modes": [
+        "dorian",
+        "major",
+        "mixolydian"
+      ],
+      "perc": [
+        "snap",
+        "rimshot",
+        "shaker"
+      ],
+      "progressions": [
+        [
+          1,
+          4,
+          0,
+          5
+        ],
+        [
+          0,
+          3,
+          1,
+          4
+        ],
+        [
+          3,
+          0,
+          1,
+          4
+        ],
+        [
+          0,
+          5,
+          1,
+          4
+        ]
+      ],
+      "reverb_s": 1.6,
+      "sevenths": true,
+      "swing": 0.55
+    },
     "lofi_study": {
       "bpm_range": [
         68,
@@ -3327,6 +4348,273 @@
       "reverb_s": 1.5,
       "sevenths": false,
       "swing": 0.12
+    },
+    "sports_energy": {
+      "bpm_range": [
+        120,
+        142
+      ],
+      "density": 0.85,
+      "drums": "stadium",
+      "humanize_ms": 4,
+      "instruments": {
+        "arp": [
+          "arp_synth",
+          "pluck"
+        ],
+        "bass": [
+          "synth_bass",
+          "bass_electric"
+        ],
+        "counter": [
+          "trumpet",
+          "pluck"
+        ],
+        "keys": [
+          "synth_keys",
+          "grand_piano"
+        ],
+        "lead": [
+          "brass_section",
+          "saw_lead",
+          "trumpet"
+        ],
+        "pad": [
+          "string_ensemble",
+          "strings_synth"
+        ],
+        "texture": [
+          "drone",
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -9,
+        "bass": -7,
+        "counter": -12,
+        "drums": -6,
+        "keys": -12,
+        "lead": -7,
+        "pad": -9,
+        "perc": -10,
+        "texture": -20
+      },
+      "modes": [
+        "minor",
+        "mixolydian",
+        "phrygian"
+      ],
+      "perc": [
+        "taiko",
+        "stomp",
+        "crash",
+        "clap"
+      ],
+      "progressions": [
+        [
+          0,
+          0,
+          5,
+          6
+        ],
+        [
+          0,
+          5,
+          6,
+          5
+        ],
+        [
+          0,
+          3,
+          0,
+          5
+        ],
+        [
+          0,
+          6,
+          5,
+          3
+        ]
+      ],
+      "reverb_s": 1.8,
+      "sevenths": false,
+      "swing": 0.0
+    },
+    "synthwave_retro": {
+      "bpm_range": [
+        92,
+        112
+      ],
+      "density": 0.72,
+      "drums": "retro_eight",
+      "humanize_ms": 6,
+      "instruments": {
+        "arp": [
+          "arp_synth",
+          "pluck"
+        ],
+        "bass": [
+          "synth_bass"
+        ],
+        "counter": [
+          "music_box",
+          "bell"
+        ],
+        "keys": [
+          "synth_keys",
+          "warm_sine_keys"
+        ],
+        "lead": [
+          "saw_lead",
+          "square_lead"
+        ],
+        "pad": [
+          "analog_pad",
+          "strings_synth"
+        ],
+        "texture": [
+          "shimmer",
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -7,
+        "counter": -15,
+        "drums": -9,
+        "keys": -12,
+        "lead": -8,
+        "pad": -9,
+        "perc": -16,
+        "texture": -22
+      },
+      "modes": [
+        "minor",
+        "dorian"
+      ],
+      "perc": [
+        "shaker",
+        "cowbell"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          6,
+          5
+        ],
+        [
+          0,
+          3,
+          5,
+          6
+        ],
+        [
+          0,
+          6,
+          5,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ]
+      ],
+      "pump": true,
+      "retro": true,
+      "reverb_s": 2.2,
+      "sevenths": false,
+      "swing": 0.0
+    },
+    "tropical_house": {
+      "bpm_range": [
+        108,
+        124
+      ],
+      "density": 0.68,
+      "drums": "tropical",
+      "humanize_ms": 7,
+      "instruments": {
+        "arp": [
+          "steel_drum",
+          "pluck"
+        ],
+        "bass": [
+          "synth_bass"
+        ],
+        "counter": [
+          "marimba",
+          "pluck"
+        ],
+        "keys": [
+          "marimba",
+          "synth_keys"
+        ],
+        "lead": [
+          "steel_drum",
+          "flute",
+          "square_lead"
+        ],
+        "pad": [
+          "soft_pad",
+          "strings_synth"
+        ],
+        "texture": [
+          "shimmer",
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -9,
+        "bass": -7,
+        "counter": -14,
+        "drums": -8,
+        "keys": -11,
+        "lead": -9,
+        "pad": -10,
+        "perc": -15,
+        "texture": -22
+      },
+      "modes": [
+        "major",
+        "lydian"
+      ],
+      "perc": [
+        "shaker",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          3,
+          5,
+          4
+        ],
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          5,
+          1,
+          4
+        ]
+      ],
+      "pump": true,
+      "reverb_s": 1.7,
+      "sevenths": true,
+      "swing": 0.0
     },
     "warm_inspirational": {
       "bpm_range": [
@@ -4211,6 +5499,120 @@
       ]
     },
     {
+      "description": "A large pictogram (icon) draws itself stroke by stroke, then comes alive (rocket flames, blinking windows, network packets, clock hands, pulsing heart…), with the title and body beside it. 55+ icons: building, construction, rocket, gear, robot, brain, network, chip, cloud, server, growth, money, cart, truck, plane, satellite, planet, telescope, dna, flask, heart, shield, lock, bulb, target, trophy, fire, plant, sun, drop, recycle, clock, calendar, megaphone, globe, pin, mountain, home, turbine, battery, users, bell, mail, music, camera, gamepad, wrench, star, key, wifi, chat, phone, laptop.",
+      "kind": "icon_story",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.icon",
+        "visual.secondaryIcons",
+        "visual.iconSize",
+        "visual.lw"
+      ]
+    },
+    {
+      "description": "A grid of pictograms (icon + label) that pop in one by one with a bounce, connected by a faint lattice — 'what we cover' / features / categories.",
+      "kind": "icon_grid",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.items[{icon",
+        "label}] or strings",
+        "visual.columns",
+        "visual.icons"
+      ]
+    },
+    {
+      "description": "Pictograph (isotype) chart: rows of repeated icons where a number of them light up — '8 of 10 people…' made visual. Counts animate in with a counter.",
+      "kind": "isotype_chart",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.pictoRows[{label",
+        "icon",
+        "count",
+        "filled",
+        "value",
+        "unit}]",
+        "visual.icon",
+        "visual.perRow"
+      ]
+    },
+    {
+      "description": "Animated horizontal bar chart whose values change over the scene (a simplified bar race): bars grow, shrink and swap ranks, values count.",
+      "kind": "bar_race",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.series[{name",
+        "values}]",
+        "visual.unit",
+        "visual.colorMode"
+      ]
+    },
+    {
+      "description": "A winding route draws itself across the frame while a traveller dot moves along it; milestones pop up with labels as it passes — a journey / roadmap / pipeline.",
+      "kind": "journey_map",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.milestones[]",
+        "visual.milestones[{label",
+        "icon}]",
+        "visual.style(curvy|straight|steps)"
+      ]
+    },
+    {
+      "description": "A friendly procedural character (a soft blob with eyes, brows and arms) that bounces with squash & stretch, blinks, looks around, waves and 'talks' to the music — mood: happy, excited, thinking, sleepy, curious. Speaks the caption copy.",
+      "kind": "blob_mascot",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.mood",
+        "visual.color",
+        "visual.size",
+        "visual.blink"
+      ]
+    },
+    {
+      "description": "Motion-design typography with six modes: word_snap (words fly in from all sides and snap into place with overshoot), letter_cascade (letters drop and stack), mask_reveal (words rise out of clip masks), tracking_zoom (wide letter-spacing collapses while the title zooms — cinematic), wave_text (a travelling wave runs through the words), split_shift (words slide in alternately with skew). Optional outlined echo headline behind.",
+      "kind": "kinetic_type_pro",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.mode",
+        "visual.text",
+        "visual.accentWords",
+        "visual.fontSize",
+        "visual.outline",
+        "visual.waveAmp",
+        "visual.align"
+      ]
+    },
+    {
+      "description": "Feature cards dealt from a stack in real 3D (perspective + rotateY), each carrying a self-drawing pictogram, a number and a label; after landing a light pass tilts them one after another.",
+      "kind": "card_deck_3d",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.items[{icon",
+        "label",
+        "text}] or strings",
+        "visual.icons"
+      ]
+    },
+    {
       "description": "Vendor libraries available to scenes and customJs via ctx.lib(name)",
       "kind": "@libs",
       "libs": {
@@ -4296,92 +5698,92 @@
     "kinds": [
       {
         "defaultSeconds": 0.8,
-        "group": "classic",
+        "group": "impact",
         "kind": "impact"
       },
       {
         "defaultSeconds": 1.6,
-        "group": "classic",
+        "group": "impact",
         "kind": "cinematic_hit"
       },
       {
         "defaultSeconds": 0.9,
-        "group": "classic",
+        "group": "sub_bass",
         "kind": "sub_drop"
       },
       {
         "defaultSeconds": 0.5,
-        "group": "classic",
+        "group": "whoosh",
         "kind": "whoosh"
       },
       {
         "defaultSeconds": 0.35,
-        "group": "classic",
+        "group": "whoosh",
         "kind": "swipe"
       },
       {
         "defaultSeconds": 1.0,
-        "group": "classic",
+        "group": "transition",
         "kind": "riser"
       },
       {
         "defaultSeconds": 0.6,
-        "group": "classic",
+        "group": "whoosh",
         "kind": "transition_sweep"
       },
       {
         "defaultSeconds": 0.9,
-        "group": "classic",
+        "group": "ui",
         "kind": "reveal_chime"
       },
       {
         "defaultSeconds": 1.1,
-        "group": "classic",
+        "group": "ui",
         "kind": "success_chime"
       },
       {
         "defaultSeconds": 0.9,
-        "group": "classic",
+        "group": "stinger",
         "kind": "sparkle"
       },
       {
         "defaultSeconds": 0.12,
-        "group": "classic",
+        "group": "ui",
         "kind": "ui_click"
       },
       {
         "defaultSeconds": 0.18,
-        "group": "classic",
+        "group": "ui",
         "kind": "pop"
       },
       {
         "defaultSeconds": 0.09,
-        "group": "classic",
+        "group": "ui",
         "kind": "typewriter_key"
       },
       {
         "defaultSeconds": 3.0,
-        "group": "classic",
+        "group": "nature_bed",
         "kind": "ambient_pad"
       },
       {
         "defaultSeconds": 0.7,
-        "group": "classic",
+        "group": "creature",
         "kind": "heartbeat"
       },
       {
         "defaultSeconds": 0.5,
-        "group": "classic",
+        "group": "scifi",
         "kind": "glitch"
       },
       {
         "defaultSeconds": 1.0,
-        "group": "classic",
+        "group": "transition",
         "kind": "riser_reverse"
       },
       {
         "defaultSeconds": 1.0,
-        "group": "classic",
+        "group": "impact",
         "kind": "boom_soft"
       },
       {
@@ -4659,6 +6061,1086 @@
         "description": "Very low rumble",
         "group": "designed",
         "kind": "deep_rumble"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "A puff of air (balloon exhale)",
+        "group": "whoosh",
+        "kind": "air_push"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Alien call: a formant-shaped growl-chirp",
+        "group": "scifi",
+        "kind": "alien_call"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Anvil strike with a long ring",
+        "group": "mechanical",
+        "kind": "anvil"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "description": "Applause: dense random claps that swell and fade",
+        "group": "nature_bed",
+        "kind": "applause"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Bowstring releasing an arrow (twang + hiss)",
+        "group": "foley",
+        "kind": "arrow_release"
+      },
+      {
+        "defaultSeconds": 1.3,
+        "description": "A ball bouncing and settling",
+        "group": "foley",
+        "kind": "ball_bounce"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Balloon popping",
+        "group": "foley",
+        "kind": "balloon_pop"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Single dog bark (two short formant bursts)",
+        "group": "creature",
+        "kind": "bark"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Weapon charging: a rising whine with an accelerating tremolo",
+        "group": "scifi",
+        "kind": "beam_charge"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Plasma bolt: zap + descending tone",
+        "group": "scifi",
+        "kind": "beam_fire"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Bee buzzing around (doppler wobble)",
+        "group": "creature",
+        "kind": "bee_buzz"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Heavy body fall (thud + cloth)",
+        "group": "impact",
+        "kind": "body_fall"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "A book closing: thud + paper slap",
+        "group": "foley",
+        "kind": "book_close"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Bottle cap popping off",
+        "group": "foley",
+        "kind": "bottle_open"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Can opening: click, crack, fizz",
+        "group": "foley",
+        "kind": "can_open"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "A car passing by: tire noise with a doppler-like drop",
+        "group": "mechanical",
+        "kind": "car_pass"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "A deck of cards being shuffled (rapid flicks)",
+        "group": "foley",
+        "kind": "card_shuffle"
+      },
+      {
+        "defaultSeconds": 2.5,
+        "description": "Water dripping in a cave with echoes",
+        "group": "nature_bed",
+        "kind": "cave_drip"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Chainsaw buzz",
+        "group": "mechanical",
+        "kind": "chainsaw"
+      },
+      {
+        "defaultSeconds": 0.25,
+        "description": "A bright bird chirp (two quick rising notes)",
+        "group": "creature",
+        "kind": "chirp"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "City traffic bed",
+        "group": "nature_bed",
+        "kind": "city_bed"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Fabric swoosh (cape / curtain)",
+        "group": "whoosh",
+        "kind": "cloth_swoosh"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "A big crash (glass + metal + debris)",
+        "group": "impact",
+        "kind": "crash_big"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "A small crash (a few objects falling)",
+        "group": "impact",
+        "kind": "crash_small"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Murmuring crowd bed",
+        "group": "nature_bed",
+        "kind": "crowd_bed"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "description": "A crowd bursts into cheering (broadband swell + whistles)",
+        "group": "nature_bed",
+        "kind": "crowd_cheer"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "A crowd gasps (an inhale swell, then silence)",
+        "group": "nature_bed",
+        "kind": "crowd_gasp"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "A cup set down on a table",
+        "group": "foley",
+        "kind": "cup_set"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Debris settling (rubble ticks, slowing down)",
+        "group": "impact",
+        "kind": "debris"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "Dice rolling on a table (clicks that decelerate)",
+        "group": "foley",
+        "kind": "dice_roll"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Electric drill: motor whine + fast chatter",
+        "group": "mechanical",
+        "kind": "drill"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Robot servo moves with beeps",
+        "group": "scifi",
+        "kind": "droid_servo"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Bright elevator ding",
+        "group": "mechanical",
+        "kind": "elevator_ding"
+      },
+      {
+        "defaultSeconds": 2.5,
+        "description": "Arc-reactor hum with a slow throb",
+        "group": "scifi",
+        "kind": "energy_hum"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Engine revving up and falling back",
+        "group": "mechanical",
+        "kind": "engine_rev"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Engine cranking, catching, revving and settling",
+        "group": "mechanical",
+        "kind": "engine_start"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Crackling fire bed",
+        "group": "nature_bed",
+        "kind": "fire_bed"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Energy shield hum with a warble",
+        "group": "scifi",
+        "kind": "force_field"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Forest ambience: chirps over a soft leaf bed",
+        "group": "nature_bed",
+        "kind": "forest_birds"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Frog croak (a pulsing low buzz)",
+        "group": "creature",
+        "kind": "frog_ribbit"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Clockwork gears: regular clicks with a low groan",
+        "group": "mechanical",
+        "kind": "gears_turning"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Random Geiger clicks",
+        "group": "scifi",
+        "kind": "geiger_click"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Two glasses clinking",
+        "group": "foley",
+        "kind": "glass_clink"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Harsh digital glitch burst",
+        "group": "scifi",
+        "kind": "glitch_burst"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Low growl (dog / creature)",
+        "group": "creature",
+        "kind": "growl"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Hammer strike with a small bounce",
+        "group": "mechanical",
+        "kind": "hammer_hit"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Helicopter blades thumping with a turbine whine",
+        "group": "mechanical",
+        "kind": "helicopter"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Car horn: two quick honks",
+        "group": "mechanical",
+        "kind": "horn_honk"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Wolf howl: a rising then falling glide with vibrato",
+        "group": "creature",
+        "kind": "howl"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Hydraulic piston: hiss, groan, clunk",
+        "group": "mechanical",
+        "kind": "hydraulic"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Hyperspace streak: accelerating tone + airy rush",
+        "group": "scifi",
+        "kind": "hyperspace"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Dull impact on dirt / mud",
+        "group": "impact",
+        "kind": "impact_dirt"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Impact with a long echo tail (canyon / hall)",
+        "group": "impact",
+        "kind": "impact_echo"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Light glass tap / small break",
+        "group": "impact",
+        "kind": "impact_glass"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Hard, dry impact",
+        "group": "impact",
+        "kind": "impact_hard"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Impact on metal (ring)",
+        "group": "impact",
+        "kind": "impact_metal"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Soft padded impact",
+        "group": "impact",
+        "kind": "impact_soft"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Impact on wood",
+        "group": "impact",
+        "kind": "impact_wood"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "A flying insect (harmonic-rich, drifting)",
+        "group": "nature_bed",
+        "kind": "insect_buzz"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "A jet flying past",
+        "group": "mechanical",
+        "kind": "jet_pass"
+      },
+      {
+        "defaultSeconds": 0.2,
+        "description": "A bolt snapping shut",
+        "group": "mechanical",
+        "kind": "latch_clack"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Leaves rustling",
+        "group": "nature_bed",
+        "kind": "leaves_rustle"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Liquid being poured (glugs + splash bed)",
+        "group": "foley",
+        "kind": "liquid_pour"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "A match striking (scratch + flare)",
+        "group": "foley",
+        "kind": "match_strike"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Cat meow (a formant glide 'm-ia-oo')",
+        "group": "creature",
+        "kind": "meow"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Night crickets chirping",
+        "group": "nature_bed",
+        "kind": "night_crickets"
+      },
+      {
+        "defaultSeconds": 5.0,
+        "description": "Ocean waves washing in",
+        "group": "nature_bed",
+        "kind": "ocean_waves"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Office room tone with keyboard clicks",
+        "group": "nature_bed",
+        "kind": "office_bed"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "Owl hoot (two soft round notes)",
+        "group": "creature",
+        "kind": "owl_hoot"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "A page turning (one soft swish)",
+        "group": "foley",
+        "kind": "page_turn"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Paper rustling",
+        "group": "foley",
+        "kind": "paper_rustle"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "An object flying past (doppler tone + air)",
+        "group": "whoosh",
+        "kind": "pass_by"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Pen scratching on paper",
+        "group": "foley",
+        "kind": "pen_scratch"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Air-brake / pneumatic hiss",
+        "group": "mechanical",
+        "kind": "pneumatic_hiss"
+      },
+      {
+        "defaultSeconds": 1.5,
+        "description": "Cat purr (a low pulsing rumble)",
+        "group": "creature",
+        "kind": "purr"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Radio static with tuning whistles",
+        "group": "scifi",
+        "kind": "radio_static"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Steady rain with audible drops",
+        "group": "nature_bed",
+        "kind": "rain_bed"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Bubbling stream",
+        "group": "nature_bed",
+        "kind": "river_stream"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Monster / lion roar (formant-shaped saw with a rough growl)",
+        "group": "creature",
+        "kind": "roar"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "description": "Rocket launch: ignition crack, roaring build, long rumble",
+        "group": "mechanical",
+        "kind": "rocket_launch"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Nearly silent room tone (continuity under quiet cuts)",
+        "group": "nature_bed",
+        "kind": "room_tone"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Hand saw cutting wood (rasping strokes)",
+        "group": "mechanical",
+        "kind": "saw"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Scanner sweep blips (alternating two pitches)",
+        "group": "scifi",
+        "kind": "scanner_beep"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Scissor snips",
+        "group": "foley",
+        "kind": "scissors"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Eagle / hawk screech",
+        "group": "creature",
+        "kind": "screech"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Light glass shatter (a tumbler)",
+        "group": "impact",
+        "kind": "shatter_soft"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "An impact on an energy shield (metallic wobble)",
+        "group": "scifi",
+        "kind": "shield_hit"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Food sizzling in a pan",
+        "group": "foley",
+        "kind": "sizzle"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Snake hiss",
+        "group": "creature",
+        "kind": "snake_hiss"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "A crunching step in snow",
+        "group": "nature_bed",
+        "kind": "snow_crunch"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Single sonar ping with two echoes",
+        "group": "scifi",
+        "kind": "sonar_ping"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Wet splat",
+        "group": "impact",
+        "kind": "splat"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Aerosol spray burst",
+        "group": "foley",
+        "kind": "spray"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Short steam blast",
+        "group": "mechanical",
+        "kind": "steam_burst"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Swords clashing (metal ring + scrape)",
+        "group": "foley",
+        "kind": "sword_clash"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "A sword sliding out of its scabbard (metallic scrape)",
+        "group": "foley",
+        "kind": "sword_draw"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Teleport: chirp up, twinkle, chirp down",
+        "group": "scifi",
+        "kind": "teleport"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "description": "Far-away thunder: a soft low rumble",
+        "group": "nature_bed",
+        "kind": "thunder_distant"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Tire screech",
+        "group": "mechanical",
+        "kind": "tires_screech"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Pulsing suction beam",
+        "group": "scifi",
+        "kind": "tractor_beam"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Two-tone train / ship horn",
+        "group": "mechanical",
+        "kind": "train_horn"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Warp-in: a rising tone and rush of air",
+        "group": "scifi",
+        "kind": "warp_in"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Warp-out (warp-in reversed)",
+        "group": "scifi",
+        "kind": "warp_out"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Whip crack (a sharp snap + tail)",
+        "group": "foley",
+        "kind": "whip_crack"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Breathy air push",
+        "group": "whoosh",
+        "kind": "whoosh_air"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Fast, snappy whoosh",
+        "group": "whoosh",
+        "kind": "whoosh_fast"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Long sweeping whoosh (slow-mo pass)",
+        "group": "whoosh",
+        "kind": "whoosh_long"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Whoosh that swells in and cuts (reversed whoosh)",
+        "group": "whoosh",
+        "kind": "whoosh_reverse"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Gentle, airy whoosh",
+        "group": "whoosh",
+        "kind": "whoosh_soft"
+      },
+      {
+        "defaultSeconds": 4.0,
+        "description": "Wind with slow gusts",
+        "group": "nature_bed",
+        "kind": "wind_bed"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Bird wings flapping (soft air beats)",
+        "group": "creature",
+        "kind": "wing_flap"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Wood cracking and breaking",
+        "group": "impact",
+        "kind": "wood_break"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Zipper pulled (fast teeth)",
+        "group": "foley",
+        "kind": "zipper"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Old bell alarm: a fast metallic ring",
+        "group": "transition",
+        "kind": "alarm_clock"
+      },
+      {
+        "defaultSeconds": 1.1,
+        "description": "Triumphant little arpeggio + sparkle (achievement unlocked)",
+        "group": "ui",
+        "kind": "badge_unlock"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "EDM bass drop: a pitched-down saw with a sub thump",
+        "group": "sub_bass",
+        "kind": "bass_drop"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "Cartoon spring boing (fast pitch wobble decaying)",
+        "group": "stinger",
+        "kind": "boing"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Brass hit: bright, wide, short",
+        "group": "stinger",
+        "kind": "brass_hit"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Vowel-formant 'aah' cluster (a choir stab)",
+        "group": "stinger",
+        "kind": "choir_hit"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Synth pad chord swell (soft, warm)",
+        "group": "stinger",
+        "kind": "chord_swell"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Ticking that accelerates into an urgent race (time pressure)",
+        "group": "transition",
+        "kind": "clock_accel"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Classic arcade coin (B5 then E6, square waves)",
+        "group": "stinger",
+        "kind": "coin"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Coin landing on a table: ring, bounce, settle",
+        "group": "stinger",
+        "kind": "coin_drop"
+      },
+      {
+        "defaultSeconds": 0.12,
+        "description": "Single countdown beep (880 Hz, short)",
+        "group": "transition",
+        "kind": "countdown_beep"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Long final beep (1320 Hz)",
+        "group": "transition",
+        "kind": "countdown_end"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Gentle falling air + tone (a soft section ending)",
+        "group": "transition",
+        "kind": "downlifter_soft"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Snare drum roll, crescendo",
+        "group": "stinger",
+        "kind": "drum_roll"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "description": "Long low rumble with an irregular shake (earthquake / avalanche)",
+        "group": "sub_bass",
+        "kind": "earth_quake"
+      },
+      {
+        "defaultSeconds": 1.3,
+        "description": "Triumphant brass fanfare (four notes + sustained fifth)",
+        "group": "stinger",
+        "kind": "fanfare_short"
+      },
+      {
+        "defaultSeconds": 3.5,
+        "description": "Gong strike: inharmonic partials, long shimmering decay, slow beating",
+        "group": "stinger",
+        "kind": "gong"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Upward harp glissando",
+        "group": "stinger",
+        "kind": "harp_gliss"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Rising arpeggio ident landing on a bright sustained chord",
+        "group": "stinger",
+        "kind": "ident_rise"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Coin shower + happy chime",
+        "group": "stinger",
+        "kind": "jackpot"
+      },
+      {
+        "defaultSeconds": 0.08,
+        "description": "Deeper mechanical keyboard press (thock + clack)",
+        "group": "ui",
+        "kind": "key_press"
+      },
+      {
+        "defaultSeconds": 0.7,
+        "description": "Rapid ascending coin-like arpeggio (level up)",
+        "group": "stinger",
+        "kind": "level_up"
+      },
+      {
+        "defaultSeconds": 0.6,
+        "description": "Soft periodic tick (a spinner)",
+        "group": "ui",
+        "kind": "loading_tick"
+      },
+      {
+        "defaultSeconds": 2.2,
+        "description": "Big warm logo hit: sub + chord bloom + airy tail (brand ident)",
+        "group": "stinger",
+        "kind": "logo_hit"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Soft logo: warm major chord swell with shimmer",
+        "group": "stinger",
+        "kind": "logo_soft"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Soft slide-down of clicks (a panel folding away)",
+        "group": "ui",
+        "kind": "menu_close"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Soft slide-up of clicks (a panel unfolding)",
+        "group": "ui",
+        "kind": "menu_open"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Morse code beeps (600 Hz) spelling R-K-F",
+        "group": "transition",
+        "kind": "morse_beep"
+      },
+      {
+        "defaultSeconds": 0.06,
+        "description": "Muted plastic mouse click",
+        "group": "ui",
+        "kind": "mouse_click"
+      },
+      {
+        "defaultSeconds": 1.8,
+        "description": "Single low piano note (hammer + strings) — a dramatic beat",
+        "group": "stinger",
+        "kind": "piano_hit"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Plucked chord (guitar / ukulele strum, Karplus-Strong)",
+        "group": "stinger",
+        "kind": "pluck_chord"
+      },
+      {
+        "defaultSeconds": 1.1,
+        "description": "Loading-bar finish: quick ticks then a bright chord",
+        "group": "ui",
+        "kind": "progress_complete"
+      },
+      {
+        "defaultSeconds": 0.8,
+        "description": "Single glassy ding (message received)",
+        "group": "ui",
+        "kind": "receive_ding"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Reverse cymbal swell that cuts off at the end",
+        "group": "transition",
+        "kind": "reverse_cymbal"
+      },
+      {
+        "defaultSeconds": 1.5,
+        "description": "A piano note played backwards (the attack lands at the very end)",
+        "group": "transition",
+        "kind": "reverse_piano"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Ba-dum-tss (rim + rim + cymbal)",
+        "group": "stinger",
+        "kind": "rimshot_comedy"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Noise riser with a rising flutter",
+        "group": "transition",
+        "kind": "riser_noise"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Orchestral riser: string swell + timpani roll",
+        "group": "transition",
+        "kind": "riser_orchestral"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Tonal riser: detuned saws rising an octave through an opening filter",
+        "group": "transition",
+        "kind": "riser_tonal"
+      },
+      {
+        "defaultSeconds": 3.0,
+        "description": "Sustained low rumble bed (tension)",
+        "group": "sub_bass",
+        "kind": "rumble_low"
+      },
+      {
+        "defaultSeconds": 1.9,
+        "description": "Descending 'wah wah wah waaah' (comedy fail)",
+        "group": "stinger",
+        "kind": "sad_trombone"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Very soft wheel ticks, slowing down",
+        "group": "ui",
+        "kind": "scroll_tick"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Message sent: a quick upward puff of air + pop",
+        "group": "ui",
+        "kind": "send_whoosh"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "Cartoon slide whistle glide (design `reverse` flips the direction)",
+        "group": "stinger",
+        "kind": "slide_whistle"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Ratchet-like micro ticks of a slider being dragged",
+        "group": "ui",
+        "kind": "slider_tick"
+      },
+      {
+        "defaultSeconds": 1.0,
+        "description": "Cartoon 'wah-wah' muted-trumpet sting",
+        "group": "stinger",
+        "kind": "sting_comedy"
+      },
+      {
+        "defaultSeconds": 1.8,
+        "description": "Single low piano-like stab with a long decaying overtone series (a drama beat)",
+        "group": "stinger",
+        "kind": "sting_dramatic"
+      },
+      {
+        "defaultSeconds": 1.8,
+        "description": "Dissonant high string stab with a metallic scrape (horror hit)",
+        "group": "stinger",
+        "kind": "sting_horror"
+      },
+      {
+        "defaultSeconds": 1.8,
+        "description": "Warm major-seventh swell with a harp-like sparkle",
+        "group": "stinger",
+        "kind": "sting_romantic"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Very short orchestral stab (section punctuation)",
+        "group": "stinger",
+        "kind": "sting_short"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Low string cluster that swells and hangs (dread)",
+        "group": "stinger",
+        "kind": "sting_suspense"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "Deep sub boom with a long tail (trailer impact)",
+        "group": "sub_bass",
+        "kind": "sub_boom"
+      },
+      {
+        "defaultSeconds": 0.5,
+        "description": "Short punchy sub hit",
+        "group": "sub_bass",
+        "kind": "sub_impact"
+      },
+      {
+        "defaultSeconds": 2.0,
+        "description": "String-section crescendo (filtered saws, rising cut-off)",
+        "group": "transition",
+        "kind": "swell_strings"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Gentle swipe of a finger across glass",
+        "group": "ui",
+        "kind": "swipe_soft"
+      },
+      {
+        "defaultSeconds": 1.2,
+        "description": "Time rewinding: a swelling suction that snaps at the end",
+        "group": "transition",
+        "kind": "time_reverse"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Accelerating timpani roll crescendo",
+        "group": "stinger",
+        "kind": "timpani_roll"
+      },
+      {
+        "defaultSeconds": 0.9,
+        "description": "Friendly three-note toast (C6 E6 G6, bell-like)",
+        "group": "ui",
+        "kind": "toast_chime"
+      },
+      {
+        "defaultSeconds": 0.16,
+        "description": "Physical flip switch: clack + tiny spring resonance",
+        "group": "ui",
+        "kind": "toggle_switch"
+      },
+      {
+        "defaultSeconds": 1.4,
+        "description": "Mystery chime + shimmer (a chest opening)",
+        "group": "stinger",
+        "kind": "treasure"
+      },
+      {
+        "defaultSeconds": 0.4,
+        "description": "Two-note rising confirm (tick + warm blip)",
+        "group": "ui",
+        "kind": "ui_confirm"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Descending 'gone' blip with a tiny suck of air",
+        "group": "ui",
+        "kind": "ui_delete"
+      },
+      {
+        "defaultSeconds": 0.45,
+        "description": "Low double buzz: not allowed",
+        "group": "ui",
+        "kind": "ui_deny"
+      },
+      {
+        "defaultSeconds": 0.08,
+        "description": "Tiny airy tick when a pointer glides over something",
+        "group": "ui",
+        "kind": "ui_hover"
+      },
+      {
+        "defaultSeconds": 0.3,
+        "description": "Heavy clunk + click (a lock engaging)",
+        "group": "ui",
+        "kind": "ui_lock"
+      },
+      {
+        "defaultSeconds": 0.35,
+        "description": "Click then a light rising blip (released)",
+        "group": "ui",
+        "kind": "ui_unlock"
+      },
+      {
+        "defaultSeconds": 1.6,
+        "description": "Game victory theme: melody over brass + timpani",
+        "group": "stinger",
+        "kind": "victory_fanfare"
       }
     ]
   },

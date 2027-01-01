@@ -111,6 +111,7 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | `admin_add_instabox_key` | admin | `{ key, label?, priority? }`. **Validated live before it is stored** (`GET /v1/me`, org and usage): a revoked/invalid key is refused with Instabox's own message and nothing is stored; a card-blocked key is stored as `card_blocked` with a warning. Duplicates → `409`. |
 | `admin_update_instabox_key` | admin | `{ keyId, label?, priority?, enabled? }`. |
 | `admin_remove_instabox_key` | admin | `{ keyId }` deletes a stored key (the `env` key cannot be removed this way). |
+| `admin_sandbox_storage` | admin | Disk usage of every Instabox sandbox (free bytes, jobs and cache bytes); `purge: true` removes finished-job leftovers and trims the cache on sandboxes that are idle (a directory with a `.running` marker is never touched).
 | `admin_check_instabox_keys` | admin | Re-validates every key now (instead of the 10-minute status TTL) — the call to make after adding a card or a payment method. |
 | `get_usage` | `workers:read` | Control-plane usage (jobs by status, frames rendered, release bytes); admins additionally get live Instabox usage and limits per key. |
 
