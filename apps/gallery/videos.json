@@ -1,7 +1,44 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:49:15.688Z",
+  "updatedAt": "2027-01-01T09:56:03.127Z",
   "videos": [
+    {
+      "jobId": "job_564c0w6w0q28085v",
+      "title": "The Night Train",
+      "brief": "A neon mood piece about a late train through a rainy city.",
+      "topic": "The Night Train",
+      "genre": "explainer",
+      "visualSystem": "neon",
+      "durationSeconds": 53,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:56:03.127Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_564c0w6w0q28085v/portrait_1080p60__prj_564c0w6w0q28085v_portrait_1080p60.mp4",
+          "sizeBytes": 21795104,
+          "sha256": "a58cba221d4cdf39867b8334bf7c4da311dd5cd9a93a8354dfef0f00731b6d0a",
+          "qcScore": 100
+        },
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_564c0w6w0q28085v/landscape_1080p60__prj_564c0w6w0q28085v_landscape_1080p60.mp4",
+          "sizeBytes": 24050669,
+          "sha256": "7d30b1fba1b29761cefb7434eaea2c6e55dc940df3b99c252b022bf088c3e1d5",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_564c0w6w0q28085v/portrait_1080p60__prj_564c0w6w0q28085v_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_564c0w6w0q28085v",
+      "galleryPublishedAt": "2027-01-01T09:56:03.127Z"
+    },
     {
       "jobId": "job_622c254u6n001m0u",
       "title": "Five-Minute Power",
