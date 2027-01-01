@@ -88,3 +88,11 @@ def test_worker_storage_hygiene_purges_scrubs_and_guards(tmp_path: Path):
     report = d.disk_guard(force=True)
     assert not (jobs / "j2").exists() and (jobs / "job_busy" / "big.mp4").exists()
     assert report["removedJobs"] == 1 and report["freeBytes"] == 1 << 20
+
+
+def test_voice_ids_map_onto_real_kokoro_and_espeak_voices():
+    from renderkitfram_engine.audio import narration as N
+
+    assert N._kokoro_voice("am_bear") == "am_adam" and N._kokoro_voice("bf_lily") == "bf_lily" and N._kokoro_voice(None) == "af_heart"
+    assert N._kokoro_voice("zf_xilu") == "af_heart" and N._kokoro_voice("bm_george") == "bm_george"
+    assert N._ESPEAK_VOICE_RE.match("en-us") and N._ESPEAK_VOICE_RE.match("mb-en1") and not N._ESPEAK_VOICE_RE.match("am_bear")

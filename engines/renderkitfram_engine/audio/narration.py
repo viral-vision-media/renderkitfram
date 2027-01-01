@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -213,6 +214,7 @@ def _lang_code(language: str, voice: str | None = None) -> str:
 def _synthesize_kokoro(text: str, voice: str, speed: float, language: str, out_wav: Path) -> list[tuple[float, float, str]] | None:
     """Neural narration with Kokoro-82M. Returns word/segment timings when the engine reports them."""
     model, voices, _ = _kokoro_model_files()
+    voice = _kokoro_voice(voice)  # unknown ids make the engine raise "voice not found"; map onto a real one
     if _has_module("kokoro_onnx") and model.exists() and voices.exists():
         engine = _kokoro_engine()
         try:
@@ -243,7 +245,10 @@ def _synthesize_kokoro(text: str, voice: str, speed: float, language: str, out_w
     key = f"torch-{lang}"
     pipeline = _PIPE_CACHE.get(key) or KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M", model_id="v1.0")
     _PIPE_CACHE[key] = pipeline
-    chunks = [np.asarray(a, dtype=np.float32) for _, _, a in pipeline(text, voice=voice or "af_heart", speed=float(np.clip(speed, 0.6, 1.5)))]
+    # Kokoro only knows its own voice ids (af_heart, am_adam, …); an unknown id raises "voice not found",
+    # which would leave the whole film without narration. Gender/style is kept, the closest known voice is used.
+    voice = _kokoro_voice(voice)
+    chunks = [np.asarray(a, dtype=np.float32) for _, _, a in pipeline(text, voice=voice, speed=float(np.clip(speed, 0.6, 1.5)))]
     if not chunks:
         raise RuntimeError("Kokoro returned no audio")
     raw = out_wav.with_suffix(".24k.wav")
@@ -259,7 +264,9 @@ def _synthesize_espeak(text: str, voice: str, speed: float, language: str, out_w
         raise RuntimeError("espeak-ng not installed")
     lang = (language or "en").lower()
     variant = "en-us" if lang.startswith("en") and "gb" not in lang else lang
-    voice_arg = voice if voice and voice not in ("af_heart", "af_bella", "am_adam", "bf_emma", "am_michael") else variant
+    # espeak-ng wants its own voice names (en-us, mb-en1…); a Kokoro-style id (am_bear) is not one and made
+    # every segment fail. Only espeak-shaped names pass through, everything else speaks the language variant.
+    voice_arg = voice if voice and _ESPEAK_VOICE_RE.match(voice) else variant
     wpm = int(round(175 * float(np.clip(speed, 0.6, 1.5))))
     raw = out_wav.with_suffix(".raw.wav")
     _run([binary, "-v", voice_arg, "-s", str(wpm), "-p", "55", "-w", str(raw), text])
@@ -279,6 +286,27 @@ def _synthesize_piper(text: str, voice: str, speed: float, language: str, out_wa
                    input=text.encode("utf-8"), check=True, timeout=180, capture_output=True)
     _to_48k_stereo(raw, out_wav)
     raw.unlink(missing_ok=True)
+
+
+_ESPEAK_VOICE_RE = re.compile(r"^(mb-[a-z0-9]+|[a-z]{2,3}(-[a-z0-9]+){0,3}\+m?)$")
+_KOKORO_VOICES = {"af_heart", "af_alloy", "af_aoede", "af_bella", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky",
+                  "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck", "am_santa",
+                  "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis"}
+
+
+def _kokoro_voice(voice: str | None) -> str:
+    """Map any requested voice onto a Kokoro voice id: exact ids pass, British (b*) ids become the American voice of
+    the same gender, any other code becomes af_heart. Deterministic (no set iteration)."""
+    if not voice:
+        return "af_heart"
+    if voice in _KOKORO_VOICES:
+        return voice
+    head = voice.split("_", 1)[0].lower()
+    if head == "am":  # an American male id Kokoro does not know (am_bear, am_frost…)
+        return "am_adam"
+    if head in ("bf", "bm"):
+        return "af_heart" if head == "bf" else "am_adam"
+    return "af_heart"
 
 
 _SYNTH = {"kokoro": _synthesize_kokoro, "espeak": _synthesize_espeak, "espeak-ng": _synthesize_espeak, "piper": _synthesize_piper}
