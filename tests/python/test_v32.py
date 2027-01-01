@@ -179,3 +179,14 @@ def test_every_v33_backdrop_renders_a_frame_without_js_errors(backdrop, tmp_path
             assert not errors, (backdrop, f, errors[:2])
             assert page.screenshot(type="jpeg", quality=60)  # paints without throwing
         browser.close()
+
+
+def test_engine_fingerprint_digests_every_runtime_file():
+    import inspect
+
+    from renderkitfram_engine import manifest as M
+
+    src = inspect.getsource(M.engine_fingerprint)
+    for rel in ("runtime.js", "runtime3.js", "runtime4.js", "runtime5.js", "runtime6.js", "runtime7.js", "runtime.css"):
+        assert f'"{rel}"' in src or f"assets/{rel}" in src, rel  # a new runtime file must join the digest
+    assert len(M.engine_fingerprint()) == 24

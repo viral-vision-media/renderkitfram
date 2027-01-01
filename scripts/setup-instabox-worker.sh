@@ -30,7 +30,7 @@ mkdir -p "$BASE_DIR/jobs" "$BASE_DIR/cache" "$BASE_DIR/models"
 
 # A re-bootstrap (new engine version) fetches the new checkout below; the daemon of the previous checkout must
 # not survive it (the gateway starts a fresh one afterwards).
-pkill -f 'renderkitfram_engine.cli worker' >/dev/null 2>&1 || true
+pkill -f renderkitfram_engine >/dev/null 2>&1 || true  # the daemon AND orphaned render children (multiprocessing workers don't carry the cli pattern)
 
 log "system packages: ffmpeg espeak-ng fonts + audio engines"
 # defined unconditionally: a re-run on an image that already has the tools would otherwise expand an unset
