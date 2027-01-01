@@ -86,7 +86,7 @@
   };
   BGX.paper_cut = (f, sc, lp, motion) => {
     const ctx = C.ctx, w = C.bg.width, h = C.bg.height, t = f / FPS;
-    C.bgFill(); const tones = [PAL.surface || PAL.background, mix(PAL.background, PAL.primary, 0.10), mix(PAL.background, PAL.secondary, 0.14), mix(PAL.background, PAL.primary, 0.22), mix(PAL.background, PAL.accent, 0.18)];
+    C.bgFill(); const base = C.sceneBg(); /* the scene's own background: a light scene gets light paper, never dark bands */ const tones = [base, mix(base, PAL.primary, 0.10), mix(base, PAL.secondary, 0.14), mix(base, PAL.primary, 0.22), mix(base, PAL.accent, 0.18)];
     tones.forEach((c, i) => {
       const base = h * (0.45 + i * 0.13), amp = h * (0.03 + 0.012 * i), ph = i * 1.7 + sc.index * 0.9;
       ctx.fillStyle = rgba(c, 1); ctx.beginPath(); ctx.moveTo(0, base);
@@ -103,11 +103,11 @@
   };
   BGX.starfield = (f, sc, lp, motion) => {
     const ctx = C.ctx, w = C.bg.width, h = C.bg.height, t = f / FPS, cx = w / 2, cy = h / 2, sp = 0.05 + 0.12 * sc.energy;
-    C.bgFill(mix(PAL.background, "#000000", 0.35)); const pts = C.particlesFor(sc, 240);
+    C.bgFill(mix(C.sceneBg(), "#000000", 0.35)); const pts = C.particlesFor(sc, 170);
     pts.forEach((p, i) => {
       let z = ((p.z * 0.9 + 0.1 - t * sp * motion * (0.4 + 0.6 * p.s / 4)) % 3.1); if (z < 0) z += 3.1;
       const k = 1 / Math.max(0.08, z), x = cx + (p.x - 0.5) * w * k * 0.5, y = cy + (p.y - 0.5) * h * k * 0.5;
-      const a = clamp(1 - z / 3.1) * (0.4 + 0.6 * p.v / 0.05), l = (2 + 6 * sc.energy) * (k - 1);
+      const a = clamp(1 - z / 3.1) * (0.4 + 0.6 * p.v / 0.05) * 0.55, l = (0.6 + 1.6 * sc.energy * (0.4 + 0.6 * (STYLE.motionIntensity ?? 0.7))) * (k - 1); // calm: a backdrop, never the subject
       ctx.strokeStyle = rgba(i % 6 === 0 ? PAL.accent : PAL.text, a * 0.8); ctx.lineWidth = 0.6 + 1.2 * (k - 0.3);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx + (x - cx) * (1 - l * 0.02), cy + (y - cy) * (1 - l * 0.02)); ctx.stroke();
     });
@@ -409,7 +409,10 @@
       const mask = anim === "mask" ? `display:inline-block;overflow:hidden;vertical-align:bottom;padding:0.06em 0.02em;margin:0 -0.02em` : "display:inline-block";
       return `<div class="td-line ${mar}" style="${style};margin:${gap * 0.5}em 0"><span style="${mask}">${plain}</span></div>`;
     }).join("");
-    return `<div class="stack td-stage" style="align-items:${align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start"};text-align:${align};width:100%;transform:translate3d(0,${((0.5 - lp) * U * 0.6).toFixed(2)}px,0)">${html}</div>`;
+    // legibility: a soft scrim behind the type (dark on dark scenes, light on light scenes) whatever the backdrop
+    const scrim = LIGHT || inkPair(v.bg).ink === "#101418" ? "rgba(255,255,255,0.55)" : SCRIM + "0.5)";
+    const ax = align === "center" ? "50%" : align === "right" ? "72%" : "28%";
+    return `<div class="stack td-stage" style="align-items:${align === "center" ? "center" : align === "right" ? "flex-end" : "flex-start"};text-align:${align};width:100%;padding:${u(4)} 0;transform:translate3d(0,${((0.5 - lp) * U * 0.6).toFixed(2)}px,0)">${v.scrim === false ? "" : `<div aria-hidden="true" style="position:absolute;inset:-10% -6%;background:radial-gradient(ellipse at ${ax} 50%, ${scrim} 0%, transparent 62%);pointer-events:none"></div>`}<div style="position:relative;display:flex;flex-direction:column;min-width:0">${html}</div></div>`;
   });
-  DOC("type_director", "Directed typography made on the fly: up to 14 lines, each its own text, size, weight, colour slot, tracking, font, position offset, rotation, start time (at) and motion — rise, drop, slide_l, slide_r, snap, zoom, spin, stamp, mask, expand, drift, marquee, pulse, cascade (letters), split, wave (letters), flip (3D letters); loops wave/pulse/shimmer; outline, 3D extrude, shadow, beat sync.", "title,visual.lines[{text,size,at,anim,loop,color,accent,weight,tracking,font,dx,dy,rotate,outline,extrude,shadow,caps,italic,wrap,maxCh,opacity,beat}],visual.gap,visual.align,visual.base");
+  DOC("type_director", "Directed typography made on the fly: up to 14 lines, each its own text, size, weight, colour slot, tracking, font, position offset, rotation, start time (at) and motion — rise, drop, slide_l, slide_r, snap, zoom, spin, stamp, mask, expand, drift, marquee, pulse, cascade (letters), split, wave (letters), flip (3D letters); loops wave/pulse/shimmer; outline, 3D extrude, shadow, beat sync.", "title,visual.lines[{text,size,at,anim,loop,color,accent,weight,tracking,font,dx,dy,rotate,outline,extrude,shadow,caps,italic,wrap,maxCh,opacity,beat}],visual.gap,visual.align,visual.base,visual.scrim");
 })();

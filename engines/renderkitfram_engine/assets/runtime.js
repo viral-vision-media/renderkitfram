@@ -90,6 +90,7 @@
 
   // ================================================================ BACKGROUNDS
   let SCENE_BG = null; // per-scene flat background colour (scene.visual.bg) over the film palette
+  const sceneBg = () => SCENE_BG || PAL.background; // the background the current scene paints (visual.bg override or palette)
   function bgFill(color) { ctx.fillStyle = color || SCENE_BG || PAL.background; ctx.fillRect(0, 0, bg.width, bg.height); }
   let AUDIO_PULSE = 0;
   function glow(x, y, r, color, a) { const react = Number(STYLE.audioReactivity) || 0; if (react > 0 && AUDIO.has) a *= 1 + react * (0.7 * AUDIO_PULSE + 0.5 * audioLevel(Math.round(window.__RKF_FRAME__ || 0))); const g = ctx.createRadialGradient(x * BG_SCALE, y * BG_SCALE, 0, x * BG_SCALE, y * BG_SCALE, r * BG_SCALE); g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, bg.width, bg.height); }
@@ -517,7 +518,7 @@
     const customs = M.scenes.filter((s) => s.customCss || s.customJs || s.customHtml);
     for (const s of customs) { if (s.customCss) { const st = document.createElement("style"); st.textContent = s.customCss; document.head.appendChild(st); } if (s.customJs) { let fn = null, err = null; try { fn = compileCustomJs(String(s.customJs)); } catch (e) { err = e; } if (typeof fn !== "function") { window.__RKF_ERRORS__.push("customJs compile: " + (err && (err.message || err)) + " — write `function (frame, ctx) { … }`, `(frame, ctx) => { … }` or a bare body using ctx"); CUSTOM_JS[s.id] = null; } else { if (!window.__RKF_CUSTOM__) window.__RKF_CUSTOM__ = fn; CUSTOM_JS[s.id] = fn; } } }
     window.__RKF_SEEK__ = seek;
-    window.__RKF_CORE__ = { M, P, W, H, U, FPS, TOTAL, PAL, STYLE, TYPO, LAYOUT, LIGHT, BG_SCALE, BG, bgFill, clamp, lerp, easeOutCubic, easeInOutQuad, easeOutExpo, easeOutBack, easeInOutCubic, mulberry32, hashFrame, hexToRgb, rgba, mix, esc, fmtNum, u, fs, colorFor, scrim, splitWords, splitChars, splitSentences, highlightTitle, kineticWords, fadeUp, particlesFor, makeParticles, glow, bg, ctx, content, custom, customCanvas, eyebrow, bodyText, AUDIO, lib: libByName, COMPONENTS, STATE,
+    window.__RKF_CORE__ = { M, P, W, H, U, FPS, TOTAL, PAL, STYLE, TYPO, LAYOUT, LIGHT, BG_SCALE, BG, bgFill, sceneBg, clamp, lerp, easeOutCubic, easeInOutQuad, easeOutExpo, easeOutBack, easeInOutCubic, mulberry32, hashFrame, hexToRgb, rgba, mix, esc, fmtNum, u, fs, colorFor, scrim, splitWords, splitChars, splitSentences, highlightTitle, kineticWords, fadeUp, particlesFor, makeParticles, glow, bg, ctx, content, custom, customCanvas, eyebrow, bodyText, AUDIO, lib: libByName, COMPONENTS, STATE,
       register(kind, fn, opts) { fn.live = !(opts && opts.live === false); COMPONENTS[kind] = fn; },
       doc(kind, description, params, libs) { window.__RKF_SCENE_DOCS__ = window.__RKF_SCENE_DOCS__ || {}; window.__RKF_SCENE_DOCS__[kind] = { description, params: params || [], libs: libs || [] }; },
       stateFor: (sc) => STATE[sc.id] || (STATE[sc.id] = { id: sc.id, scene: sc }) };
