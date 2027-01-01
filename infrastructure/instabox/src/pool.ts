@@ -83,7 +83,11 @@ export class InstaboxSandboxPool {
   /** Prefer a running idle pool machine → wake suspended → start stopped → create (or surface card_required). */
   async ensureAvailableSandbox(preferredRole?: WorkerInfo["role"], bootstrapTag?: string): Promise<InstaboxMachine> {
     const { machines } = await this.client.listMachines();
-    const pool = machines.filter((m) => this.isPoolMachine(m));
+    // Every machine this key can see belongs to the workspace the key unlocks, so when none carries the
+    // pool label (a sandbox created by hand or by an older gateway) the unlabelled ones are adopted — a
+    // single-machine plan would otherwise refuse to create a second sandbox and strand every job.
+    const labelled = machines.filter((m) => this.isPoolMachine(m));
+    const pool = labelled.length ? labelled : machines;
     const running = pool.find((m) => m.state === "running" && (!preferredRole || m.metadata?.role === preferredRole)) || pool.find((m) => m.state === "running");
     if (running) return running;
     // Paused (idle or manual): the documented `resume` operation continues it with memory intact.

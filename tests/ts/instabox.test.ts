@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  classifyInstaboxError, InstaboxClient, InstaboxKeyRing, instaboxKeyPrefix, looksLikeInstaboxKey, statusFromError, wakeShouldFallBackToResume,
+  classifyInstaboxError, InstaboxClient, InstaboxKeyRing, InstaboxSandboxPool, instaboxKeyPrefix, looksLikeInstaboxKey, statusFromError, wakeShouldFallBackToResume,
   type InstaboxKeySource
 } from "../../infrastructure/instabox/src/index.ts";
 import registry from "../../infrastructure/instabox/endpoints.json";
@@ -90,6 +90,17 @@ describe("InstaboxClient against the current API contract", () => {
     expect(fallback.map((c) => new URL(c.url).pathname)).toEqual(["/v1/machines/m1/wake", "/v1/machines/m1/resume", "/v1/operations/op_9"]);
     expect(wakeShouldFallBackToResume(new RenderKitError("INSTABOX_UNAVAILABLE", "x", { details: { apiCode: "no_capacity" } }))).toBe(false);
     expect(wakeShouldFallBackToResume(new RenderKitError("INSTABOX_KEY_INVALID", "x"))).toBe(false);
+  });
+
+  it("adopts an unlabelled machine when the workspace has no pool sandbox (single-machine plans cannot create a second one)", async () => {
+    const foreign = { id: "m_sleepy", name: "sleepy-maple-4385", state: "suspended", metadata: {} };
+    mockFetch({ "GET /v1/machines": { body: { machines: [foreign] } }, "POST /v1/machines/m_sleepy/wake": { body: { ...foreign, state: "running" } } });
+    const pool = new InstaboxSandboxPool(new InstaboxClient({ apiKey: "ibk_" + "a".repeat(44) }), 5);
+    expect((await pool.ensureAvailableSandbox()).id).toBe("m_sleepy");
+    // a labelled pool sandbox keeps precedence over foreign machines
+    const calls = mockFetch({ "GET /v1/machines": { body: { machines: [foreign, { ...foreign, id: "m_rkf", name: "rkf-worker-1", state: "running" }] } } });
+    expect((await new InstaboxSandboxPool(new InstaboxClient({ apiKey: "ibk_" + "a".repeat(44) }), 5).ensureAvailableSandbox()).id).toBe("m_rkf");
+    expect(calls.map((c) => c.method)).toEqual(["GET"]);
   });
 
   it("creates machines with failFast and the org, and clamps activity leases to 30–3600 s", async () => {
