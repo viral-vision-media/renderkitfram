@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:45:43.600Z",
+  "updatedAt": "2027-01-01T09:45:59.578Z",
   "videos": [
+    {
+      "jobId": "job_224f2s2e342o3i3z",
+      "title": "Taco Night",
+      "brief": "A fun food promo for taco night: fresh fillings, lime, salsa and good friends, with pictograms and recipe cards.",
+      "topic": "Taco Night",
+      "genre": "promo",
+      "visualSystem": "paper",
+      "durationSeconds": 15,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:45:59.578Z",
+      "profiles": [
+        {
+          "profileId": "square_1080p60",
+          "aspect": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_224f2s2e342o3i3z/square_1080p60__prj_224f2s2e342o3i3z_square_1080p60.mp4",
+          "sizeBytes": 2328665,
+          "sha256": "0f961dd37b256cc670ed0f2e167c62f827d745a22158a04032f3e5495134d818",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_224f2s2e342o3i3z/square_1080p60__prj_224f2s2e342o3i3z_square_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_224f2s2e342o3i3z",
+      "galleryPublishedAt": "2027-01-01T09:45:59.578Z"
+    },
     {
       "jobId": "job_3b693a5y061m3c3t",
       "title": "Market Pulse",
