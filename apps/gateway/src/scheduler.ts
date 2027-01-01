@@ -244,7 +244,7 @@ export class Scheduler {
       await this.db.appendEvent(job.jobId, job.tenantId, null, "sandbox.bootstrap", "gateway", `Bootstrapping Instabox sandbox ${machine.name} (FFmpeg, Chromium, audio engines)…`);
       const script = await this.loadBootstrapScript();
       await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: ENGINE_VERSION, repoUrl: this.github.repoUrl(), installKokoro: true }, script);
-      const result = await pool.waitBootstrap(machine, 9 * 60_000);
+      const result = await pool.waitBootstrap(machine, 9 * 60_000, ENGINE_VERSION);
       if (!result.ok) throw new RenderKitError("SANDBOX_TIMEOUT", `Sandbox ${machine.name} bootstrap did not complete: ${result.log.slice(-300)}`, { retryable: true });
       await pool.snapshotIfMissing(machine, bootstrapTag).catch(() => null);
     }
