@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T10:10:19.818Z",
+  "updatedAt": "2027-01-01T10:11:54.343Z",
   "videos": [
+    {
+      "jobId": "job_2q0h4y0y676r3a0d",
+      "title": "Blue Note Café",
+      "brief": "A late-night jazz café promo: records, coffee, a saxophone and soft amber light.",
+      "topic": "Blue Note Café",
+      "genre": "promo",
+      "visualSystem": "paper",
+      "durationSeconds": 18,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T10:11:54.343Z",
+      "profiles": [
+        {
+          "profileId": "square_1080p60",
+          "aspect": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2q0h4y0y676r3a0d/square_1080p60__prj_2q0h4y0y676r3a0d_square_1080p60.mp4",
+          "sizeBytes": 2708851,
+          "sha256": "f50336d081e6f5cd5c08767b6a051ae6bf9eb4d47c933c60126e2dc10f307152",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2q0h4y0y676r3a0d/square_1080p60__prj_2q0h4y0y676r3a0d_square_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_2q0h4y0y676r3a0d",
+      "galleryPublishedAt": "2027-01-01T10:11:54.343Z"
+    },
     {
       "jobId": "job_15324j3i3z120i5r",
       "title": "Forest Morning",
