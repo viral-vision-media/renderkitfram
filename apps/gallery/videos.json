@@ -58,9 +58,9 @@
     },
     {
       "jobId": "job_2q0h4y0y676r3a0d",
-      "title": "Blue Note Café",
-      "brief": "A late-night jazz café promo: records, coffee, a saxophone and soft amber light.",
-      "topic": "Blue Note Café",
+      "title": "Blue Note Caf\u00e9",
+      "brief": "A late-night jazz caf\u00e9 promo: records, coffee, a saxophone and soft amber light.",
+      "topic": "Blue Note Caf\u00e9",
       "genre": "promo",
       "visualSystem": "paper",
       "durationSeconds": 18,
@@ -445,33 +445,6 @@
       "galleryPublishedAt": "2027-01-01T09:45:26.304Z"
     },
     {
-      "jobId": "job_2y0u4h0a6w0v593h",
-      "title": "The Water Cycle for Kids",
-      "brief": "A friendly illustrated story of the water cycle.",
-      "topic": "The Water Cycle for Kids",
-      "genre": "brand_story",
-      "visualSystem": "paper",
-      "durationSeconds": 45,
-      "fps": 60,
-      "executor": "instabox",
-      "createdAt": "2027-01-01T09:45:09.775Z",
-      "profiles": [
-        {
-          "profileId": "landscape_1080p60",
-          "aspect": "16:9",
-          "width": 1920,
-          "height": 1080,
-          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2y0u4h0a6w0v593h/landscape_1080p60__prj_2y0u4h0a6w0v593h_landscape_1080p60.mp4",
-          "sizeBytes": 6063201,
-          "sha256": "d851b79c01dfd42fd2ecbcaccb85ab5a89e34099a7fd5b02363e8e07bd29227c",
-          "qcScore": 100
-        }
-      ],
-      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2y0u4h0a6w0v593h/landscape_1080p60__prj_2y0u4h0a6w0v593h_landscape_1080p60_thumb.jpg",
-      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_2y0u4h0a6w0v593h",
-      "galleryPublishedAt": "2027-01-01T09:45:09.775Z"
-    },
-    {
       "jobId": "job_3x5v4r4e491i243j",
       "title": "Nimbus: A 45-Second Pitch",
       "brief": "A startup pitch film: problem, solution, traction, market, ask.",
@@ -573,33 +546,6 @@
       "galleryPublishedAt": "2027-01-01T09:32:55.770Z"
     },
     {
-      "jobId": "job_2z3r6t6v0b5o0v40",
-      "title": "How Coffee Wakes You Up",
-      "brief": "An illustrated explainer of coffee: cherry, roast, brew, bloodstream and brain.",
-      "topic": "How Coffee Wakes You Up",
-      "genre": "explainer",
-      "visualSystem": "paper",
-      "durationSeconds": 53.5,
-      "fps": 60,
-      "executor": "instabox",
-      "createdAt": "2027-01-01T09:31:13.563Z",
-      "profiles": [
-        {
-          "profileId": "landscape_1080p60",
-          "aspect": "16:9",
-          "width": 1920,
-          "height": 1080,
-          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2z3r6t6v0b5o0v40/landscape_1080p60__prj_2z3r6t6v0b5o0v40_landscape_1080p60.mp4",
-          "sizeBytes": 9994544,
-          "sha256": "ae0609908e637cc08a6f018565ba69878a68fcfcd066019dc86637c5e3f6770b",
-          "qcScore": 100
-        }
-      ],
-      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2z3r6t6v0b5o0v40/landscape_1080p60__prj_2z3r6t6v0b5o0v40_landscape_1080p60_thumb.jpg",
-      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_2z3r6t6v0b5o0v40",
-      "galleryPublishedAt": "2027-01-01T09:31:13.563Z"
-    },
-    {
       "jobId": "job_1m6u6e736z2f4y4q",
       "title": "Growth Mindset",
       "brief": "A motivational typography piece: words snap, cascade, and zoom with a final message in kinetic type.",
@@ -656,7 +602,7 @@
     {
       "jobId": "job_500n3170064b4p4i",
       "title": "City Sounds",
-      "brief": "A sound-design piece: the city wakes up — rain, trams, markets, night traffic — with pictograms and ambient typography.",
+      "brief": "A sound-design piece: the city wakes up \u2014 rain, trams, markets, night traffic \u2014 with pictograms and ambient typography.",
       "topic": "City Sounds",
       "genre": "cinematic_art",
       "visualSystem": "neon",
@@ -953,7 +899,7 @@
     {
       "jobId": "job_5a586m346f034q0v",
       "title": "Forest Morning",
-      "brief": "A calm nature piece: birds wake, sunlight through trees, a stream, deer in the mist — pictograms tell the story.",
+      "brief": "A calm nature piece: birds wake, sunlight through trees, a stream, deer in the mist \u2014 pictograms tell the story.",
       "topic": "Forest Morning",
       "genre": "explainer",
       "visualSystem": "paper",
@@ -1168,8 +1114,8 @@
     },
     {
       "jobId": "job_showcase3min_v31",
-      "title": "renderkitfram — Drawn, Not Recorded",
-      "brief": "A three-minute brand film about the studio itself: every frame drawn by code sixty times a second, a score composed for this film alone, every file verified before it ships. 21 scenes, 86 sound cues, Kokoro narration, mastered to −14 LUFS.",
+      "title": "renderkitfram \u2014 Drawn, Not Recorded",
+      "brief": "A three-minute brand film about the studio itself: every frame drawn by code sixty times a second, a score composed for this film alone, every file verified before it ships. 21 scenes, 86 sound cues, Kokoro narration, mastered to \u221214 LUFS.",
       "topic": "How renderkitfram makes video",
       "genre": "brand_story",
       "visualSystem": "cinema",
@@ -1195,9 +1141,9 @@
     },
     {
       "jobId": "job_0x0s0o6w2j6p5625",
-      "title": "Acceptance G — MCP end-to-end",
+      "title": "Acceptance G \u2014 MCP end-to-end",
       "brief": "Rendered through the MCP server from a single brief.",
-      "topic": "Acceptance G — MCP end-to-end",
+      "topic": "Acceptance G \u2014 MCP end-to-end",
       "genre": "explainer",
       "visualSystem": "cinema",
       "durationSeconds": 2,
@@ -1232,9 +1178,9 @@
     },
     {
       "jobId": "job_1x10433d6f5n6v0o",
-      "title": "Acceptance G — MCP end-to-end",
+      "title": "Acceptance G \u2014 MCP end-to-end",
       "brief": "Rendered through the MCP server from a single brief.",
-      "topic": "Acceptance G — MCP end-to-end",
+      "topic": "Acceptance G \u2014 MCP end-to-end",
       "genre": "explainer",
       "visualSystem": "cinema",
       "durationSeconds": 2,
@@ -1269,9 +1215,9 @@
     },
     {
       "jobId": "job_375l1t3628101w53",
-      "title": "Acceptance G — MCP end-to-end",
+      "title": "Acceptance G \u2014 MCP end-to-end",
       "brief": "Rendered through the MCP server from a single brief.",
-      "topic": "Acceptance G — MCP end-to-end",
+      "topic": "Acceptance G \u2014 MCP end-to-end",
       "genre": "explainer",
       "visualSystem": "cinema",
       "durationSeconds": 2,
@@ -1306,9 +1252,9 @@
     },
     {
       "jobId": "job_4y6h582d3a0a2i2d",
-      "title": "Acceptance G — MCP end-to-end",
+      "title": "Acceptance G \u2014 MCP end-to-end",
       "brief": "Rendered through the MCP server from a single brief.",
-      "topic": "Acceptance G — MCP end-to-end",
+      "topic": "Acceptance G \u2014 MCP end-to-end",
       "genre": "explainer",
       "visualSystem": "cinema",
       "durationSeconds": 2,
@@ -1343,9 +1289,9 @@
     },
     {
       "jobId": "job_3q2h140n0p2j5m2i",
-      "title": "Acceptance G — MCP end-to-end",
+      "title": "Acceptance G \u2014 MCP end-to-end",
       "brief": "Rendered through the MCP server from a single brief.",
-      "topic": "Acceptance G — MCP end-to-end",
+      "topic": "Acceptance G \u2014 MCP end-to-end",
       "genre": "explainer",
       "visualSystem": "cinema",
       "durationSeconds": 2,
