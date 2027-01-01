@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:25:57.833Z",
+  "updatedAt": "2027-01-01T08:26:13.181Z",
   "videos": [
+    {
+      "jobId": "job_500n3170064b4p4i",
+      "title": "City Sounds",
+      "brief": "A sound-design piece: the city wakes up — rain, trams, markets, night traffic — with pictograms and ambient typography.",
+      "topic": "City Sounds",
+      "genre": "cinematic_art",
+      "visualSystem": "neon",
+      "durationSeconds": 18,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:26:13.181Z",
+      "profiles": [
+        {
+          "profileId": "square_1080p60",
+          "aspect": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_500n3170064b4p4i/square_1080p60__prj_500n3170064b4p4i_square_1080p60.mp4",
+          "sizeBytes": 12035102,
+          "sha256": "33b5896f784810832d1297b560287b912e589078c1ecbc6f316f724dc4027719",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_500n3170064b4p4i/square_1080p60__prj_500n3170064b4p4i_square_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_500n3170064b4p4i",
+      "galleryPublishedAt": "2027-01-01T08:26:13.181Z"
+    },
     {
       "jobId": "job_564n01705m032o5a",
       "title": "Brew the Perfect Cup",
