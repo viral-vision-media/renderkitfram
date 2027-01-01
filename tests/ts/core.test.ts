@@ -238,3 +238,20 @@ describe("v3 creative control in the planner", () => {
     expect(String(scene.customJs.description)).toMatch(/ctx/);
   });
 });
+
+describe("v3.3 freehand layer inputs", () => {
+  it("accepts partial styleParams, authored scenes, a custom recipe cue and a motif", () => {
+    const ok = submitVideoJobSchema.safeParse({
+      title: "Night train", brief: "a ride", styleParams: { visualSystem: "neon" },
+      bgm: { motif: [{ at: 0, degree: 7, len: 3 }, [4, 9, 3]] },
+      sfx: [{ kind: "custom", atSeconds: 1, recipe: { layers: [{ type: "tone", freq: 440, decay: 0.2 }] } }],
+      scenes: [
+        { kind: "svg_story", durationSeconds: 2, visual: { svg: "<rect width='10' height='10' data-anim='pop'/>", backdrop: "halftone", bg: "#ffffff", camera: { move: "push_in" } } },
+        { kind: "step_story", durationSeconds: 2, visual: { steps: [{ svg: "<circle r='5'/>", label: "L", text: "t" }] } },
+      ],
+    });
+    expect(ok.success).toBe(true);
+    const bad = submitVideoJobSchema.safeParse({ title: "x", brief: "a", sfx: [{ kind: "custom", atSeconds: 1 }] });
+    expect(bad.success).toBe(false);
+  });
+});

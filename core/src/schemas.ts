@@ -146,7 +146,7 @@ const creativeInputSchema = z.object({
   topic: z.string().min(2).max(200).optional(),
   genre: z.string().min(2).max(60).optional(),
   style: z.string().min(2).max(200).optional().describe("free-text look & feel (e.g. 'paper editorial', 'neon cyber')"),
-  styleParams: styleParamsSchema.optional().describe("explicit style parameters (win over inference)"),
+  styleParams: styleParamsSchema.partial().optional().describe("explicit style parameters (win over inference)"),
   visualSystem: z.enum(VISUAL_SYSTEMS as [string, ...string[]]).optional(),
   palette: z.union([z.string().max(40), paletteSchema]).optional().describe("palette name, or full hex palette object; omit → generated from the brief"),
   typography: typographySchema.optional(),
