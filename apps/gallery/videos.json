@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T11:56:53.719Z",
+  "updatedAt": "2027-01-01T13:17:57.369Z",
   "videos": [
+    {
+      "jobId": "job_203g514121430q58",
+      "title": "Money, Faster — The Quiet Rules, Reimagined",
+      "brief": "The ten-minute finance masterclass re-cut at broadcast pace: ten ideas, one hundred cuts, odometer counters, a product tour, marker quotes and cinematic statements.",
+      "topic": "Money, Faster — The Quiet Rules, Reimagined",
+      "genre": "product",
+      "visualSystem": "cinema",
+      "durationSeconds": 600,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T13:17:57.369Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://renderkitfram-gateway.renderkitfram.workers.dev/files/job_203g514121430q58/prj_203g514121430q58_landscape_1080p60.mp4",
+          "sizeBytes": 207685089,
+          "sha256": "f8c4c972282de2d273aebca86a7d389c41a96e861867a7fdb2c6e55671fb8520",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_203g514121430q58/landscape_1080p60__prj_203g514121430q58_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_203g514121430q58",
+      "galleryPublishedAt": "2027-01-01T13:17:57.369Z"
+    },
     {
       "jobId": "job_0q192d562p02352t",
       "title": "The Quiet Rules of Money — How Money Really Works",
