@@ -154,6 +154,7 @@ export class Scheduler {
         await this.markInstaboxBlocked(e);
         await this.db.audit(job.jobId, "executor.instabox_unavailable", "gateway", e.message, { code: e.code });
         if (!extAvailable && e.retryable && (message.attempts ?? 0) < 4) {
+          await this.db.appendEvent(job.jobId, job.tenantId, null, "executor.waiting", "gateway", `Instabox dispatch attempt ${((message.attempts ?? 0) + 1)} failed (${e.code}): ${e.message.slice(0, 300)} — retrying with backoff.`).catch(() => undefined);
           // A transient Instabox problem (rate limit, no capacity, cooldown, bootstrap timeout): let the queue
           // redeliver with backoff instead of parking the job until its deadline.
           throw e;
