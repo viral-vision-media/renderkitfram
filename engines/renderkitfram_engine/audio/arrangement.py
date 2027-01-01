@@ -134,6 +134,55 @@ MOODS: dict[str, dict] = {
         "drums": "stadium", "perc": ["taiko", "stomp", "crash", "clap"], "density": 0.85, "swing": 0.0, "humanize_ms": 4, "sevenths": False, "bpm_range": (120, 142), "reverb_s": 1.8,
         "mix": {"pad": -9, "keys": -12, "arp": -9, "bass": -7, "lead": -7, "counter": -12, "drums": -6, "perc": -10, "texture": -20},
     },
+    # ---- v3.5 moods (street / club / world grooves on the new instrument + drum voices)
+    "phonk": {
+        "modes": ["harmonic_minor", "minor"], "progressions": [[0, 5, 3, 4], [0, 1, 0, 5], [0, 6, 5, 4]],
+        "instruments": {"pad": ["analog_pad"], "keys": ["upright_piano", "toy_piano"], "arp": ["bell", "fm_bells"], "bass": ["sub_808"], "lead": ["theremin", "choir_ooh"], "counter": ["bell"], "texture": ["air_texture"]},
+        "drums": "phonk", "perc": ["snap"], "density": 0.7, "swing": 0.0, "humanize_ms": 6, "sevenths": True, "bpm_range": (120, 150), "reverb_s": 1.6, "retro": True,
+        "mix": {"pad": -10, "keys": -9, "arp": -14, "bass": -6, "lead": -12, "counter": -16, "drums": -8, "perc": -16, "texture": -22},
+    },
+    "amapiano": {
+        "modes": ["major", "lydian"], "progressions": [[0, 4, 5, 3], [0, 3, 4, 3], [0, 5, 3, 4]],
+        "instruments": {"pad": ["soft_pad", "lush_pad"], "keys": ["upright_piano", "grand_piano", "warm_sine_keys"], "arp": ["marimba", "kalimba"], "bass": ["sub_808", "fm_bass"], "lead": ["flute", "kalimba", "recorder"], "counter": ["pluck", "kalimba"], "texture": ["shimmer"]},
+        "drums": "amapiano", "perc": ["conga_slap", "snap", "shaker"], "density": 0.7, "swing": 0.08, "humanize_ms": 10, "sevenths": True, "bpm_range": (108, 116), "reverb_s": 1.9,
+        "mix": {"pad": -11, "keys": -8, "arp": -12, "bass": -6, "lead": -9, "counter": -13, "drums": -8, "perc": -12, "texture": -22},
+    },
+    "drum_n_bass": {
+        "modes": ["minor", "dorian"], "progressions": [[0, 5, 3, 4], [0, 3, 5, 6], [0, 6, 5, 4]],
+        "instruments": {"pad": ["lush_pad", "analog_pad", "string_ensemble"], "keys": ["warm_sine_keys", "electric_piano"], "arp": ["arp_synth", "pluck"], "bass": ["reese_bass", "sub_808"], "lead": ["saw_lead", "supersaw_lead"], "counter": ["bell", "pluck"], "texture": ["air_texture"]},
+        "drums": "dnb", "perc": ["rimshot", "shaker"], "density": 0.8, "swing": 0.0, "humanize_ms": 4, "sevenths": True, "bpm_range": (170, 178), "reverb_s": 2.2,
+        "mix": {"pad": -9, "keys": -12, "arp": -11, "bass": -6, "lead": -9, "counter": -14, "drums": -7, "perc": -14, "texture": -22},
+    },
+    "tech_house": {
+        "modes": ["minor", "dorian", "phrygian"], "progressions": [[0, 0, 5, 6], [0, 3, 0, 5], [0, 5, 6, 5]],
+        "instruments": {"pad": ["analog_pad"], "keys": ["synth_keys", "warm_sine_keys"], "arp": ["acid_lead", "pluck"], "bass": ["fm_bass", "sub_808", "synth_bass"], "lead": ["acid_lead", "square_lead"], "counter": ["pluck"], "texture": ["air_texture"]},
+        "drums": "tech_house", "perc": ["clap", "rim_808", "snap"], "density": 0.82, "swing": 0.06, "humanize_ms": 4, "sevenths": False, "bpm_range": (122, 130), "reverb_s": 1.4, "pump": True,
+        "mix": {"pad": -11, "keys": -13, "arp": -10, "bass": -6, "lead": -9, "counter": -15, "drums": -7, "perc": -12, "texture": -24},
+    },
+    "reggaeton": {
+        "modes": ["minor", "harmonic_minor"], "progressions": [[0, 5, 6, 5], [0, 3, 0, 4], [0, 1, 0, 5]],
+        "instruments": {"pad": ["analog_pad", "soft_pad"], "keys": ["electric_piano", "synth_keys"], "arp": ["pluck", "marimba"], "bass": ["sub_808", "synth_bass"], "lead": ["square_lead", "flute", "saw_lead"], "counter": ["pluck"], "texture": ["shimmer"]},
+        "drums": "reggaeton", "perc": ["rimshot", "shaker", "conga_slap"], "density": 0.75, "swing": 0.0, "humanize_ms": 6, "sevenths": False, "bpm_range": (92, 100), "reverb_s": 1.5, "pump": True,
+        "mix": {"pad": -10, "keys": -12, "arp": -11, "bass": -6, "lead": -8, "counter": -14, "drums": -7, "perc": -11, "texture": -22},
+    },
+    "drill": {
+        "modes": ["minor", "phrygian"], "progressions": [[0, 5, 6, 5], [0, 1, 0, 5], [0, 6, 5, 3]],
+        "instruments": {"pad": ["analog_pad", "choir_ooh"], "keys": ["bell", "music_box", "upright_piano"], "arp": ["pluck", "fm_bells"], "bass": ["sub_808"], "lead": ["choir_ooh", "theremin", "saxophone"], "counter": ["fm_bells"], "texture": ["air_texture"]},
+        "drums": "drill", "perc": ["rim_808", "snap"], "density": 0.7, "swing": 0.05, "humanize_ms": 5, "sevenths": True, "bpm_range": (138, 146), "reverb_s": 2.0,
+        "mix": {"pad": -9, "keys": -12, "arp": -13, "bass": -6, "lead": -10, "counter": -15, "drums": -7, "perc": -14, "texture": -22},
+    },
+    "city_pop": {
+        "modes": ["major", "lydian", "dorian"], "progressions": [[0, 4, 5, 3], [0, 3, 0, 4], [0, 5, 3, 4]],
+        "instruments": {"pad": ["lush_pad", "soft_pad"], "keys": ["electric_piano", "wurlitzer", "grand_piano"], "arp": ["marimba", "vibraphone", "kalimba"], "bass": ["bass_electric", "fm_bass"], "lead": ["flute", "saxophone", "square_lead", "recorder"], "counter": ["vibraphone", "marimba"], "texture": ["shimmer"]},
+        "drums": "city_pop", "perc": ["rimshot", "shaker_soft", "snap"], "density": 0.72, "swing": 0.12, "humanize_ms": 8, "sevenths": True, "bpm_range": (104, 112), "reverb_s": 1.7, "retro": True,
+        "mix": {"pad": -11, "keys": -8, "arp": -11, "bass": -7, "lead": -8, "counter": -13, "drums": -8, "perc": -12, "texture": -22},
+    },
+    "gospel_soul": {
+        "modes": ["major", "lydian", "mixolydian"], "progressions": [[0, 3, 4, 3], [1, 4, 0, 5], [0, 4, 5, 3], [5, 3, 0, 4]],
+        "instruments": {"pad": ["string_ensemble", "lush_pad"], "keys": ["grand_piano", "wurlitzer", "organ"], "arp": ["harp", "guitar_acoustic"], "bass": ["bass_electric", "bass_acoustic"], "lead": ["choir_ooh", "solo_violin", "trombone", "saxophone"], "counter": ["choir_aah", "harp"], "texture": ["shimmer"]},
+        "drums": "gospel", "perc": ["tambourine", "stomp", "snap"], "density": 0.68, "swing": 0.14, "humanize_ms": 12, "sevenths": True, "bpm_range": (76, 90), "reverb_s": 2.4,
+        "mix": {"pad": -9, "keys": -8, "arp": -12, "bass": -8, "lead": -8, "counter": -12, "drums": -8, "perc": -12, "texture": -22},
+    },
 }
 
 
@@ -444,30 +493,49 @@ BASS_STYLES: dict[str, list[str]] = {
     "retro_eight": ["octave_bounce", "root_eighths"], "funk": ["root_syncopated", "walking", "octave_bounce"], "folk_kit": ["root_pulse", "sustained"], "afro": ["root_syncopated", "root_eighths"],
     "tropical": ["root_pulse", "octave_bounce"], "noir": ["walking", "sustained"], "future_bass": ["root_syncopated", "octave_bounce"], "none": ["sustained"], "dance_pop": ["root_eighths", "octave_bounce"],
     "stadium": ["root_eighths", "octave_bounce", "sustained"],
+    "phonk": ["root_syncopated", "sustained"], "amapiano": ["octave_bounce", "root_syncopated"], "dnb": ["sustained", "root_syncopated"], "tech_house": ["root_eighths", "octave_bounce"],
+    "reggaeton": ["root_syncopated", "sustained"], "drill": ["root_syncopated", "sustained"], "city_pop": ["walking", "root_pulse"], "gospel": ["walking", "root_pulse", "root_syncopated"],
 }
+# Gains are trims on top of the loudness-balanced voices (drums.hit): the kick is the loudest element,
+# the snare sits just under it, hats / shakers / cymbals form a bed ~10 dB lower per hit.
 DRUM_STYLES: dict[str, dict] = {
-    "four_on_floor": {"gains": {"kick": -6, "hat_open": -14, "clap": -11, "hat_closed": -16, "snare": -30}, "pattern": "house"},
-    "four_on_floor_soft": {"gains": {"kick": -8, "hat_closed": -14, "snare_soft": -15, "shaker": -16}, "pattern": "pop"},
-    "boom_bap": {"gains": {"kick": -7, "snare": -8, "hat_closed": -12, "hat_open": -16}, "pattern": "boombap"},
-    "boom_bap_light": {"gains": {"kick": -8, "snare_soft": -13, "hat_closed": -12, "woodblock": -17}, "pattern": "boombap"},
-    "soft_kit": {"gains": {"kick_soft": -10, "snare_soft": -14, "hat_closed": -15, "shaker": -14, "ride": -18}, "pattern": "pop"},
-    "cinematic": {"gains": {"kick_soft": -9, "taiko": -9, "timpani": -11, "hat_closed": -22}, "pattern": "cinematic"},
-    "epic": {"gains": {"kick": -6, "taiko": -7, "snare": -10, "hat_closed": -14, "crash": -13, "timpani": -12}, "pattern": "epic"},
-    "half_time": {"gains": {"kick": -6, "snare": -8, "hat_closed": -13, "hat_open": -16}, "pattern": "halftime"},
-    "trap": {"gains": {"kick_808": -5, "snare": -8, "hat_closed": -12, "hat_open": -16, "hat_pedal": -18}, "pattern": "trap"},
-    "rock": {"gains": {"kick": -6, "snare": -7, "hat_closed": -12, "ride": -16, "crash": -15}, "pattern": "rock"},
-    "jazz_brushes": {"gains": {"ride": -9, "snare_soft": -12, "kick_soft": -14, "hat_pedal": -20}, "pattern": "jazz"},
-    "latin": {"gains": {"conga_hi": -10, "conga_mid": -11, "bongo_hi": -12, "clap": -12, "kick_soft": -10, "shaker": -13, "guiro": -14}, "pattern": "latin"},
-    "retro_eight": {"gains": {"kick": -7, "snare": -11, "hat_closed": -14, "hat_open": -17, "snare_soft": -20}, "pattern": "retro"},
-    "funk": {"gains": {"kick": -7, "snare": -9, "hat_closed": -11, "hat_open": -16, "conga_hi": -16}, "pattern": "funk"},
-    "folk_kit": {"gains": {"kick_soft": -9, "snare_soft": -13, "stomp": -11, "shaker": -14, "tambourine": -15}, "pattern": "folk"},
-    "afro": {"gains": {"kick_soft": -8, "djembe": -9, "conga_hi": -11, "conga_mid": -11, "bongo_hi": -12, "shaker": -13, "cabasa": -15}, "pattern": "afro"},
-    "tropical": {"gains": {"kick": -7, "clap": -11, "hat_open": -13, "hat_closed": -16, "shaker": -14}, "pattern": "tropical"},
-    "noir": {"gains": {"ride": -9, "snare_soft": -12, "kick_soft": -13, "hat_pedal": -20}, "pattern": "noir"},
-    "future_bass": {"gains": {"kick_808": -5, "snare": -8, "hat_closed": -13, "hat_open": -16, "clap": -12}, "pattern": "futurebass"},
-    "none": {"gains": {"shaker": -22}, "pattern": "none"},
-    "dance_pop": {"gains": {"kick": -6, "clap": -10, "hat_closed": -12, "hat_open": -16, "shaker": -14}, "pattern": "dancepop"},
-    "stadium": {"gains": {"kick": -6, "snare": -8, "hat_closed": -12, "hat_open": -16, "clap": -10, "crash": -13}, "pattern": "stadium"},
+    "four_on_floor": {"gains": {"kick": -4, "hat_open": -10, "clap": -5, "hat_closed": -9}, "pattern": "house"},
+    "four_on_floor_soft": {"gains": {"kick_soft": -4, "hat_closed": -7, "snare_soft": -6, "shaker": -7}, "pattern": "pop"},
+    "boom_bap": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "hat_open": -10}, "pattern": "boombap"},
+    "boom_bap_light": {"gains": {"kick": -4, "snare_soft": -6, "hat_closed": -9, "woodblock": -8}, "pattern": "boombap"},
+    "soft_kit": {"gains": {"kick_soft": -4, "snare_soft": -6, "hat_closed": -7, "shaker": -7, "ride": -7}, "pattern": "pop"},
+    "cinematic": {"gains": {"kick_soft": -4, "taiko": -5, "timpani": -5, "hat_closed": -8}, "pattern": "cinematic"},
+    "epic": {"gains": {"kick": -4, "taiko": -5, "snare": -5, "hat_closed": -9, "crash": -11, "timpani": -5}, "pattern": "epic"},
+    "half_time": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "hat_open": -10}, "pattern": "halftime"},
+    "trap": {"gains": {"kick_808": -4, "snare": -5, "hat_closed": -8, "hat_open": -10, "hat_pedal": -9}, "pattern": "trap"},
+    "rock": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "ride": -10, "crash": -11}, "pattern": "rock"},
+    "jazz_brushes": {"gains": {"ride": -6, "snare_soft": -6, "kick_soft": -5, "hat_pedal": -8}, "pattern": "jazz"},
+    "latin": {"gains": {"conga_hi": -8, "conga_mid": -8, "bongo_hi": -8, "clap": -5, "kick_soft": -4, "shaker": -9, "guiro": -9}, "pattern": "latin"},
+    "retro_eight": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "hat_open": -10, "snare_soft": -7, "cowbell": -9}, "pattern": "retro"},
+    "funk": {"gains": {"kick": -4, "snare": -5, "hat_closed": -8, "hat_open": -10, "conga_hi": -8}, "pattern": "funk"},
+    "folk_kit": {"gains": {"kick_soft": -4, "snare_soft": -6, "stomp": -5, "shaker": -7, "tambourine": -7}, "pattern": "folk"},
+    "afro": {"gains": {"kick_soft": -4, "djembe": -6, "conga_hi": -8, "conga_mid": -8, "bongo_hi": -8, "shaker": -9, "cabasa": -9}, "pattern": "afro"},
+    "tropical": {"gains": {"kick": -4, "clap": -5, "hat_open": -9, "hat_closed": -9, "shaker": -9}, "pattern": "tropical"},
+    "noir": {"gains": {"ride": -6, "snare_soft": -6, "kick_soft": -5, "hat_pedal": -8}, "pattern": "noir"},
+    "future_bass": {"gains": {"kick_808": -4, "snare": -5, "hat_closed": -8, "hat_open": -10, "clap": -5}, "pattern": "futurebass"},
+    "none": {"gains": {"shaker": -12}, "pattern": "none"},
+    "dance_pop": {"gains": {"kick": -4, "clap": -5, "hat_closed": -9, "hat_open": -9, "shaker": -9}, "pattern": "dancepop"},
+    "stadium": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "hat_open": -10, "clap": -5, "crash": -11}, "pattern": "stadium"},
+    # ---- v3.5 grooves
+    "phonk": {"gains": {"kick_808": -4, "snare": -5, "hat_closed": -9, "cowbell": -9, "hat_open": -10}, "pattern": "phonk"},
+    "amapiano": {"gains": {"kick": -6, "tom_808_lo": -5, "shaker": -9, "hat_closed": -9, "rim_808": -9, "clap": -6}, "pattern": "amapiano"},
+    "dnb": {"gains": {"kick": -4, "snare": -5, "hat_closed": -8, "hat_open": -10, "ride": -11, "crash": -11}, "pattern": "dnb"},
+    "tech_house": {"gains": {"kick": -4, "clap": -5, "hat_open": -9, "hat_closed": -9, "hat_tight": -9, "rim_808": -10}, "pattern": "techhouse"},
+    "reggaeton": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "hat_open": -10, "rimshot": -9, "shaker": -10}, "pattern": "dembow"},
+    "drill": {"gains": {"kick_808": -4, "snare_trap": -5, "hat_closed": -8, "hat_open": -10, "hat_tight": -9}, "pattern": "drill"},
+    "city_pop": {"gains": {"kick_soft": -5, "snare_soft": -6, "hat_closed": -7, "hat_open": -8, "rimshot": -8, "shaker_soft": -7}, "pattern": "citypop"},
+    "gospel": {"gains": {"kick": -4, "snare": -5, "hat_closed": -9, "hat_open": -10, "tambourine": -8, "crash": -11, "stomp": -6}, "pattern": "gospel"},
+}
+# ghost notes (played at low velocity) per pattern — the " breathe" of a real drummer
+DRUM_GHOSTS: dict[str, dict[str, list[int]]] = {
+    "boombap": {"snare": [15], "snare_soft": [15]}, "funk": {"snare": [7, 15], "hat_open": [3]},
+    "dnb": {"snare": [7, 15]}, "phonk": {"snare": [14]}, "drill": {"snare_trap": [7, 15]}, "gospel": {"snare": [7, 15]},
+    "techhouse": {"hat_closed": [1, 3, 5, 7, 9, 11, 13, 15]}, "citypop": {"snare_soft": [7]}, "jazz": {"snare_soft": [3, 11]},
 }
 DRUM_PATTERNS: dict[str, dict[str, list[int]]] = {
     # 16-step grid (0 = downbeat, 4 = beat 2, 8 = beat 3, 12 = beat 4)
@@ -491,12 +559,30 @@ DRUM_PATTERNS: dict[str, dict[str, list[int]]] = {
     "none": {"shaker": []},
     "dancepop": {"kick": [0, 4, 8, 12], "clap": [4, 12], "hat_closed": [2, 6, 10, 14], "hat_open": [2, 6, 10, 14], "shaker": [0, 2, 4, 6, 8, 10, 12, 14]},
     "stadium": {"kick": [0, 4, 8, 12], "snare": [4, 12], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "hat_open": [6, 14], "clap": [4, 12], "crash": []},
+    # ---- v3.5 grooves (16 steps = one bar)
+    "phonk": {"kick_808": [0, 7, 10], "snare": [8], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "cowbell": [0, 3, 8, 11], "hat_open": [14]},
+    "amapiano": {"kick": [0, 8], "tom_808_lo": [0, 3, 6, 10, 12, 14], "shaker": [0, 2, 4, 6, 8, 10, 12, 14], "rim_808": [4, 12], "clap": [12], "hat_closed": [2, 6, 10, 14], "conga_slap": [7, 15]},
+    "dnb": {"kick": [0, 10], "snare": [4, 12], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "hat_open": [6, 14], "ride": [0, 4, 8, 12], "crash": []},
+    "techhouse": {"kick": [0, 4, 8, 12], "clap": [4, 12], "hat_open": [2, 6, 10, 14], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "hat_tight": [1, 3, 5, 7, 9, 11, 13, 15], "rim_808": [7, 15]},
+    "dembow": {"kick": [0, 4, 8, 12], "snare": [3, 6, 11, 14], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "hat_open": [6, 14], "rimshot": [4, 12], "shaker": [0, 2, 4, 6, 8, 10, 12, 14]},
+    "drill": {"kick_808": [0, 3, 6, 11, 14], "snare_trap": [4, 12], "hat_closed": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "hat_open": [4, 12], "hat_tight": [2, 7, 10, 15]},
+    "citypop": {"kick_soft": [0, 8, 10], "snare_soft": [4, 12], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "hat_open": [14], "rimshot": [7, 15], "shaker_soft": [0, 2, 4, 6, 8, 10, 12, 14]},
+    "gospel": {"kick": [0, 4, 8, 11], "snare": [4, 12], "hat_closed": [0, 2, 4, 6, 8, 10, 12, 14], "hat_open": [6, 14], "tambourine": [0, 2, 4, 6, 8, 10, 12, 14], "stomp": [0, 8], "crash": []},
 }
 
 
 def drum_hits_for(style: str, voice: str) -> list[int]:
     """Base grid of a drum voice for a style (16 steps per bar)."""
     pat = DRUM_PATTERNS.get(DRUM_STYLES.get(style, {}).get("pattern", "pop"), {})
+    for key in (voice, voice.replace("_soft", "")):
+        if key in pat:
+            return list(pat[key])
+    return []
+
+
+def drum_ghosts_for(style: str, voice: str) -> list[int]:
+    """Ghost-note steps (played softly) of a drum voice for a style."""
+    pat = DRUM_GHOSTS.get(DRUM_STYLES.get(style, {}).get("pattern", ""), {})
     for key in (voice, voice.replace("_soft", "")):
         if key in pat:
             return list(pat[key])

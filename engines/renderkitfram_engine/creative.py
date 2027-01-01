@@ -25,7 +25,7 @@ FONT_FILES = ("inter-latin-400-normal", "inter-latin-600-normal", "inter-latin-8
 # Optional raster assets (SVG illustrations, textures) that scenes may reference by name.
 ASSET_DIRS = (ASSETS / "images",)
 
-RUNTIME_FILES = ("runtime.js", "runtime3.js", "runtime4.js", "runtime5.js", "runtime6.js", "runtime7.js", "runtime8.js")
+RUNTIME_FILES = ("runtime.js", "runtime3.js", "runtime4.js", "runtime5.js", "runtime6.js", "runtime7.js", "runtime8.js", "runtime9.js")
 
 # Open-source libraries bundled by `vendor/build.mjs` (committed under assets/vendor, see LICENSES.md there).
 VENDOR_LIBS: dict[str, dict] = {
@@ -47,7 +47,7 @@ KIND_LIBS: dict[str, list[str]] = {
     "three_scene": ["three"], "shader_scene": ["three"], "physics_scene": ["matter"], "sketch_scene": ["rough"], "flat_3d": ["zdog"],
     "d3_viz": ["d3"], "chart_scene": ["echarts"], "code_block": ["hljs"], "formula": ["katex"],
     "flow_field": ["noise"], "voronoi": ["d3"], "isometric_grid": ["noise"], "topography": ["d3", "noise"], "mind_map": ["d3"],
-    "org_chart": ["d3"], "terrain_wire": ["noise"],
+    "org_chart": ["d3"], "terrain_wire": ["noise"], "fractal_3d": ["three"],
 }
 
 # DOC(...) (runtime3/4/6) and concept(...) (runtime5) document a scene kind right where it is registered

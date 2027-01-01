@@ -4,14 +4,14 @@
 (JSON-RPC 2.0, one message per POST; notifications answered `202`; `GET` → 405; `DELETE` ends a session) ·
 **Protocol versions:** `2025-06-18`, `2025-03-26`, `2024-11-05` · **Auth:** `Authorization: Bearer rkf_agent_…`.
 
-**54 tools.** Every result is returned both as text (`content[0].text`, pretty JSON) and `structuredContent`. Errors come
+**61 tools.** Every result is returned both as text (`content[0].text`, pretty JSON) and `structuredContent`. Errors come
 back as `isError: true` with `{ error: { code, message, retryable, docsUrl?, details? } }` — the same taxonomy the HTTP
 API uses. Catalogue tools (`list_*`, `describe_*`, `get_manifest_schema`) are read-only and need only `jobs:read`.
 
 ## Typical flow
 
 ```text
-list_capabilities → (optional: list_scene_kinds / describe_scene / list_instruments / list_sfx_kinds / list_voices)
+get_playbook (direction: formats, hooks, platform rules, sound) → list_capabilities → (optional: list_scene_kinds / describe_scene / list_instruments / list_sfx_kinds / list_voices)
 create_video → get_job_status (poll) → get_video / get_artifacts → publish_video
 ```
 
@@ -26,11 +26,11 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | Input | What it gives you |
 |---|---|
 | `title`, `brief`, `durationSeconds` (1–1800, default 15), `fps` (default 60; 24/25/30/50 only when asked), `aspectRatios` (1–4 of `16:9`,`9:16`,`1:1`,`4:5`,`16:9@4k` or `{width,height}`) | The film's length, formats and source text. The scene slate, chapters, score and SFX scale with the duration. |
-| `scenes[]` (≤ 2000) | Explicit scenes — the full creative path. Each: `kind` (60 kinds, see `list_scene_kinds`), `title`, `subtitle`, `body`, `visual` (free object documented per kind), `durationSeconds`, `transitionIn` / `transition` (`{ type, direction, color, durationFrames }`), `align`, `seed`, `customHtml` / `customCss` / `customJs`, `libs`. Unknown kinds are rejected with the nearest valid names. |
+| `scenes[]` (≤ 2000) | Explicit scenes — the full creative path. Each: `kind` (89 kinds, see `list_scene_kinds`), `title`, `subtitle`, `body`, `visual` (free object documented per kind), `durationSeconds`, `transitionIn` / `transition` (`{ type, direction, color, durationFrames }`), `align`, `seed`, `customHtml` / `customCss` / `customJs`, `libs`. Unknown kinds are rejected with the nearest valid names. |
 | `customJs` on a `custom` scene | `function (frame, ctx) { … }` drawing on a full-screen canvas. `ctx`: `scene, localFrame, frame, progress, W, H, FPS, palette, canvas, ctx, el, rng (seeded), state, audio (level/band/beat/bpm), ease, lib(name)` — `lib("d3")`, `lib("three")`, `lib("echarts")`, `lib("katex")`, `lib("hljs")`, `lib("matter")`, `lib("rough")`, `lib("zdog")`, `lib("chroma")`, `lib("noise")` when listed in `libs`. |
 | `customHtml` + `data-rkf-anim` | Declarative HTML animation (`data-rkf-anim`, `-delay`, `-duration`, `-stagger`), `{{title}}` / `{{body}}` templating. |
-| `bgm` | Multi-track score: `mood`, `tracks[] { instrument, gainDb, pan, octave? }`, `instruments { lead, pad, arp, bass, pluck… }`, `mode`, `progression`, `drumStyle`, `bassStyle`, `density`, `humanize`, `leadRegister`, `seed`, `bpm`. 41 instruments × 12 drum styles. |
-| `sfx[]` | Sound-design cues merged with the auto cues: `{ kind, atSeconds | frame | sceneId, durationSeconds, volumeDb, pan, reason, design }`. 64 kinds; `design` = `{ pitchSemitones, drive, reverb, tailSeconds, reverse, lowCutHz, brightnessDb, intensity, keepDuration }`. |
+| `bgm` | Multi-track score: `mood`, `tracks[] { instrument, gainDb, pan, octave? }`, `instruments { lead, pad, arp, bass, pluck… }`, `mode`, `progression`, `drumStyle`, `bassStyle`, `density`, `humanize`, `leadRegister`, `seed`, `bpm`. 76 instruments × 30 drum styles. |
+| `sfx[]` | Sound-design cues merged with the auto cues: `{ kind, atSeconds | frame | sceneId, durationSeconds, volumeDb, pan, reason, design }`. 244 kinds; `design` = `{ pitchSemitones, drive, reverb, tailSeconds, reverse, lowCutHz, brightnessDb, intensity, keepDuration, width, punch, space (room, plate, chamber, hall, cathedral), distortion (soft, tube, hard, bitcrush) }`. |
 | `narration` | Voice direction: `style` (`natural`, `warm`, `bright`, `crisp`, `intimate`, `broadcast`, `story`, `energetic`), `voice` (54 Kokoro voices), `language`, `speed`, `pitchSemitones`, `gainDb`, `lowCutHz`, `presenceDb`, `airDb`, `compressDb`, `deEssDb`, `roomReverb`, `stereoWidth`, `provider` (`auto` | `kokoro` | `espeak` | `piper` | `none`), `segments[] { sceneId | atSeconds, durationSeconds, text, voice, speed, pitchSemitones, gainDb }`, `generateSubtitles`, `burnIn`. |
 | `narrationScript` (≤ 40 000 chars) | Voice-over text shared proportionally across the whole film (≈150 words per minute of film). Films without a script speak each piece of scene copy once. |
 | `palette` (`{primary,secondary,accent,background,text,muted}`), `styleParams`, `typography`, `visualSystem`, `style` | Explicit look. Omit the palette to get a generated one. |
@@ -43,13 +43,14 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | Tool | Scope | Description |
 |---|---|---|
 | `health_check` | any | Gateway health, executor mode, **Instabox availability incl. the card-required block and dashboard URL**, a summary of the Instabox key ring (admins also get per-key status), online workers, platform standards. |
-| `list_capabilities` / `get_capabilities` / `list_video_capabilities` / `list_audio_capabilities` | any | Scene kinds (60), visual systems (9), genres, BGM moods (8), drum/bass styles, SFX kinds (64) + design stage, narration providers + voice styles, aspect profiles, FPS policy, runtime plugin status. |
+| `list_capabilities` / `get_capabilities` / `list_video_capabilities` / `list_audio_capabilities` | any | Scene kinds (89), visual systems (9), genres, BGM moods (28), drum/bass styles, SFX kinds (244) + design stage, the playbook, narration providers + voice styles, aspect profiles, FPS policy, runtime plugin status. |
 | `list_scene_kinds` | `jobs:read` | Every scene kind with description, parameters and the vendor libraries it needs. Pass `kind` for one kind's full documentation (params, usage example, related kinds). |
 | `describe_scene` | `jobs:read` | Documentation for one scene kind — fuzzy match (`three_scene`, `mindmap`, `glsl`…). |
-| `list_instruments` | `jobs:read` | 41 instruments (family, MIDI range, tags, description), 36 drum voices, 12 drum styles, 12 bass styles, mood roles. |
-| `list_sfx_kinds` | `jobs:read` | 64 synthesised kinds with defaults, the 9 design parameters and their ranges. |
+| `list_instruments` | `jobs:read` | 76 instruments (family, MIDI range, tags, description), 64 drum voices, 30 drum styles, 30 style pairings, mood roles. |
+| `list_sfx_kinds` | `jobs:read` | 244 synthesised kinds with defaults, the 13 design parameters and their ranges. |
 | `list_voices` | `jobs:read` | 54 Kokoro voices, languages, 8 voice-direction styles and parameters. |
-| `list_moods` / `list_transitions` | `jobs:read` | 8 moods with their style profiles; 22 transition types with parameters. |
+| `get_playbook` | `jobs:read` | The creative playbook: craft principles, 8 formats with scene-by-scene structure and scene kinds, hook formulas, platform rules, pacing, sound design by job and by emotion, a kind guide by job, mistakes to avoid. Optional `section`. |
+| `list_moods` / `list_transitions` | `jobs:read` | 28 moods with their style profiles; 22 transition types with parameters. |
 | `get_manifest_schema` | `jobs:read` | Full JSON Schema of the production manifest (what `manifestPatch` accepts). |
 | `list_plugins` | any | Plugin catalogue across the 10 categories (`category` filter) with runtime status from the latest worker heartbeat. |
 | `get_render_profiles` / `list_visual_systems` | any | Profiles (`fps` default 60) with resolution, layout mode, bitrate, samples per frame; the nine visual systems. |

@@ -32,7 +32,7 @@
     if (v.outline !== false && (mode === "word_snap" || mode === "tracking_zoom")) {
       // outlined echo headline sliding slowly behind the solid one
       const ep = easeOutCubic(clamp((lp - 0.1) / 0.5)), dir = v.echoDirection === "up" ? -1 : 1;
-      echo = `<div aria-hidden="true" style="position:absolute;left:0;right:0;top:50%;transform:translate(0,${((-50 + dir * (6 - 4 * ep)) ).toFixed(2)}%) ;font-family:${FONT.display()};font-weight:var(--display-weight);font-size:${u(size * 1.25)};line-height:1;letter-spacing:0.04em;white-space:nowrap;overflow:visible;-webkit-text-stroke:${Math.max(1, U * 0.12)}px ${rgba(PAL.primary, 0.55 * ep)};color:transparent;opacity:${(0.7 * ep).toFixed(3)};pointer-events:none">${esc(text)}</div>`;
+      echo = `<div aria-hidden="true" style="position:absolute;left:0;right:0;top:50%;transform:translate(0,${((-50 + dir * (6 - 4 * ep)) ).toFixed(2)}%) ;font-family:var(--display);font-weight:var(--display-weight);font-size:${u(size * 1.25)};line-height:1;letter-spacing:0.04em;white-space:nowrap;overflow:visible;-webkit-text-stroke:${Math.max(1, U * 0.12)}px ${rgba(PAL.primary, 0.55 * ep)};color:transparent;opacity:${(0.7 * ep).toFixed(3)};pointer-events:none">${esc(text)}</div>`;
     }
     if (mode === "word_snap") {
       const n = words.length, stagger = Math.min(0.1, T / Math.max(1, n + 1));
@@ -52,7 +52,7 @@
     } else if (mode === "tracking_zoom") {
       const p = easeOutExpo(clamp(lp / (T * 1.2)));
       const tr = lerp(0.65, -0.02, p), sc2 = lerp(1.35, 1, p) * beatKick, op = clamp(p * 2.2);
-      inner = `<span class="word" style="display:inline-block;opacity:${op.toFixed(3)};transform:scale(${sc2.toFixed(4)});letter-spacing:${tr.toFixed(3)}em;transform-origin:${wide ? "0 50%" : "50% 50%"};white-space:nowrap">${esc(text)}</span>`;
+      inner = `<span class="word" style="display:inline-block;opacity:${op.toFixed(3)};transform:scale(${sc2.toFixed(4)});letter-spacing:${tr.toFixed(3)}em;transform-origin:${wide ? "0 50%" : "50% 50%"};white-space:${text.length > (wide ? 26 : 14) ? "normal" : "nowrap"}">${esc(text)}</span>`;   // a long title wraps instead of running off the frame
     } else if (mode === "wave_text") {
       const n = words.length;
       inner = words.map((w, i) => { const p = easeOutCubic(clamp((lp * 3 - i * 0.05))); const ph = t * 2.2 - i * 0.55, amp = U * num(v.waveAmp, 1.8); return `<span class="word" style="display:inline-block;margin:0 0.12em;opacity:${p.toFixed(3)};transform:translate3d(0,${(Math.sin(ph) * amp).toFixed(2)}px,0) rotate(${(Math.cos(ph) * 3).toFixed(2)}deg);color:${(i + Math.floor(t * 2)) % 4 === 1 ? accentColor : PAL.text}">${esc(w)}</span>`; }).join("");

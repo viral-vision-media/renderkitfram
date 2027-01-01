@@ -129,14 +129,14 @@ describe("engine catalogue (generated from the Python engine)", () => {
     for (const s of cat.scenes) for (const lib of (Array.isArray(s.libs) ? s.libs : [])) expect(fs.existsSync(path.join(vendorDir, `${lib}.js`)) || fs.existsSync(path.join(vendorDir, `${lib}.css`))).toBe(true);
   });
   it("lists instruments, drums, SFX kinds with a design stage, voices and moods", () => {
-    expect(cat.instruments.length).toBe(41);
-    expect(cat.drums.length).toBe(36);
+    expect(cat.instruments.length).toBe(76); // v3.5: 41 + 35 new timbres
+    expect(cat.drums.length).toBe(64); // v3.5: 36 + 28 new voices
     expect(SFX_KINDS.length).toBeGreaterThanOrEqual(244); // 64 → v3.2 families (ui, stinger, mechanical, scifi, nature_bed, creature, foley, impact, whoosh …)
     for (const g of ["ui", "stinger", "transition", "sub_bass", "mechanical", "scifi", "nature_bed", "creature", "foley", "impact", "whoosh"]) expect(cat.sfx.kinds.some((k: { group: string }) => k.group === g)).toBe(true);
     expect(new Set(SFX_KINDS).size).toBe(SFX_KINDS.length); // no duplicates across families
-    expect(Object.keys(cat.sfx.design)).toEqual(expect.arrayContaining(["pitchSemitones", "reverb", "drive", "reverse"]));
+    expect(Object.keys(cat.sfx.design)).toEqual(expect.arrayContaining(["pitchSemitones", "reverb", "drive", "reverse", "width", "punch", "space", "distortion"]));
     expect(cat.voices.kokoro.length).toBe(54);
-    expect(BGM_MOODS.length).toBeGreaterThanOrEqual(20);
+    expect(BGM_MOODS.length).toBe(28); // v3.5: + phonk, amapiano, drum_n_bass, tech_house, reggaeton, drill, city_pop, gospel_soul
     expect(Object.keys(cat.moods)).toEqual([...BGM_MOODS]);
     expect(cat.manifestSchema.properties.scenes).toBeDefined();
   });
@@ -253,5 +253,56 @@ describe("v3.3 freehand layer inputs", () => {
     expect(ok.success).toBe(true);
     const bad = submitVideoJobSchema.safeParse({ title: "x", brief: "a", sfx: [{ kind: "custom", atSeconds: 1 }] });
     expect(bad.success).toBe(false);
+  });
+});
+
+describe("v3.5 planner direction — the auto path uses the motion layer", () => {
+  const motion = new Set(["marquee_wall", "shape_choreography", "extrude_text", "orbit_system", "hyperdimensional", "fractal_3d"]);
+  it("a promo brief-only film is carried by two pure-motion scenes and ends on a logo sting", () => {
+    const m = createProductionManifest({ title: "Midnight Radio", brief: "A launch teaser for a late-night radio show, neon nights and slow grooves", durationSeconds: 20, aspectRatios: ["16:9"] }, "prj_promo");
+    const kinds = m.scenes.map((s) => s.kind);
+    expect(kinds.filter((k) => motion.has(k)).length).toBe(2);
+    expect(kinds[kinds.length - 1]).toBe("logo_sting");
+    expect(verifyTimelineIntegrity(m.totalFrames, m.scenes, 60).valid).toBe(true);
+  });
+  it("a social clip opens on its hook word by word", () => {
+    const m = createProductionManifest({ title: "Five sounds that make a video feel expensive", brief: "A snappy TikTok listicle with a strong hook", durationSeconds: 15, aspectRatios: ["9:16"] }, "prj_social");
+    expect(m.scenes[0].kind).toBe("kinetic_captions");
+    expect(m.scenes[m.scenes.length - 1].kind).toBe("logo_sting");
+  });
+  it("an explainer keeps its explanatory slate (motion scenes are a promo/social decision, not a global one)", () => {
+    const m = createProductionManifest({ title: "How DNS works", brief: "An explainer about how domain names are resolved, step by step", durationSeconds: 20, aspectRatios: ["16:9"] }, "prj_explainer");
+    expect(m.scenes.some((s) => motion.has(s.kind))).toBe(false);
+  });
+  it("every opening pool is reachable: nine seeds produce at least seven different slates", () => {
+    const slates = new Set<string>();
+    for (let i = 0; i < 9; i++) {
+      const m = createProductionManifest({ title: "Studio notes", brief: "A calm overview of how a small studio plans, shoots and ships a short film each week", durationSeconds: 24, aspectRatios: ["16:9"] }, `prj_pool_${i}`);
+      slates.add(m.scenes.map((s) => s.kind).join(","));
+      expect(verifyTimelineIntegrity(m.totalFrames, m.scenes, 60).valid).toBe(true);
+    }
+    expect(slates.size).toBeGreaterThanOrEqual(7);
+  });
+  it("a promo with a CTA keeps the CTA as the last scene", () => {
+    const m = createProductionManifest({ title: "Launch day", brief: "A product launch announcement with energy", durationSeconds: 16, aspectRatios: ["1:1"], brandText: "Start free" }, "prj_cta");
+    expect(m.scenes[m.scenes.length - 1].kind).toBe("outro_cta");
+  });
+});
+
+describe("v3.5 scene inputs survive the job schema", () => {
+  it("keeps HUD readout values and orbit node colours in visual.items", () => {
+    const ok = submitVideoJobSchema.safeParse({
+      title: "HUD", brief: "a hud", scenes: [
+        { kind: "hud_scifi", durationSeconds: 2, visual: { items: [{ label: "DIMENSIONS", value: "4" }, { label: "PLANES", value: 6 }], rings: 2 } },
+        { kind: "orbit_system", durationSeconds: 2, visual: { items: [{ label: "Plan", color: "#ffcc00" }], orbits: 3 } },
+        { kind: "hyperdimensional", durationSeconds: 2, visual: { shape: "120cell", spin: ["zw", "xy"], trails: true } },
+      ],
+    });
+    expect(ok.success).toBe(true);
+    if (!ok.success) return;
+    const scenes = ok.data.scenes as Array<{ kind: string; visual: Record<string, unknown> }>;
+    expect((scenes[0].visual.items as unknown[])[0]).toMatchObject({ label: "DIMENSIONS", value: "4" });
+    expect((scenes[1].visual.items as unknown[])[0]).toMatchObject({ label: "Plan", color: "#ffcc00" });
+    expect(scenes[2].visual).toMatchObject({ shape: "120cell", spin: ["zw", "xy"] });
   });
 });

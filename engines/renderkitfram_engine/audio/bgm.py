@@ -3,7 +3,7 @@ synthesised bar-by-bar at 48 kHz stereo (bounded memory, works for arbitrarily l
 
 For every job the arrangement engine derives the mode, chord progression, song form (sections with energy
 arcs that follow the scene `energy`), the instrument line-up per role (keys, pad, arpeggio, bass, lead,
-counter-melody, drums, hand percussion, textures — 41 instruments + 36 percussion voices), melodic motifs,
+counter-melody, drums, hand percussion, textures — 76 instruments + 64 percussion voices), melodic motifs,
 bass/arp patterns and drum grooves. Notes are humanised (micro-timing, velocity accents, swing), each track
 gets EQ/pan/reverb/delay sends, the master bus is glued and limited. Everything is deterministic per seed and
 can be steered through the manifest (`audio.bgm`: instruments per role, mode, progression, drum style, density).
@@ -63,43 +63,60 @@ def _bucket(dur: float) -> float:
 
 
 # ---------------------------------------------------------------- block FX
-class _BlockFx:
-    """Per-block processing: convolution reverb and feedback delay whose tails carry across blocks."""
+# Reverb character per mood family (the tail is where "cheap" is most audible: a hall forcinematic scores,
+# a plate for pop / EDM, a room for jazz and lofi, a chamber for acoustic and orchestral music).
+_REVERB_KIND: list[tuple[tuple[str, ...], str]] = [
+    (("epic", "heroic", "trailer", "noir"), "hall"), (("cinematic", "dark", "ambient"), "cathedral"), (("lofi", "jazz", "city_pop", "gospel"), "room"),
+    (("acoustic", "folk", "warm"), "chamber"), (("phonk", "drill"), "chamber"),
+]
 
-    def __init__(self, arr: A.Arrangement, seed: int, block_samples: int):
+
+def reverb_kind(mood: str) -> str:
+    for keys, kind in _REVERB_KIND:
+        if any(k in mood for k in keys):
+            return kind
+    return "plate"
+
+
+class _BlockFx:
+    """Per-block processing: studio convolution reverb and a true ping-pong delay whose tails carry across blocks.
+    The reverb send is band-limited (no mud below 280 Hz, no hiss above 7 kHz) so the tail adds space, not noise."""
+
+    def __init__(self, arr: A.Arrangement, seed: int, block_samples: int, mood: str = ""):
         rng = np.random.default_rng(seed ^ 0x5A17)
-        self.block = block_samples
-        self.ir = dsp.make_ir(arr.reverb_s, predelay_ms=14.0 + 6 * (arr.reverb_s > 2.5), brightness_hz=7000 if arr.reverb_s < 2 else 5200, rng=rng)
+        kind = reverb_kind(mood)
+        secs = max(0.8, float(arr.reverb_s))
+        self.ir = dsp.make_ir_v2(secs, kind, predelay_ms=(14.0 + 6 * (arr.reverb_s > 2.5)) if kind in ("hall", "cathedral", "chamber") else None, rng=rng)
         self.rev_tail = np.zeros((self.ir.shape[0] - 1, 2), dtype=np.float32)
+        self.block = block_samples
         self.delay_s = 60.0 / arr.bpm * (0.75 if arr.pump else 1.5)  # dotted-8th for electronic, dotted-quarter otherwise
-        self.carry_len = int(2.5 * SR)
+        self.taps = 8
+        self.carry_len = int(self.delay_s * self.taps * SR) + 2
         self.del_carry = np.zeros((self.carry_len, 2), dtype=np.float32)
         self.pump_tau = 60.0 / arr.bpm * 0.45
+        self.wet = 0.55 if kind in ("plate", "room") else 0.7
 
     def process(self, dry: np.ndarray, rev_send: np.ndarray, del_send: np.ndarray) -> np.ndarray:
-        rev_out = np.empty_like(rev_send)
         tail_in = self.rev_tail.shape[0]
+        for ch in range(2):  # band-limit the send: the tail carries space, not rumble or hiss
+            rev_send[:, ch] = dsp.rbj_highpass(rev_send[:, ch], 280.0, 0.7071)
+            rev_send[:, ch] = dsp.lowpass(rev_send[:, ch], 7000.0, 2)
+            del_send[:, ch] = dsp.lowpass(dsp.rbj_highpass(del_send[:, ch], 250.0, 0.7071), 6500.0, 1)
+        rev_out = np.empty_like(rev_send)
         for ch in range(2):
             y = dsp.convolve(rev_send[:, ch].astype(np.float64), self.ir[:, ch], trim=False).astype(np.float32)
             y[:tail_in] += self.rev_tail[:, ch]
             rev_out[:, ch] = y[: self.block]
             self.rev_tail[:, ch] = y[self.block : self.block + tail_in]
-        del_out = np.empty_like(del_send)
-        for ch in range(2):
-            # echo the new send only and ADD the previous block's echo tail (re-echoing the carried tail
-            # doubled/tripled every repeat after a block boundary)
-            y = dsp.echo(del_send[:, ch].astype(np.float64), self.delay_s, 0.32)
-            y = y[: self.block + self.carry_len]
-            take = min(self.carry_len, y.shape[0])
-            y[:take] += self.del_carry[:take, ch]
-            del_out[:, ch] = y[: self.block]
-            pad = np.zeros(self.carry_len, dtype=np.float32)
-            tail = y[self.block :]
-            take = min(len(tail), self.carry_len)
-            pad[:take] = tail[:take]
-            self.del_carry[:, ch] = pad
-        pingpong = 0.5 * del_out + 0.5 * del_out[:, ::-1]  # echoes alternate sides
-        return (dry + dsp.widen(rev_out, 1.25) * 0.9 + pingpong * 0.8).astype(np.float32)
+        mono_send = del_send.mean(axis=1)
+        pp = dsp.pingpong(mono_send, self.delay_s, feedback=0.36, damping=0.3, taps=self.taps)  # stereo echoes, alternating sides
+        echoes = np.zeros((self.block + self.carry_len, 2), dtype=np.float32)
+        take = min(echoes.shape[0], pp.shape[0])
+        echoes[:take] += pp[:take]
+        echoes[: self.carry_len] += self.del_carry  # the previous block's echoes keep ringing (added, never re-echoed)
+        del_out = echoes[: self.block].copy()
+        self.del_carry[:] = echoes[self.block : self.block + self.carry_len]
+        return (dry + dsp.widen(rev_out, 1.45) * self.wet + del_out * 0.7).astype(np.float32)
 
 
 def _pump_env(n: int, kick_times: list[float], tau: float, depth: float) -> np.ndarray:
@@ -174,11 +191,56 @@ def _chord_tones(chord: A.Chord, arr: A.Arrangement, octave: int = 0) -> list[in
     return [int(arr.tonic + t + 12 * octave) for t in chord.tones]
 
 
+# Every instrument is levelled per note, so a 3–4 note chord carries 5–6 dB more energy than a single bass
+# note. These trims restore a mix engineer's balance: the bass forward, the chords back off, the lead up.
+_ROLE_TRIM_DB = {"bass": 3.5, "pad": -2.5, "keys": -1.5, "arp": -1.0, "lead": 1.0, "counter": -2.0, "texture": -3.0}
+# where each role's chords sit (semitones above the tonic octave) and how they are spaced
+_ROLE_CENTER = {"pad": 12, "keys": 7}
+
+
+def _voicing(chord: A.Chord, arr: A.Arrangement, track: A.TrackSpec, rng: np.random.Generator, sustained: bool) -> list[int]:
+    """A chord voicing with voice leading: each upper voice moves to the nearest chord tone of the new chord
+    (no more blocky root-position triads). Pads get an open spread (root low, 5th, then the colour tones on
+    top); rhythmic keys get a compact, led triad/seventh. The root is kept in the bass for every role."""
+    tones = sorted(set(_chord_tones(chord, arr, 0) + _chord_tones(chord, arr, 1)))
+    pcs = sorted({t % 12 for t in _chord_tones(chord, arr, 0)})
+    state = arr.__dict__.setdefault("_voicing_state", {})
+    prev = state.get(track.role)
+    center = arr.tonic + _ROLE_CENTER.get(track.role, 7) + 12 * track.octaves
+    n_upper = 3 if len(pcs) >= 4 else 2
+    upper_pcs = [p for p in pcs if p != pcs[0]] or pcs[1:]
+    if sustained:  # open pad voicing: fifth low, colour tones (3rd, 7th, 9th) on top
+        upper_pcs = (upper_pcs[1:] + upper_pcs[:1]) if rng.random() < 0.35 and len(upper_pcs) > 2 else upper_pcs
+        upper_pcs = [pcs[0]] + upper_pcs
+        n_upper = min(3, len(upper_pcs))
+    if prev:
+        upper = []
+        for i in range(n_upper):
+            target = prev[1 + i] if 1 + i < len(prev) else prev[-1] + 2
+            cands = [center + ((p - center) % 12) + 12 * k for p in upper_pcs for k in (-1, 0, 1)]
+            upper.append(min(cands, key=lambda c: (abs(c - target), c)))
+        upper = sorted(upper)
+        if len(set(upper)) < n_upper:  # voices collapsed onto one note: spread them again
+            upper = sorted({min((center + ((p - center) % 12) + 12 * k for p in upper_pcs for k in (-1, 0, 1)), key=lambda c: abs(c - center + 3 * i)) for i in range(n_upper)})[:n_upper]
+    else:
+        upper = sorted({center + ((p - center) % 12) + 12 * k for p in upper_pcs for k in (0, 1)})[:n_upper]
+        if len(upper) < n_upper:
+            upper = [center + ((p - center) % 12) for p in upper_pcs][:n_upper]
+    low = center - 12 + ((pcs[0] - center) % 12)
+    if sustained:  # the fifth between the bass and the top voices (an open, orchestral spread)
+        fifth = pcs[0] + 7
+        voicing = [low, low + ((fifth - low) % 12)] + upper
+    else:
+        voicing = [low] + upper
+    voicing[0] = max(voicing[0], arr.tonic - 12)
+    state[track.role] = voicing
+    return voicing
+
+
 def _place_chord(buf, rev, dly, inst, chord, arr, track, bar_offset, bar_sec, energy, rng, humanize, pan, *, sustained=False, rhythm=None, gate=1.0) -> None:
-    tones = _chord_tones(chord, arr, 0)
-    root = tones[0]
-    voicing = tones[:3] + ([tones[3]] if len(tones) > 3 and rng.random() < 0.6 else [])
-    g = _lin(track.gain_db) * gate
+    voicing = _voicing(chord, arr, track, rng, sustained)
+    root = voicing[0]
+    g = _lin(track.gain_db + _ROLE_TRIM_DB.get(track.role, 0.0)) * gate
     if sustained:
         start = bar_offset + int(_human_offset(arr.humanize_ms, rng, humanize, 0, 0, bar_sec / 4) * SR)
         vel = 0.55 + 0.25 * energy
@@ -310,12 +372,19 @@ def _place_drums(buf, rev, dly, arr, bar_offset, bar_sec, energy, rng, humanize,
             hits = sorted(set(base) | {10, 12, 13, 14, 15})  # roll into the next section
         if voice == "hat_closed" and energy < 0.45 and arr.drum_style in ("four_on_floor", "trap", "rock"):
             hits = base[::2]
-        for step in hits:
+        ghosts = A.drum_ghosts_for(arr.drum_style, voice)
+        for step in hits + [g for g in ghosts if g not in hits]:
             off = _human_offset(arr.humanize_ms * 0.6, rng, humanize, arr.swing, step, beat)
             start = bar_offset + int(step / 16 * bar_sec * SR + off * SR)
-            vel = (0.5 + 0.4 * (step % 8 == 0)) * (0.65 + 0.35 * energy) * float(rng.uniform(0.9, 1.05))
-            if step in (4, 12) and voice in ("snare", "snare_soft", "clap"):
-                vel = 0.85 * (0.7 + 0.3 * energy)
+            if step in ghosts and step not in hits:
+                hit = D.hit(voice, 0.28, arr.seed + step + 99)
+                _add(buf, hit, start, _lin(track.gain_db), track.pan - 0.05, rev, track.reverb * 0.4)
+                continue
+            vel = (0.5 + 0.4 * (step % 8 == 0) + 0.12 * (step % 4 == 0)) * (0.65 + 0.35 * energy) * float(rng.uniform(0.92, 1.05))
+            if step in (4, 12) and voice in ("snare", "snare_soft", "snare_trap", "clap", "clap_909"):
+                vel = 0.9 * (0.7 + 0.3 * energy)
+            if voice in ("kick", "kick_soft", "kick_808", "kick_punch", "kick_trap") and step == 0:
+                vel = 1.0
             if voice in ("kick", "kick_soft", "kick_808"):
                 kick_times.append(start / SR)
             hit = D.hit(voice, min(1.0, vel), arr.seed + step)
@@ -341,6 +410,38 @@ def _place_perc(buf, rev, dly, arr, bar_offset, bar_sec, energy, rng) -> None:
 
 
 # ---------------------------------------------------------------- composer
+def _mix_buses(buses: dict[str, np.ndarray], arr: A.Arrangement, kick_times: list[float], fx: _BlockFx) -> np.ndarray:
+    """The mix bus per role: EQ carving (every chord instrument leaves the bass its room), stereo width,
+    drive where it helps, parallel drum compression — then the sidechain pump on the duckable roles."""
+    def ch(x: np.ndarray, fn) -> np.ndarray:  # apply a mono processor to both channels
+        return np.stack([fn(x[:, 0]), fn(x[:, 1])], axis=1).astype(np.float32)
+
+    pad, keys, arp, bass = buses["pad"], buses["keys"], buses["arp"], buses["bass"]
+    pad[:] = ch(pad, lambda c: dsp.lowpass(dsp.rbj_highpass(c, 160.0, 0.7071), 7500.0, 2))
+    pad[:] = dsp.stereo_width(pad, 1.55, 1.0, 200.0)
+    keys[:] = ch(keys, lambda c: dsp.rbj_highpass(c, 130.0, 0.7071))
+    # "mud cut": the chord instruments give back the 250–450 Hz region they share with the bass
+    pad[:] = ch(pad, lambda c: dsp.peaking(c, 320.0, -2.5, 1.2))
+    keys[:] = ch(keys, lambda c: dsp.peaking(c, 320.0, -2.5, 1.2))
+    arp[:] = ch(arp, lambda c: dsp.lowpass(dsp.rbj_highpass(c, 300.0, 0.7071), 9500.0, 2))
+    arp[:] = dsp.stereo_width(arp, 1.45, 1.0, 300.0)
+    bass[:] = ch(bass, lambda c: dsp.tape_sat(dsp.lowpass(c, 2100.0, 2), 1.3, 0.35))
+    bass[:] = dsp.bass_mono(bass, 110.0)
+    buses["lead"][:] = ch(buses["lead"], lambda c: dsp.rbj_highpass(c, 220.0, 0.7071))
+    buses["counter"][:] = ch(buses["counter"], lambda c: dsp.rbj_highpass(c, 300.0, 0.7071))
+    buses["texture"][:] = ch(buses["texture"], lambda c: dsp.rbj_highpass(c, 500.0, 0.7071))
+    buses["texture"][:] = dsp.stereo_width(buses["texture"], 1.6, 1.0, 500.0)
+    buses["lead"][:] = dsp.stereo_decorr(buses["lead"], 0.6)
+    drums = buses["drums"]
+    drums[:] = ch(drums, lambda c: dsp.rbj_highpass(c, 38.0, 0.7071))
+    drums += 0.4 * ch(drums, lambda c: dsp.compressor(c, threshold_db=-26.0, ratio=4.0, attack_ms=2.0, release_ms=90.0, knee_db=4.0))  # parallel punch
+    duckable = pad + keys + arp + bass + buses["texture"]
+    steady = buses["lead"] + buses["counter"] + drums + buses["fx"]
+    if arr.pump:
+        return (duckable * _pump_env(duckable.shape[0], kick_times, fx.pump_tau, 0.45)[:, None] + steady).astype(np.float32)
+    return (duckable + steady).astype(np.float32)
+
+
 def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = None, progress=None) -> dict:  # noqa: ANN001
     """Render the BGM stem to `out_path` (float32 WAV, 48 kHz stereo, exactly totalAudioSamples)."""
     bgm = manifest.audio.bgm
@@ -379,7 +480,7 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
     bars_per_block = max(1, round(16.0 / bar_sec))
     block_n = bar_n * bars_per_block
     tail_n = int(5.0 * SR)
-    fx = _BlockFx(arr, seed, block_n + tail_n)
+    fx = _BlockFx(arr, seed, block_n + tail_n, mood)
     humanize = bool(getattr(bgm, "humanize", True))
 
     written = 0
@@ -389,10 +490,9 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
     with sf.SoundFile(str(out_path), "w", samplerate=SR, channels=2, subtype="FLOAT") as w:
         for block_start in range(0, n_bars, bars_per_block):
             bars = range(block_start, min(n_bars, block_start + bars_per_block))
-            buf = np.zeros((block_n + tail_n, 2), dtype=np.float32)  # steady bus (lead, drums, fx)
-            duck = np.zeros_like(buf)  # pumpable bus (pad, keys, arp, bass, texture)
-            rev_send = np.zeros_like(buf)
-            del_send = np.zeros_like(buf)
+            buses = {role: np.zeros((block_n + tail_n, 2), dtype=np.float32) for role in ("pad", "keys", "arp", "bass", "lead", "counter", "texture", "drums", "fx")}
+            rev_send = np.zeros((block_n + tail_n, 2), dtype=np.float32)
+            del_send = np.zeros_like(rev_send)
             kick_times: list[float] = []
             for bi, b in enumerate(bars):
                 bar_offset = bi * bar_n
@@ -407,7 +507,7 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
 
                 for ti, track in enumerate(arr.tracks):
                     role, inst = track.role, track.instrument
-                    target = duck if role in DUCKABLE else buf
+                    target = buses[role] if role in buses else buses["fx"]
                     if in_intro and role not in ("pad", "texture", "keys"):
                         continue
                     if in_outro and role in ("arp", "counter", "lead", "extra"):  # the outro resolves; melodic layers thin out
@@ -426,34 +526,31 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
                         _place_bass(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, chord_seq=arr.chords, bar=b)
                     elif role == "lead":
                         if section.name not in ("intro", "outro"):
-                            _place_melody(buf, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, phrases=arr.phrases, bar_in_phrase=b % 2, register=arr.lead_register, section_name=section.name, gate=0.55 + 0.45 * energy)
+                            _place_melody(buses["lead"], rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, phrases=arr.phrases, bar_in_phrase=b % 2, register=arr.lead_register, section_name=section.name, gate=0.55 + 0.45 * energy)
                     elif role == "counter":
                         if energy > 0.55 and section.name not in ("intro", "outro"):
-                            _place_melody(buf, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, phrases=arr.counter_phrases, bar_in_phrase=(b + 1) % 2, register=arr.lead_register - 5, section_name=section.name, gate=0.8, sparse=True)
+                            _place_melody(buses["counter"], rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, trng, humanize, pan, phrases=arr.counter_phrases, bar_in_phrase=(b + 1) % 2, register=arr.lead_register - 5, section_name=section.name, gate=0.8, sparse=True)
                     elif role == "texture":
                         _place_texture(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, energy, pan, gate=0.8 + 0.2 * energy)
                     else:
                         _place_arp(target, rev_send, del_send, inst, chord, arr, track, bar_offset, bar_sec, max(energy, 0.6), trng, humanize, pan)
 
                 if not in_intro:
-                    _place_drums(buf, rev_send, del_send, arr, bar_offset, bar_sec, 0.35 if in_outro else energy, brng, humanize, kick_times, fill=section_end)
+                    _place_drums(buses["drums"], rev_send, del_send, arr, bar_offset, bar_sec, 0.35 if in_outro else energy, brng, humanize, kick_times, fill=section_end)
                     if not in_outro:
-                        _place_perc(buf, rev_send, del_send, arr, bar_offset, bar_sec, energy, brng)
+                        _place_perc(buses["drums"], rev_send, del_send, arr, bar_offset, bar_sec, energy, brng)
 
                 if section_end and section.name != "intro" and (arr.pump or mood in ("epic_trailer", "dark_tension", "warm_inspirational")):
                     r = _riser(bar_n, brng) * (0.4 if arr.pump else 0.25)
-                    _add(buf, dsp.stereo(r), bar_offset, 1.0, rev=rev_send, rev_amt=0.3)
+                    _add(buses["fx"], dsp.stereo(r), bar_offset, 1.0, rev=rev_send, rev_amt=0.3)
                 if section.start_bar == b and section.name != "intro" and b > 0:
                     hit = D.hit("ride" if arr.drum_style in ("soft_kit", "jazz_brushes") else "crash", 0.75, seed + b)
-                    _add(buf, hit, bar_offset, _lin(-13.0), rev=rev_send, rev_amt=0.25)
+                    _add(buses["drums"], hit, bar_offset, _lin(-6.0), rev=rev_send, rev_amt=0.25)
                 if arr.pump and section.start_bar == b and b > 0 and section.name in ("b", "b2"):  # sub drop into the drop
                     drop = D.hit("kick_808", 1.0, seed + 3 * b, tune_semitones=-5)
-                    _add(buf, drop, bar_offset, _lin(-9.0))
+                    _add(buses["drums"], drop, bar_offset, _lin(-2.0))
 
-            if arr.pump:
-                out = duck * _pump_env(duck.shape[0], kick_times, fx.pump_tau, 0.5)[:, None] + buf
-            else:
-                out = buf + duck
+            out = _mix_buses(buses, arr, kick_times, fx)
             out = fx.process(out, rev_send, del_send)
             out[:tail_n] += carry
             n_out = min(block_n, n_samples - written)  # the rendered tail belongs to the next block
@@ -469,7 +566,7 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
                 progress(written / n_samples)
         if written < n_samples:
             w.write(np.zeros((n_samples - written, 2), dtype=np.float32))
-    _finish_level_and_fades(out_path, n_samples, bgm.volumeDb, bgm.fadeInSeconds, bgm.fadeOutSeconds, retro=arr.retro)
+    _finish_level_and_fades(out_path, n_samples, bgm.volumeDb, bgm.fadeInSeconds, bgm.fadeOutSeconds, retro=arr.retro, mood=mood, pump=arr.pump)
     used = sorted({t.instrument for t in arr.tracks} | {t.instrument for t in arr.drums})
     return {
         "enabled": True, "source": "procedural", "engine": "arrangement-v3", "mood": mood, "bpm": arr.bpm, "key": bgm.key, "mode": arr.mode,
@@ -482,22 +579,33 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
     }
 
 
-def _finish_level_and_fades(path, n_samples: int, volume_db: float, fade_in: float, fade_out: float, *, retro: bool = False) -> None:
-    """Master bus: sub filter, vinyl hiss (lofi), glue compression, limiter, fades and the configured volume —
-    in 10 s blocks so long-form stays memory-bounded. Final pass rescales the processed mix to its true peak."""
+# "retro" used to low-pass whole moods at 4.6 kHz (which threw away every cymbal and all the air).
+# Only the lofi genre keeps a deliberate tape-roll-off; the other retro moods keep their top end.
+_RETRO_LP_HZ = {"lofi_study": 7200.0, "phonk": 13000.0}
+_OTT_MOODS = ("electronic_pulse", "dance_pop", "future_bass", "tech_house", "drum_n_bass", "synthwave_retro", "sports_energy", "drill", "reggaeton", "trap")
+
+
+def _finish_level_and_fades(path, n_samples: int, volume_db: float, fade_in: float, fade_out: float, *, retro: bool = False, mood: str = "", pump: bool = False) -> None:
+    """Master bus in 10 s blocks (bounded memory): sub clean-up, bass made mono (phone-safe), stereo image,
+    optional tape colour (driven saturation, wow, a trace of hiss) for retro moods, multiband 'OTT' density
+    for club moods, glue compression, limiter, fades and the configured volume. Final pass rescales to the
+    true peak."""
     peak = 0.0
     for blk in sf.blocks(str(path), blocksize=SR * 10, dtype="float64", always_2d=True):
         peak = max(peak, float(np.max(np.abs(blk))))
     gain = _lin(volume_db) * _lin(-1.0) / (peak if peak > 1e-6 else 1.0)
     fi = min(n_samples // 2, int(fade_in * SR))
     fo = min(n_samples // 2, int(fade_out * SR))
-    sos_hp = butter(2, 32 / (SR * 0.5), btype="high", output="sos")
+    sos_hp = butter(2, 28 / (SR * 0.5), btype="high", output="sos")
     zi_hp = np.repeat(sosfilt_zi(sos_hp)[:, :, None], 2, axis=2)
-    sos_lp = butter(2, 4600 / (SR * 0.5), btype="low", output="sos") if retro else None
+    lp_hz = _RETRO_LP_HZ.get(mood) if retro else None
+    sos_lp = butter(2, lp_hz / (SR * 0.5), btype="low", output="sos") if lp_hz else None
     zi_lp = np.repeat(sosfilt_zi(sos_lp)[:, :, None], 2, axis=2) if sos_lp is not None else None
     tmp = path.with_suffix(".proc.wav")
     final = path.with_suffix(".lvl.wav")
     vinyl = np.random.default_rng(11)
+    ott = mood in _OTT_MOODS
+    tape = retro
 
     def shaped(blk: np.ndarray, pos: int) -> np.ndarray:
         idx = np.arange(pos, pos + len(blk))
@@ -513,20 +621,37 @@ def _finish_level_and_fades(path, n_samples: int, volume_db: float, fade_in: flo
     with sf.SoundFile(str(tmp), "w", samplerate=SR, channels=2, subtype="FLOAT") as out:
         for blk in sf.blocks(str(path), blocksize=SR * 10, dtype="float64", always_2d=True):
             blk, zi_hp = sosfilt(sos_hp, blk, axis=0, zi=zi_hp)
-            if sos_lp is not None:
-                blk, zi_lp = sosfilt(sos_lp, blk, axis=0, zi=zi_lp)
-                blk = blk + vinyl.standard_normal(blk.shape) * 0.006  # vinyl hiss
+            blk = blk.astype(np.float32)
+            blk = dsp.bass_mono(blk, 110.0)
+            blk = dsp.stereo_width(blk, 1.2, 1.0, 160.0)
+            if tape:
+                blk = ch2(blk, lambda c: dsp.wow_flutter(dsp.tape_sat(c, 1.25, 0.3, 1.0)))
+                blk = blk + vinyl.standard_normal(blk.shape).astype(np.float32) * (0.004 if lp_hz else 0.0015)  # a trace of hiss
+            if ott:
+                blk = dsp.multiband_compress(blk, 180.0, 2400.0, threshold_db=-18.0, ratio=2.0, upward=0.3)
+            else:
+                blk = blk + 0.18 * dsp.exciter(blk, 0.35)  # air and presence without level change
+                blk = ch2(blk, lambda c: dsp.shelf(c, 6000.0, 1.5, True))
+            if pump:  # a little more weight and bite for club moods
+                blk = ch2(blk, lambda c: dsp.shelf(dsp.shelf(c, 110.0, 1.5, False), 3000.0, 0.8, True))
             blk = dsp.compressor(blk.astype(np.float32), threshold_db=-16.0, ratio=2.2, attack_ms=12.0, release_ms=160.0, knee_db=8.0)
+            if sos_lp is not None:
+                blk, zi_lp = sosfilt(sos_lp, blk.astype(np.float64), axis=0, zi=zi_lp)
+                blk = blk.astype(np.float32)
             blk = shaped(blk, pos)
             blk = dsp.limiter((blk * gain).astype(np.float32), -3.0)
             peak2 = max(peak2, float(np.max(np.abs(blk))))
             out.write(blk.astype(np.float32))
             pos += len(blk)
-    # the configured BGM volume is the final true-peak target (volumeDb − 1 dBFS): without this the earlier
-    # limiter pass + rescale discarded it and the stem always came out at −1 dBFS, burying the narration
+    # the configured BGM volume is the final true-peak target (volumeDb − 1 dBFS)
     fix = _lin(volume_db) * _lin(-1.0) / peak2 if peak2 > 1e-6 else 1.0
     with sf.SoundFile(str(final), "w", samplerate=SR, channels=2, subtype="FLOAT") as out:
         for blk in sf.blocks(str(tmp), blocksize=SR * 10, dtype="float32", always_2d=True):
             out.write((blk * fix).astype(np.float32))
     tmp.unlink(missing_ok=True)
     final.replace(path)
+
+
+def ch2(x: np.ndarray, fn) -> np.ndarray:
+    """Apply a mono processor to both channels of a stereo block."""
+    return np.stack([fn(x[:, 0]), fn(x[:, 1])], axis=1).astype(np.float32)

@@ -98,29 +98,36 @@ def test_mix_stem_never_exceeds_full_scale(tmp_path: Path):
 
 
 def test_delay_tail_crosses_block_boundaries_without_re_echo():
-    """An echo tail carried into the next block is added, not fed through the delay again."""
+    """A ping-pong echo tail carried into the next block is added, not fed through the delay again: the
+    block-wise result equals one pass of the delay over the whole signal (no repeat is weighted twice)."""
     fx = bgm_lib._BlockFx.__new__(bgm_lib._BlockFx)
     fx.block = SR  # 1 s blocks
-    fx.carry_len = int(2.5 * SR)
+    fx.delay_s = 0.25
+    fx.taps = 8
+    fx.carry_len = int(fx.delay_s * fx.taps * SR) + 2
     fx.del_carry = np.zeros((fx.carry_len, 2), dtype=np.float32)
     fx.rev_tail = np.zeros((0, 2), dtype=np.float32)
     fx.ir = np.zeros((1, 2), dtype=np.float32)
-    fx.delay_s = 0.25
-    fx.pump_tau = 0.1
+    fx.wet = 0.0
     zeros = lambda: np.zeros((fx.block, 2), dtype=np.float32)  # noqa: E731
     impulse = zeros()
-    impulse[0, 0] = 1.0  # one click on the left at t=0; repeats expected at 0.25 s intervals
+    impulse[0, 0] = 1.0  # one click at t=0; repeats alternate L / R every 0.25 s
     pieces = []
     send = impulse
     for _ in range(4):
-        pieces.append(fx.process(zeros(), zeros(), send)[..., 0] / 0.4)  # ping-pong: L out = 0.8·0.5·echo_L
+        pieces.append(fx.process(zeros(), zeros(), send))
         send = zeros()
     got = np.concatenate(pieces)
-    full = np.zeros((4 * fx.block,), dtype=np.float64)
-    full[0] = 1.0
-    reference = dsp.echo(full, 0.25, 0.32)[: len(got)]  # the delay is LTI: one pass over the whole signal is the truth
-    # with the old code every repeat after the 1 s boundary was weighted (k+1)×; now it matches a single pass
-    assert np.max(np.abs(got - reference)) < 2e-3 * _peak(reference)
+    full = zeros()[:0].reshape(0, 2)
+    full = np.zeros((4 * fx.block, 2), dtype=np.float32)
+    full[0, 0] = 1.0
+    # the block path band-limits the delay send (no rumble, no hiss in the echoes): filter the reference the same way
+    full = np.stack([dsp.lowpass(dsp.rbj_highpass(full[:, c], 250.0, 0.7071), 6500.0, 1) for c in range(2)], axis=1)
+    reference = dsp.fit_length(dsp.pingpong(full, 0.25, feedback=0.36, damping=0.3, taps=8), len(got)) * 0.7
+    assert np.allclose(got, reference, atol=1e-5), float(np.max(np.abs(got - reference)))
+    # ping-pong: the first repeat is on the left, the second on the right
+    assert abs(got[int(0.25 * SR), 0]) > 0.005 and abs(got[int(0.25 * SR), 1]) < 1e-6
+    assert abs(got[int(0.5 * SR), 1]) > 0.0005 and abs(got[int(0.5 * SR), 0]) < 1e-6
 
 
 def test_designed_sfx_pitched_down_does_not_end_mid_sound():

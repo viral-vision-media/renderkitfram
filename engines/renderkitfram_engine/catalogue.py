@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from . import ENGINE_VERSION
+from .playbook import PLAYBOOK
 from .audio.sfxrecipe import RECIPE_DOC
 from .audio import DESIGN_DEFAULT, DESIGN_DOC, DESIGN_RANGES, MOODS, all_kinds, sfx_catalogue, voice_style_catalogue
 from .audio.arrangement import BASS_STYLES, DRUM_STYLES, MOODS as MOOD_DEFS
@@ -25,6 +26,7 @@ def scene_catalogue() -> list[dict[str, Any]]:
 def build_catalogue() -> dict[str, Any]:
     return {
         "engineVersion": ENGINE_VERSION,
+        "playbook": PLAYBOOK,
         "moods": {m: {k: v for k, v in d.items() if k not in ("instruments",)} | {"instruments": {r: list(v) for r, v in (d.get("instruments") or {}).items()}} for m, d in MOOD_DEFS.items()},
         "drumStyles": {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in DRUM_STYLES.items()} if isinstance(DRUM_STYLES, dict) else list(DRUM_STYLES),
         "bassStyles": {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in BASS_STYLES.items()} if isinstance(BASS_STYLES, dict) else list(BASS_STYLES),

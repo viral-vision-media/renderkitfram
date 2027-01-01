@@ -466,3 +466,303 @@ def fit_length(x: np.ndarray, n: int) -> np.ndarray:
     if len(x) > n:
         return x[:n]
     return np.concatenate([x, np.zeros(n - len(x), dtype=x.dtype)])
+
+
+# ================================================================ v3.5 studio DSP
+# Resonant filters, studio reverb, true ping-pong delay, multiband compression, transient shaping,
+# granular pitch shift, tape colour — every function vectorised (numpy / scipy) and deterministic.
+
+def rbj_lowpass(x: np.ndarray, cutoff: float, q: float = 0.7071, sr: int = SR) -> np.ndarray:
+    """RBJ biquad low-pass with resonance `q` (0.5 = Butterworth-flat, 1–8 = resonant, the sound of acid
+    plucks and analog synth basses). `signal.butter` cannot do this: it has no Q."""
+    c = float(np.clip(cutoff, 10.0, sr * 0.45))
+    w = 2 * np.pi * c / sr
+    alpha = np.sin(w) / (2 * max(0.1, q))
+    cw = np.cos(w)
+    b = np.array([(1 - cw) / 2, 1 - cw, (1 - cw) / 2])
+    a = np.array([1 + alpha, -2 * cw, 1 - alpha])
+    return signal.lfilter(b / a[0], a / a[0], x, axis=0).astype(FLOAT)
+
+
+def rbj_highpass(x: np.ndarray, cutoff: float, q: float = 0.7071, sr: int = SR) -> np.ndarray:
+    c = float(np.clip(cutoff, 10.0, sr * 0.45))
+    w = 2 * np.pi * c / sr
+    alpha = np.sin(w) / (2 * max(0.1, q))
+    cw = np.cos(w)
+    b = np.array([(1 + cw) / 2, -(1 + cw), (1 + cw) / 2])
+    a = np.array([1 + alpha, -2 * cw, 1 - alpha])
+    return signal.lfilter(b / a[0], a / a[0], x, axis=0).astype(FLOAT)
+
+
+def rbj_bandpass(x: np.ndarray, centre: float, q: float = 1.0, sr: int = SR) -> np.ndarray:
+    """Constant-skirt-peak band-pass (gain 0 dB at the centre)."""
+    c = float(np.clip(centre, 10.0, sr * 0.45))
+    w = 2 * np.pi * c / sr
+    alpha = np.sin(w) / (2 * max(0.1, q))
+    b = np.array([alpha, 0.0, -alpha])
+    a = np.array([1 + alpha, -2 * np.cos(w), 1 - alpha])
+    return signal.lfilter(b / a[0], a / a[0], x, axis=0).astype(FLOAT)
+
+
+def resonant_sweep(x: np.ndarray, cutoffs: np.ndarray, q=2.0, segments: int = 48, sr: int = SR) -> np.ndarray:
+    """Low-pass whose cutoff AND resonance follow per-sample curves (cutoffs, q) — a filter sweep with a
+    moving peak, built from RBJ biquad sections that share their state. The classic synth-pluck / acid sweep."""
+    n = len(x)
+    if n == 0:
+        return x
+    xs = np.linspace(0, n - 1, segments + 1)
+    cuts = np.interp(xs, np.arange(n), np.broadcast_to(np.asarray(cutoffs, dtype=np.float64), (n,)))
+    qs = np.interp(xs, np.arange(n), np.broadcast_to(np.asarray(q, dtype=np.float64), (n,)))
+    out = np.empty_like(x, dtype=np.float64)
+    zi = None
+    edges = np.linspace(0, n, segments + 1).astype(int)
+    for i in range(segments):
+        s, e = edges[i], edges[i + 1]
+        if e <= s:
+            continue
+        c = float(np.clip((cuts[i] + cuts[i + 1]) / 2, 20.0, sr * 0.45))
+        qq = float(np.clip((qs[i] + qs[i + 1]) / 2, 0.2, 12.0))
+        w = 2 * np.pi * c / sr
+        alpha = np.sin(w) / (2 * qq)
+        cw = np.cos(w)
+        b = np.array([(1 - cw) / 2, 1 - cw, (1 - cw) / 2])
+        a = np.array([1 + alpha, -2 * cw, 1 - alpha])
+        b, a = b / a[0], a / a[0]
+        if zi is None:
+            zi = signal.lfilter_zi(b, a)
+            zi = (np.stack([zi] * x.shape[1], axis=-1) * x[s]) if x.ndim == 2 else zi * x[s]
+        y, zi = signal.lfilter(b, a, x[s:e], axis=0, zi=zi)
+        out[s:e] = y
+    return out.astype(FLOAT)
+
+
+def stereo_decorr(st: np.ndarray, amount: float = 0.3) -> np.ndarray:
+    """Slightly delay the side signal so a near-mono source keeps some width when the listener is off-axis,
+    without smearing transients (Haas-style, sub-millisecond)."""
+    if amount <= 0 or len(st) < 64:
+        return st
+    d = max(1, int(amount * 0.012 * SR))
+    side = (st[:, 0] - st[:, 1]) * 0.5
+    side_d = np.concatenate([np.zeros(d, dtype=side.dtype), side[:-d]])
+    mid = (st[:, 0] + st[:, 1]) * 0.5
+    return np.stack([mid + side_d, mid - side_d], axis=1).astype(FLOAT)
+
+
+def make_ir_v2(seconds: float, kind: str = "hall", predelay_ms: float | None = None, damping: float = 0.5, rng: np.random.Generator | None = None, stereo: bool = True, sr: int = SR) -> np.ndarray:
+    """Studio reverb impulse: discrete early reflections + a diffuse tail that *builds up* (a real room does
+    not start with a burst of noise) and gets darker as it decays. Kinds: plate (dense, bright, instant),
+    room (short, intimate), chamber (warm, even), hall (deep, wide), cathedral (very long)."""
+    rng = rng or np.random.default_rng(11)
+    n = max(64, int(seconds * sr))
+    presets = {
+        "plate": dict(build=0.008, pre=0.0, er=0.25, low=1.0, mid=0.9, high=0.7, dark=0.35),
+        "room": dict(build=0.004, pre=2.0, er=1.0, low=0.8, mid=0.6, high=0.35, dark=0.3),
+        "chamber": dict(build=0.015, pre=8.0, er=0.6, low=1.0, mid=0.85, high=0.6, dark=0.45),
+        "hall": dict(build=0.035, pre=18.0, er=0.45, low=1.0, mid=0.8, high=0.55, dark=0.5),
+        "cathedral": dict(build=0.08, pre=32.0, er=0.5, low=1.1, mid=0.8, high=0.6, dark=0.55),
+    }
+    p = presets.get(kind, presets["hall"])
+    pre = int((predelay_ms if predelay_ms is not None else p["pre"]) * sr / 1000)
+    body_n = max(8, n - pre)
+    tb = np.arange(body_n) / sr
+    build = 1.0 - np.exp(-tb / max(0.001, p["build"]))
+    age = (tb / max(tb[-1], 1e-6)) * p["dark"]
+    times = [0.0031, 0.0057, 0.0089, 0.0123, 0.0171, 0.0239, 0.0317, 0.0411, 0.0523, 0.0659, 0.0821, 0.1017]
+    tails = []
+    for ch in range(2 if stereo else 1):
+        nz = rng.standard_normal(body_n)
+        # three bands with their own decay; highs die first (air), lows ring (the "darkening" of a real tail)
+        low = lowpass(nz, 400.0, 2, sr) * np.exp(-tb / (seconds * 0.75 * p["low"]))
+        mid = bandpass(nz, 400.0, 2500.0, 2, sr) * np.exp(-tb / (seconds * 0.5 * p["mid"]))
+        high = highpass(nz, 2500.0, 2, sr) * np.exp(-tb / (seconds * 0.22 * p["high"] * (1.0 - 0.5 * damping)))
+        ir = (low * 0.9 + mid + high * 0.55) * build
+        dark = lowpass(ir.astype(FLOAT), 1800.0, 2, sr)
+        ir = (1 - age) * ir + age * dark
+        ir = highpass(ir.astype(FLOAT), 140.0, 1, sr)
+        # early reflections: sparse, decreasing, alternating channels (stereo placement of the source)
+        er = np.zeros(body_n)
+        amp = 1.0
+        for k, tt in enumerate(times):
+            i = int(tt * sr)
+            if i >= body_n:
+                break
+            on = (k % 2 == ch) or not stereo
+            er[i] += amp * (1.0 if on else 0.35)
+            amp *= 0.78
+        er = lowpass(er.astype(FLOAT), 6500.0, 1, sr) * np.exp(-tb / 0.08)
+        ir = ir + er * p["er"] * 0.6
+        ir = np.concatenate([np.zeros(pre), ir])[:n]
+        tails.append(ir / (np.sqrt(np.sum(ir**2)) + 1e-9))
+    return np.stack(tails, axis=1) if stereo else tails[0]
+
+
+def pingpong(x: np.ndarray, delay_s: float, feedback: float = 0.38, damping: float = 0.35, taps: int = 10, sr: int = SR) -> np.ndarray:
+    """True ping-pong echo: the first repeat lands left, the next right, and so on; every repeat is a bit
+    darker (`damping` = low-pass amount per repeat) and quieter. Accepts mono or stereo; returns stereo
+    echoes only (add the dry signal yourself)."""
+    mono = x.mean(axis=1) if x.ndim == 2 else x
+    n = len(mono)
+    d = max(1, int(delay_s * sr))
+    out = np.zeros((n + d * taps, 2), dtype=np.float64)
+    src = mono.astype(np.float64)
+    g = float(np.clip(feedback, 0.0, 0.92))
+    lp = float(np.clip(damping, 0.0, 0.9))
+    for k in range(1, taps + 1):
+        src = lowpass(src.astype(FLOAT), 6500.0 - 5000.0 * lp, 1, sr).astype(np.float64) * g
+        if np.max(np.abs(src)) < 1e-5:
+            break
+        off = k * d
+        out[off : off + n, (k - 1) % 2] += src
+    return out.astype(FLOAT)
+
+
+def _lr4(x: np.ndarray, cutoff: float, high: bool, sr: int = SR) -> np.ndarray:
+    """Linkwitz-Riley 4th-order (two cascaded Butterworth 2nd-order sections): the three bands of a
+    Linkwitz-Riley crossover sum back to the input exactly (flat magnitude, allpass phase)."""
+    sos = signal.butter(2, cutoff / (sr / 2), "highpass" if high else "lowpass", output="sos")
+    return signal.sosfilt(sos, signal.sosfilt(sos, x, axis=0), axis=0)
+
+
+def multiband_compress(x: np.ndarray, low_hz: float = 180.0, high_hz: float = 2400.0, *, threshold_db: float = -20.0, ratio: float = 2.5, upward: float = 0.35, attack_ms: float = 8.0, release_ms: float = 120.0, sr: int = SR) -> np.ndarray:
+    """Three-band 'OTT-style' compression: each band is compressed downward and (optionally) pushed upward
+    from below, so quiet details come up and peaks come down — the loud, dense, present sound of modern
+    electronic masters. The crossover is Linkwitz-Riley, so the bands recombine seamlessly."""
+    if len(x) < 256:
+        return x.astype(FLOAT)
+    low = _lr4(x, low_hz, False, sr)
+    high = _lr4(x, high_hz, True, sr)
+    mid = x - low - high
+    thr = db_to_lin(threshold_db)
+    bands = []
+    for b in (low, mid, high):
+        env = envelope_follower(b.astype(FLOAT), attack_ms, release_ms, sr)
+        lvl = 20 * np.log10(env + 1e-9)
+        down = np.where(lvl > threshold_db, (lvl - threshold_db) * (1 - 1 / ratio), 0.0)
+        up = np.where(env < thr, upward * (1 - env / thr), 0.0)  # gain factor below the threshold (1 + up)
+        gain = (1 + up) * 10 ** (-down / 20)
+        bands.append(b * gain)
+    return (bands[0] + bands[1] + bands[2]).astype(FLOAT)
+
+
+def bass_mono(st: np.ndarray, crossover_hz: float = 120.0, sr: int = SR) -> np.ndarray:
+    """Mono below the crossover (deep bass carries no directional information and a wide sub ruins
+    mono compatibility on phones), untouched above."""
+    if st.ndim != 2 or len(st) < 256:
+        return st
+    low = _lr4(st, crossover_hz, False, sr)
+    low_mono = low.mean(axis=1, keepdims=True)
+    return np.concatenate([low_mono, low_mono], axis=1) + (st - low).astype(FLOAT)
+
+
+def stereo_width(st: np.ndarray, width: float = 1.2, width_low: float = 1.0, crossover_hz: float = 160.0, sr: int = SR) -> np.ndarray:
+    """Frequency-dependent stereo image: `width_low` below the crossover (keep ~1 for mono-compatible bass),
+    `width` above it."""
+    if st.ndim != 2:
+        return stereo(st, 0.0)
+    if len(st) < 256:
+        return widen(st, width)
+    low = _lr4(st, crossover_hz, False, sr)
+    return (widen(st - low, width) + widen(low, width_low)).astype(FLOAT)
+
+
+def tape_sat(x: np.ndarray, drive: float = 1.0, mix: float = 0.3, hf_boost_db: float = 0.0, sr: int = SR) -> np.ndarray:
+    """Tape-style colour: gentle asymmetric saturation (even + odd harmonics, i.e. warmth) and a sub-sonic
+    clean-up. Adds weight and 'glue' without obvious distortion."""
+    d = float(np.clip(drive, 0.0, 4.0))
+    if d <= 0:
+        return x.astype(FLOAT)
+    y = np.tanh(x * d * 1.4) / np.tanh(1.4)
+    y = y + 0.10 * y**2  # asymmetric term -> even harmonics
+    y = highpass(y.astype(FLOAT), 24.0, 2, sr)
+    if hf_boost_db:
+        y = shelf(y, 9000.0, hf_boost_db, True, sr)
+    return (mix * y + (1 - mix) * x).astype(FLOAT)
+
+
+def exciter(x: np.ndarray, amount: float = 0.3, freq: float = 3500.0, sr: int = SR) -> np.ndarray:
+    """Harmonic exciter: the band above `freq` is saturated and blended back — adds 'air' and presence
+    to dull sources without changing their level."""
+    if amount <= 0:
+        return x.astype(FLOAT)
+    high = rbj_highpass(x.astype(FLOAT), freq, 0.7071, sr)
+    return (x + amount * drive(high, 3.0, 1.0) * 0.5).astype(FLOAT)
+
+
+def transient(x: np.ndarray, attack: float = 1.4, sustain: float = 1.0, fast_ms: float = 4.0, slow_ms: float = 90.0, sr: int = SR) -> np.ndarray:
+    """Transient designer: gain rises with the difference between a fast and a slow envelope, so attacks
+    can be sharpened (`attack` > 1) and bodies lengthened (`sustain`) without touching the overall level."""
+    if attack == 1.0 and sustain == 1.0:
+        return x.astype(FLOAT)
+    mono = x if x.ndim == 1 else x.mean(axis=1)
+    env_f = envelope_follower(mono.astype(FLOAT), fast_ms, fast_ms, sr)
+    env_s = envelope_follower(mono.astype(FLOAT), slow_ms, slow_ms, sr)
+    rel = np.clip((env_f - env_s) / (env_s + 1e-6), 0.0, 1.5)
+    g = (sustain + (attack - sustain) * rel).astype(FLOAT)
+    return (x * (g[:, None] if x.ndim == 2 else g)).astype(FLOAT)
+
+
+def pitch_shift(x: np.ndarray, semitones: float, max_delay_s: float = 0.08, sr: int = SR) -> np.ndarray:
+    """Pitch shift, duration unchanged (a "harmoniser"): two read pointers run through the input at the
+    pitch ratio and are crossfaded on a raised-cosine window, so neither the phase jumps of plain granular
+    shifting nor a change of length remain. Mono or stereo in, same shape out."""
+    st = float(semitones)
+    if abs(st) < 0.01 or len(x) < 64:
+        return x.astype(FLOAT)
+    r = 2 ** (st / 12)
+    n = len(x)
+    D = max(16, int(max_delay_s * sr))
+    src = np.concatenate([np.zeros((D,) + x.shape[1:], dtype=np.float64), x.astype(np.float64), np.zeros((2,) + x.shape[1:], dtype=np.float64)]) if x.ndim == 2 else np.concatenate([np.zeros(D), x.astype(np.float64), np.zeros(2)])
+    t = np.arange(n)
+    out = np.zeros_like(x, dtype=np.float64)
+
+    def read(delta: np.ndarray) -> np.ndarray:
+        idx = np.clip(t - delta, 0, len(src) - 3) + D
+        i0 = idx.astype(int)
+        frac = idx - i0
+        if src.ndim == 2:
+            return src[i0] * (1 - frac)[:, None] + src[i0 + 1] * frac[:, None]
+        return src[i0] * (1 - frac) + src[i0 + 1] * frac
+
+    dA = ((1 - r) * t) % D
+    dB = (dA + D / 2) % D
+    wA = np.sin(np.pi * dA / D) ** 2
+    wB = 1 - wA
+    out = read(dA) * (wA[:, None] if x.ndim == 2 else wA) + read(dB) * (wB[:, None] if x.ndim == 2 else wB)
+    return out.astype(FLOAT)
+
+
+def time_stretch(x: np.ndarray, ratio: float, grain_s: float = 0.04, overlap: int = 4, sr: int = SR) -> np.ndarray:
+    """Time-stretch (duration changes, pitch stays). ratio > 1 slows down / lengthens."""
+    r = float(ratio)
+    if abs(r - 1) < 1e-3 or len(x) < 64:
+        return x.astype(FLOAT)
+    n_out = int(len(x) * r)
+    g = max(8, int(grain_s * sr))
+    hop_out = max(1, g // max(1, overlap))
+    hop_in = hop_out / r
+    win = np.hanning(g)
+    out = np.zeros(n_out + g)
+    norm = np.zeros(n_out + g)
+    src = x.astype(np.float64)
+    k = 0
+    while True:
+        s_out = int(k * hop_out)
+        i0 = int(k * hop_in)
+        if s_out >= n_out or i0 + g >= len(src):
+            break
+        out[s_out : s_out + g] += src[i0 : i0 + g] * win
+        norm[s_out : s_out + g] += win**2
+        k += 1
+    return (out[:n_out] / np.sqrt(norm[:n_out] + 1e-9)).astype(FLOAT)
+
+
+def wow_flutter(x: np.ndarray, rate_hz: float = 0.6, depth: float = 0.0015, flutter_hz: float = 9.0, flutter_depth: float = 0.0004, sr: int = SR) -> np.ndarray:
+    """Tape wow (slow pitch drift) and flutter (fast) by a time-varying read position."""
+    n = len(x)
+    t = np.arange(n) / sr
+    d = depth * np.sin(2 * np.pi * rate_hz * t) + flutter_depth * np.sin(2 * np.pi * flutter_hz * t + 1.3)
+    idx = np.arange(n) - d * sr
+    i0 = np.floor(idx).astype(int)
+    frac = idx - i0
+    i0c = np.clip(i0, 0, n - 2)
+    return (x[i0c] * (1 - frac) + x[i0c + 1] * frac).astype(FLOAT)

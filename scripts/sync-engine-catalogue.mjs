@@ -26,5 +26,5 @@ if (check) {
   console.log("engine-catalogue.json is up to date:", Object.keys(data).join(", "));
 } else {
   writeFileSync(target, text);
-  console.log("wrote", target, "—", data.scenes.length, "scene kinds,", data.instruments.length, "instruments,", data.drums.length, "drums,", data.sfx.kinds.length, "SFX kinds");
+  console.log("wrote", target, "—", data.scenes.filter((s) => s.kind !== "@libs").length, "scene kinds,", data.instruments.length, "instruments,", data.drums.length, "drums,", data.sfx.kinds.length, "SFX kinds");
 }

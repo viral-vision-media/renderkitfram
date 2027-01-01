@@ -127,6 +127,14 @@ export function inferVisualSystem(genre: Genre, text: string, seed: number): Vis
 function selectBgmMood(genre: Genre, text: string, explicit?: string): string {
   if (explicit) return explicit;
   const t = text.toLowerCase();
+  if (/phonk|memphis|drift|midnight drive|cowbell/.test(t)) return "phonk";
+  if (/amapiano|piano house|south african|log drum/.test(t)) return "amapiano";
+  if (/drum.?n?.bass|drum and bass|dnb|jungle|breakbeat|170/.test(t)) return "drum_n_bass";
+  if (/tech.?house|techno|warehouse|underground club|berlin/.test(t)) return "tech_house";
+  if (/reggaeton|dembow|latin pop|bad bunny|maluma|daddy yankee/.test(t)) return "reggaeton";
+  if (/\bdrill\b|uk drill|ny drill|sliding 808/.test(t)) return "drill";
+  if (/city pop|80s japan|japanese pop|tokyo nights|anime/.test(t)) return "city_pop";
+  if (/gospel|choir|church|worship|sunday|testimony/.test(t)) return "gospel_soul";
   if (/dark|tension|thriller|mystery|horror|suspense|haunt/.test(t)) return "dark_tension";
   if (/noir|detective|1940s|smoke|jazz club|shadow/.test(t)) return "cinematic_noir";
   if (/epic|trailer|hero|battle|climax|monumental|conquer|legend/.test(t)) return "epic_trailer";
@@ -160,6 +168,8 @@ const MOOD_BPM: Record<string, { bpm: number; key: string }> = {
   synthwave_retro: { bpm: 100, key: "Amin" }, funky_groove: { bpm: 108, key: "Gmaj" }, acoustic_folk: { bpm: 102, key: "Dmaj" }, jazz_cafe: { bpm: 116, key: "Cmaj" },
   afro_latin: { bpm: 110, key: "Fmaj" }, tropical_house: { bpm: 114, key: "Cmaj" }, cinematic_noir: { bpm: 78, key: "Dmin" }, heroic_orchestral: { bpm: 112, key: "Emaj" },
   future_bass: { bpm: 144, key: "Gmaj" }, ambient_drone: { bpm: 68, key: "Amaj" }, dance_pop: { bpm: 122, key: "Fmaj" }, sports_energy: { bpm: 130, key: "Emin" },
+  phonk: { bpm: 138, key: "C#min" }, amapiano: { bpm: 112, key: "Amaj" }, drum_n_bass: { bpm: 174, key: "Fmin" }, tech_house: { bpm: 126, key: "Amin" },
+  reggaeton: { bpm: 96, key: "Bmin" }, drill: { bpm: 142, key: "Emin" }, city_pop: { bpm: 108, key: "Dmaj" }, gospel_soul: { bpm: 82, key: "Gmaj" },
 };
 
 export function splitSentences(text: string): string[] {
@@ -178,6 +188,9 @@ function titleOf(kw: string[], n = 3): string { return kw.length ? titleCase(kw.
 
 function inferKind(v: Record<string, unknown>): string {
   if (v.chart) return "animated_chart";
+  if (typeof v.shape === "string" && ["tesseract", "16cell", "24cell", "120cell", "5cell", "hypersphere"].includes(v.shape)) return "hyperdimensional";
+  if (typeof v.fractal === "string" || typeof v.power === "number") return "fractal_3d";
+  if (Array.isArray(v.lines) && typeof v.logoText === "string") return "logo_sting";
   if (Array.isArray(v.metrics) && v.metrics.length) return "data_infographic";
   if (typeof v.statValue === "number") return "big_stat";
   // v3.3 freehand layer: an authored illustration / storyboard / flow / type block is recognised from its payload
@@ -235,6 +248,10 @@ const KIND_WEIGHT: Record<string, number> = {
   stat_burst: 1.2, device_mock: 1.4, counter_wall: 1.5, panel_magazine: 1.4, comparison_wipe: 1.5, quote_marker: 1.3, hero_statement: 1.0,
 };
 const KIND_ENERGY: Record<string, number> = { kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9, animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8, wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7, three_scene: 0.9, shader_scene: 0.9, physics_scene: 0.85, sketch_scene: 0.6, flat_3d: 0.75, d3_viz: 0.75, chart_scene: 0.75, code_block: 0.5, formula: 0.55, particle_text: 0.9, flow_field: 0.6, plexus: 0.7, voronoi: 0.6, liquid_blobs: 0.6, isometric_grid: 0.7, starfield_warp: 0.9, topography: 0.6, geometric_pattern: 0.6, kaleidoscope: 0.8, fractal_zoom: 0.7, matrix_rain: 0.8, particle_weather: 0.6, bokeh: 0.5, circuit: 0.7, hud_dashboard: 0.75, split_flap: 0.8, countdown: 0.85, word_cloud: 0.7, table_scene: 0.7, mind_map: 0.7, org_chart: 0.7, gauge_scene: 0.8, pyramid: 0.7, funnel_chart: 0.7, spectrum_dance: 0.9, text_scramble: 0.85, news_ticker: 0.7, radar_sweep: 0.7, terrain_wire: 0.8, orbit_diagram: 0.7, dna_helix: 0.7, icon_story: 0.75, icon_grid: 0.7, isotype_chart: 0.75, bar_race: 0.85, journey_map: 0.8, blob_mascot: 0.85, kinetic_type_pro: 0.9, card_deck_3d: 0.75, svg_story: 0.7, step_story: 0.7, motion_paths: 0.8, type_director: 0.85, stat_burst: 0.9, device_mock: 0.75, counter_wall: 0.8, panel_magazine: 0.75, comparison_wipe: 0.8, quote_marker: 0.6, hero_statement: 1.0 };
+// v3.5 kinds join the duration-weight and energy tables (longer holds for the 4D / fractal reveals)
+Object.assign(KIND_WEIGHT, { hyperdimensional: 1.3, fractal_3d: 1.2, kinetic_captions: 1.1, hud_scifi: 1.2, logo_sting: 1.1, split_flap_board: 1.0, extrude_text: 1.0, shape_choreography: 1.1, orbit_system: 1.3, marquee_wall: 1.0 });
+Object.assign(KIND_ENERGY, { hyperdimensional: 0.95, fractal_3d: 0.85, kinetic_captions: 0.9, hud_scifi: 0.7, logo_sting: 1.0, split_flap_board: 0.6, extrude_text: 0.95, shape_choreography: 0.8, orbit_system: 0.7, marquee_wall: 0.9 });
+
 /** v3.2: topic words → the pictogram that visualises them (icon_story / icon_grid / cards). */
 const ICON_FOR: Array<[RegExp, string]> = [
   [/build|construct|architect|estate|developer|growth|company|startup|scale/, "building"], [/construct|engineering|crane|assembly|infrastructure|road/, "construction"],
@@ -341,7 +358,7 @@ const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> 
     (d) => ({ ...d, kind: "quote_marker", visual: { highlight: String(d.body || d.title || "").trim().split(/\s+/).slice(0, 2).join(" "), attribution: d.visual?.attribution } }),(d, kw) => ({ ...d, kind: "word_cloud", visual: { words: (d.body || d.title || "").replace(/[“”".,]/g, "").split(/\s+/).filter((w) => w.length > 3).slice(0, 16).map((w, i) => ({ text: w, weight: 100 - i * 5 })) } }), (d) => ({ ...d, kind: "sketch_scene", visual: { sketch: { shapes: [{ type: "circle", x: 50, y: 45, d: 40 }, { type: "line", x1: 30, y1: 60, x2: 70, y2: 60 }], labels: [{ x: 50, y: 45, text: String(d.title || "Quote").slice(0, 20) }] } } })],
   kinetic_title: [(d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "", particleCount: 5000 } }), (d) => ({ ...d, kind: "spectrum_dance", visual: { mode: "ring" } }), (d) => ({ ...d, kind: "type_director", visual: { lines: typeLines(d.title || "TITLE", d.subtitle || "INTRO") } })],
   // v3.2 concept scenes re-stage each other on long films
-  icon_story: [(d) => ({ ...d, kind: "icon_grid", visual: { items: [d.visual?.icon, "star", "bulb", "target"].filter(Boolean).map((icon) => ({ icon, label: String(d.title || "Idea").slice(0, 24) })) } }), (d) => ({ ...d, kind: "kinetic_type_pro", visual: { mode: "tracking_zoom" } }), (d, kw) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "star"), secondaryIcons: kw.slice(0, 3).map((k) => iconFor(k)) } })],
+  icon_story: [(d) => ({ ...d, kind: "icon_grid", visual: { items: [d.visual?.icon, "star", "bulb", "target"].filter(Boolean).map((icon) => ({ icon, label: String(d.title || "Idea").slice(0, 24) })) } }), (d, kw) => ({ ...d, kind: "kinetic_type_pro", title: String(d.title || "").length > 40 ? titleOf(kw || [], 4) : d.title, body: String(d.title || "").length > 40 && !d.body ? d.title : d.body, visual: { mode: "tracking_zoom" } }), (d, kw) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "star"), secondaryIcons: kw.slice(0, 3).map((k) => iconFor(k)) } })],
   icon_grid: [(d) => ({ ...d, kind: "card_deck_3d", visual: { items: d.visual?.items } }), (d) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "gear") } }), (d) => ({ ...d, kind: "journey_map", visual: { milestones: d.visual?.items } })],
   isotype_chart: [(d) => ({ ...d, kind: "bar_race", visual: { series: ((d.visual?.pictoRows as Array<{ label: string; filled?: number }>) || []).map((r) => ({ name: r.label, values: [20, 40, 60, 80, (r.filled ?? 5) * 10] })) } }), (d) => ({ ...d, kind: "big_stat", visual: { statValue: 80, statUnit: "%", statLabel: d.title } }), (d) => ({ ...d, kind: "icon_grid", visual: { items: ((d.visual?.pictoRows as Array<{ label: string; icon?: string }>) || []).map((r) => ({ icon: r.icon || "users", label: r.label })) } })],
   bar_race: [(d) => ({ ...d, kind: "isotype_chart", visual: { pictoRows: ((d.visual?.series as Array<{ name: string; values: number[] }>) || []).map((sr) => ({ label: sr.name, icon: "users", count: 10, filled: Math.round((sr.values?.[sr.values.length - 1] ?? 50) / 10), value: sr.values?.[sr.values.length - 1] })) } }), (d) => ({ ...d, kind: "animated_chart", visual: { chart: { kind: "line", categories: ["1", "2", "3", "4", "5"], series: (d.visual?.series as Array<{ name: string; values: number[] }>) || [] } } })],
@@ -350,6 +367,26 @@ const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> 
   kinetic_type_pro: [(d) => ({ ...d, kind: "kinetic_type_pro", visual: { ...d.visual, mode: "word_snap" } }), (d) => ({ ...d, kind: "headline_statement" }), (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "" } })],
   blob_mascot: [(d) => ({ ...d, kind: "blob_mascot", visual: { mood: "happy" } }), (d) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "bulb") } })],
 };
+// v3.5: the 4D, fractal and motion-design kinds re-stage the classics on longer films
+const caps = (d: SceneDraft) => ({ ...d, kind: "kinetic_captions", visual: { text: String(d.body || d.title || ""), style: "boxed" } });
+const extrude = (d: SceneDraft) => ({ ...d, kind: "extrude_text", visual: { text: String(d.title || "").slice(0, 24) } });
+const wall = (d: SceneDraft, kw: string[]) => ({ ...d, kind: "marquee_wall", visual: { items: [String(d.title || kw[0] || "MORE").toUpperCase(), ...kw.slice(0, 3).map((x) => x.toUpperCase())] } });
+for (const key of ["headline_statement", "kinetic_title", "typewriter", "geometric_morph", "chapter_card"]) {
+  const list = REMIX[key] || (REMIX[key] = []);
+  list.push(caps, extrude, wall, (d) => ({ ...d, kind: "shape_choreography", visual: { pattern: ["wave", "ripple", "spiral", "pulse"][key.length % 4] } }));
+}
+(REMIX.particle_cosmos || (REMIX.particle_cosmos = [])).push(
+  (d) => ({ ...d, kind: "hyperdimensional", visual: { shape: "tesseract", trails: true } }),
+  (d) => ({ ...d, kind: "hyperdimensional", visual: { shape: "24cell", colorMode: "palette" } }),
+  (d) => ({ ...d, kind: "hyperdimensional", visual: { shape: "hypersphere", points: 480 } }),
+  (d) => ({ ...d, kind: "fractal_3d", visual: { fractal: "mandelbulb", power: 8, renderScale: 0.4 } }),
+  (d) => ({ ...d, kind: "fractal_3d", visual: { fractal: "julia", julia: [-0.45, 0.55, 0.4], renderScale: 0.4 } }),
+  (d) => ({ ...d, kind: "orbit_system", visual: { items: ["Plan", "Create", "Render", "Verify", "Publish"] } }),
+);
+(REMIX.orbit_diagram || (REMIX.orbit_diagram = [])).push((d) => ({ ...d, kind: "orbit_system", visual: { items: ((d.visual?.planets as string[]) || []).slice(0, 8).map((x) => ({ label: x })) } }));
+(REMIX.hud_dashboard || (REMIX.hud_dashboard = [])).push((d) => ({ ...d, kind: "hud_scifi", visual: {} }));
+(REMIX.outro_cta || (REMIX.outro_cta = [])).push((d) => ({ ...d, kind: "logo_sting", visual: { logoText: d.title || "", tagline: d.body || "" } }));
+(REMIX.timeline_flow || (REMIX.timeline_flow = [])).push((d) => ({ ...d, kind: "split_flap_board", visual: { text: ((d.visual?.milestones as string[]) || []).slice(0, 3).map((m) => String(m).toUpperCase().slice(0, 12)).join(" ") } }));
 
 function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; keywords: string[] } {
   const kw = keywords(`${input.title} ${input.brief}`);
@@ -371,7 +408,11 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
   const script = input.script ? splitSentences(input.script) : [];
   if (script.length > 0) {
     const drafts: SceneDraft[] = [];
-    drafts.push({ kind: "kinetic_title", title: input.title, subtitle: input.topic?.toUpperCase() || "PRESENTS", narration: narrationLines[0] });
+    const genre = inferGenre({ brief: input.brief, genre: input.genre });
+    const hookWords = splitSentences(input.title || "").join(" ").split(/\s+/).length;
+    drafts.push(genre === "social_clip" && hookWords <= 16
+      ? { kind: "kinetic_captions", title: input.title, visual: { text: input.title, style: "boxed", position: "center" }, narration: narrationLines[0] } // the hook, word by word
+      : { kind: "kinetic_title", title: input.title, subtitle: input.topic?.toUpperCase() || "PRESENTS", narration: narrationLines[0] });
     script.forEach((s, i) => {
       const last = i === script.length - 1;
       const kind: string = last && input.brandText ? "outro_cta" : i % 4 === 3 ? "bullet_list" : "headline_statement";
@@ -389,19 +430,25 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
     return { drafts, keywords: kw };
   }
   // Brief-only: synthesize a varied structure from the brief itself (never one fixed template).
+  // (a device_mock takes its bars as visual.chartBars: in the engine's manifest visual.chart is a ChartSpec object)
   const sentences = splitSentences(input.brief);
   const s0 = sentences[0] || input.brief.slice(0, 140);
   const rest = sentences.slice(1);
   const items = kw.slice(0, 4).map((k) => titleCase(k));
-  const variant = seed % 6;
-  const drafts: SceneDraft[] = [{ kind: "kinetic_title", title: input.title, subtitle: input.topic?.toUpperCase() || "A PURE-GENERATIVE FILM", visual: { keywords: kw.slice(0, 3) }, narration: narrationLines[0] || s0 }];
+  const variant = seed % 9; // the index of the opening pool — `pools` below has nine entries (a % 6 here made three of them unreachable)
+  const genre = inferGenre({ brief: input.brief, genre: input.genre });
+  const hookWords = String(input.title || "").split(/\s+/).filter(Boolean).length;
+  // a social clip opens on its hook word by word (v3.5); every other film opens on the kinetic title
+  const drafts: SceneDraft[] = [genre === "social_clip" && hookWords > 0 && hookWords <= 16
+    ? { kind: "kinetic_captions", title: input.title, visual: { text: input.title, style: "boxed", position: "center", progress: true }, narration: narrationLines[0] || s0 }
+    : { kind: "kinetic_title", title: input.title, subtitle: input.topic?.toUpperCase() || "A PURE-GENERATIVE FILM", visual: { keywords: kw.slice(0, 3) }, narration: narrationLines[0] || s0 }];
   // v3.2: briefs are staged visually first — pictograms, isotypes, journeys, cards and motion typography — text-only
   // scenes (bullet lists, headlines) carry what the pictures cannot
   const iconWords = kw.slice(0, 6).map((k) => ({ label: titleCase(k), icon: iconFor(k) }));
     const pools: SceneDraft[][] = [
     [{ kind: "stat_burst", title: titleCase(kw[0] || "Impact"), subtitle: "AT A GLANCE", visual: { statValue: [87, 64, 92, 3][variant % 4], statUnit: ["%", "%", "%", "×"][variant % 4], statLabel: "WHY IT MATTERS", arc: 0.72, mini: [{ value: 2, unit: "×", label: "vs before" }, { value: 48, unit: "k", label: "and counting" }] }, narration: narrationLines[1] || rest[0] },
      { kind: "counter_wall", title: "The numbers", subtitle: "STATE OF IT", visual: { counters: [{ value: 48, unit: "k", label: "people" }, { value: 9.4, unit: "/10", label: "would recommend" }, { value: 172, unit: "%", label: "growth" }] }, narration: narrationLines[2] || rest[1] }],
-    [{ kind: "device_mock", title: "See it in action", subtitle: "PRODUCT", visual: { device: "browser", url: "yourproduct.com", headline: titleOf(kw, 3), blocks: [{ label: "Speed", value: "×9" }, { label: "Teams", value: "4.2k" }, { label: "Uptime", value: "99.9%" }], chart: [30, 44, 38, 58, 52, 74, 90] }, narration: narrationLines[1] || rest[0] },
+    [{ kind: "device_mock", title: "See it in action", subtitle: "PRODUCT", visual: { device: "browser", url: "yourproduct.com", headline: titleOf(kw, 3), blocks: [{ label: "Speed", value: "×9" }, { label: "Teams", value: "4.2k" }, { label: "Uptime", value: "99.9%" }], chartBars: [30, 44, 38, 58, 52, 74, 90] }, narration: narrationLines[1] || rest[0] },
      { kind: "hero_statement", title: titleOf(kw, 4), subtitle: "THE POINT", body: rest[1] || s0, narration: narrationLines[2] || rest[1] }],
     [{ kind: "panel_magazine", title: "", subtitle: "THE SPREAD", visual: { panels: kw.slice(0, 3).map((k, i) => ({ kicker: String(i + 1).padStart(2, "0"), title: titleCase(k), text: rest[i] || "" })) }, narration: narrationLines[1] || rest[0] },
      { kind: "quote_marker", title: "Perspective", body: `“${rest[1] || s0}”`, subtitle: "PERSPECTIVE", visual: { highlight: kw[0] || "", attribution: input.topic }, narration: narrationLines[2] || rest[1] }],
@@ -421,6 +468,24 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
   if (!drafts.some((d) => d.kind === "icon_story" || d.kind === "icon_grid")) {
     drafts.splice(1, 0, { kind: "icon_story", title: s0.length > 110 ? titleOf(kw, 3) : s0, subtitle: (input.topic || "THE SUBJECT").toUpperCase().slice(0, 40), visual: { icon: iconFor(`${input.topic} ${kw.slice(0, 3).join(" ")}`, "bulb"), secondaryIcons: kw.slice(1, 4).map((k) => iconFor(k)).filter((ic, _i, arr) => arr.indexOf(ic) === _i && ic !== iconFor(`${input.topic} ${kw.slice(0, 3).join(" ")}`, "bulb")).slice(0, 3), }, narration: narrationLines[1] || s0 });
   }
+  // v3.5: a promo, an event, a social clip, a product film or an art film is carried by motion. Two pure-motion
+  // scenes from the v3.5 layer — a marquee wall, choreographed shapes, extruded type, an orbit system, a 4D
+  // polytope, a raymarched fractal — sit between the opening and the subject scenes; the pair is chosen by seed
+  // so two briefs never open the same way, and each carries the brief's own words
+  if (["promo", "event", "social_clip", "product", "cinematic_art"].includes(genre) && (input.durationSeconds ?? 15) >= 10) {
+    const motion: SceneDraft[] = [
+      { kind: "marquee_wall", title: titleOf(kw, 2), visual: { items: kw.slice(0, 6).map((k) => k.toUpperCase()), rows: 5 + (variant % 3), angle: variant % 2 ? 6 : -6 } },
+      { kind: "shape_choreography", title: titleOf(kw, 3), subtitle: "IN MOTION", visual: { pattern: ["wave", "ripple", "spiral", "pulse"][(seed + 1) % 4], cols: 12, react: true } },
+      { kind: "extrude_text", title: titleOf(kw, 2), visual: { text: titleOf(kw, 2), depth: 0.35, sweep: true, rotate: true, react: true } },
+      { kind: "orbit_system", title: titleOf(kw, 3), subtitle: "IN ORBIT", visual: { items: kw.slice(0, 5).map((k) => ({ label: titleCase(k) })), orbits: 3, trails: true, react: true } },
+      { kind: "hyperdimensional", title: titleOf(kw, 2), subtitle: "ANOTHER DIMENSION", visual: { shape: ["tesseract", "24cell", "hypersphere"][variant % 3], spin: ["zw", "xy"], trails: true, react: true } },
+      { kind: "fractal_3d", title: titleOf(kw, 2), subtitle: "INFINITE DETAIL", visual: { fractal: ["mandelbulb", "julia", "menger"][(seed + 2) % 3], glow: 1.2 } },
+    ];
+    const first = motion[seed % motion.length];
+    const second = motion[(seed + 2 + (variant % 3)) % motion.length];
+    drafts.splice(2, 0, first);
+    drafts.splice(Math.min(5, drafts.length - 1), 0, second);
+  }
   // Longer films get a denser slate: one extra pool (~2–3 scenes) per extra 8 s, re-staged through other
   // generative systems on every later cycle so a 10-minute film never repeats the same look twice.
   // v3.4 pacing: long films cut faster. The pool count targets an average scene length
@@ -436,7 +501,12 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
       drafts.push(cycle >= 1 ? remix(d, kw, variantIdx) : { ...d });
     });
   }
-  const tail: SceneDraft = input.brandText ? { kind: "outro_cta", title: input.title, subtitle: "THANK YOU", body: rest[rest.length - 1] || s0, visual: { ctaText: input.brandText } } : { kind: "headline_statement", title: rest[rest.length - 1] || s0, subtitle: "IN SHORT" };
+  // v3.5: a promo, an event or a social clip ends on the name as a logo sting (particles, light sweep, ring) —
+  // never on a plain closing sentence; films with a CTA keep the CTA
+  const showreelTail = ["promo", "event", "social_clip"].includes(genre) && (input.durationSeconds ?? 15) >= 10;
+  const tail: SceneDraft = input.brandText ? { kind: "outro_cta", title: input.title, subtitle: "THANK YOU", body: rest[rest.length - 1] || s0, visual: { ctaText: input.brandText } }
+    : showreelTail ? { kind: "logo_sting", title: input.title, visual: { logoText: String(input.title || titleOf(kw, 3)).toUpperCase().slice(0, 28), tagline: (rest[rest.length - 1] || s0).slice(0, 90), particles: true, sweep: true, ring: true } }
+    : { kind: "headline_statement", title: rest[rest.length - 1] || s0, subtitle: "IN SHORT" };
   tail.narration = narrationLines[narrationLines.length - 1];
   // A narration script is shared proportionally by every scene and the tail, so a long script covers the whole
   // film (never only the first few scenes); scenes without script lines speak their own on-screen copy.
@@ -456,6 +526,8 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
   return { drafts, keywords: kw };
 }
 
+// A display-type scene gets a short title: when a remix turns a long sentence into kinetic type, the sentence
+// becomes the body and the title is drawn from the keywords.
 function remix(d: SceneDraft, kw: string[], variantIdx: number): SceneDraft {
   const list = REMIX[d.kind];
   if (!list) return { ...d };
@@ -674,6 +746,16 @@ export function createProductionManifest(input: CreativeInput, projectId: string
       if (s.kind === "split_comparison") push("swipe", revealFrame(s, 0.2), "Panels slide in", s.id, -11, 0.35, 0.4);
       if (s.kind === "particle_text") push("riser_tight", s.startFrame, "Particles converge", s.id, -12, 0.8);
       if (s.kind === "three_scene" || s.kind === "shader_scene") push("portal", s.startFrame, "3D scene opens", s.id, -13, 1.5);
+      if (s.kind === "hyperdimensional") { push("portal", s.startFrame, "4D shape unfolds", s.id, -13, 1.6); push("energy_hum", s.startFrame, "Dimensional hum", s.id, -19, Math.min(3, sceneSec * 0.8)); }
+      if (s.kind === "fractal_3d") push("deep_rumble", s.startFrame, "Fractal dive", s.id, -13, Math.min(2.8, sceneSec * 0.9));
+      if (s.kind === "kinetic_captions") splitSentences(String((v.text as string) || s.body || s.title || "")).slice(0, 14).forEach((_, k) => push(k % 3 === 0 ? "pop" : "ui_tap", s.startFrame + Math.round(sceneSec * (0.12 + 0.8 * k / 14) * fps), `Word ${k + 1} pops`, s.id, -17, 0.2, 0.1));
+      if (s.kind === "hud_scifi") { push("sonar_ping", revealFrame(s, 0.3), "Radar ping", s.id, -14, 1.0); push("scanner_beep", revealFrame(s, 0.6), "Readouts settle", s.id, -17, 0.6); }
+      if (s.kind === "logo_sting") { push("logo_hit", revealFrame(s, 0.25), "Logo lands", s.id, -7, 2.0); push("sparkle", revealFrame(s, 0.5), "Light sweep", s.id, -14, 1.1); }
+      if (s.kind === "split_flap_board") push("keyboard_burst", s.startFrame, "Flaps flip into place", s.id, -15, Math.min(1.4, sceneSec * 0.5));
+      if (s.kind === "extrude_text") { push("impact", revealFrame(s, 0.2), "Type lands", s.id, -9, 0.6); push("whoosh_fast", revealFrame(s, 0.5), "Specular sweep", s.id, -15, 0.35); }
+      if (s.kind === "shape_choreography") push("chord_swell", s.startFrame, "Shapes dance in", s.id, -15, 1.2);
+      if (s.kind === "orbit_system") { push("portal", s.startFrame, "System opens", s.id, -14, 1.4); (((v.items as unknown[]) || []).slice(0, 6)).forEach((_, k) => push("ui_confirm", revealFrame(s, 0.2 + k * 0.08), `Node ${k + 1} labelled`, s.id, -19, 0.3, 0.15)); }
+      if (s.kind === "marquee_wall") { push("whoosh_long", s.startFrame, "Wall scrolls in", s.id, -14, 1.2); push("impact_soft", revealFrame(s, 0.3), "Statement lands", s.id, -11, 0.5); }
       if (s.kind === "starfield_warp") push("hyperspace", s.startFrame, "Warp jump", s.id, -11, Math.min(1.2, sceneSec * 0.5));
       if (s.kind === "flat_3d") push("servo", revealFrame(s, 0.2), "3D shape turns", s.id, -15, 0.5);
       if (s.kind === "physics_scene") { push("thud", revealFrame(s, 0.25), "Bodies land", s.id, -10, 0.4); push("impact_wood", revealFrame(s, 0.5), "Bodies collide", s.id, -13, 0.35, 0.3); }
