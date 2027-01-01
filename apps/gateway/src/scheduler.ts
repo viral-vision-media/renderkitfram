@@ -1,5 +1,6 @@
 import type { ArtifactRecord, JobRecord, QcReport, WorkerInfo } from "@renderkitfram/core";
 import { RenderKitError } from "@renderkitfram/core";
+import { ENGINE_VERSION } from "./version.ts";
 import type { InstaboxLimits, InstaboxMachine, InstaboxKeyCandidate } from "@renderkitfram/instabox";
 import { InstaboxSandboxPool, WORKER_HOME, outcomeFromError } from "@renderkitfram/instabox";
 import { newKey, sha256Hex, workerKeyHash } from "./auth.ts";
@@ -7,8 +8,10 @@ import { ControlPlaneDb, iso, jobFromRow, parse } from "./db.ts";
 import { InstaboxKeyStore, summarizeKeys, type InstaboxKeyPublicView, type InstaboxKeySummary } from "./instabox-keys.ts";
 import type { DbJobRow } from "./types.ts";
 import { BOOTSTRAP_SCRIPT } from "./bootstrap-script.ts";
-/** Engine version a sandbox must be bootstrapped with (bump to roll out engine code to existing sandboxes). */
-export const ENGINE_VERSION = "3.4.0";
+/** Engine version a sandbox must be bootstrapped with: the catalogue's version (see version.ts). Bumping the engine
+ * version — nothing else — rolls new engine code out to existing sandboxes: a sandbox stamped with an older version
+ * is re-bootstrapped from main before it receives another job. */
+export { ENGINE_VERSION };
 import { GitHubClient, releaseTagForJob, type ReleaseInfo } from "./github.ts";
 import type { Env, QueueMessage } from "./types.ts";
 

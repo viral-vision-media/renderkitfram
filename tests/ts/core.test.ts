@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, PLUGIN_CATEGORIES, SCENE_KINDS, SFX_KINDS, STANDARD_RENDER_PROFILES, VISUAL_SYSTEMS,
@@ -304,5 +305,24 @@ describe("v3.5 scene inputs survive the job schema", () => {
     expect((scenes[0].visual.items as unknown[])[0]).toMatchObject({ label: "DIMENSIONS", value: "4" });
     expect((scenes[1].visual.items as unknown[])[0]).toMatchObject({ label: "Plan", color: "#ffcc00" });
     expect(scenes[2].visual).toMatchObject({ shape: "120cell", spin: ["zw", "xy"] });
+  });
+});
+
+describe("v3.5.1 — the gateway and the engine agree on one version", () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  it("health, MCP server info and the sandbox bootstrap stamp are the catalogue's engine version", async () => {
+    const { ENGINE_VERSION } = await import("../../apps/gateway/src/scheduler.ts");
+    const { BOOTSTRAP_SCRIPT } = await import("../../apps/gateway/src/bootstrap-script.ts");
+    const { SERVER_INFO } = await import("../../apps/gateway/src/mcp-server.ts");
+    const v = catalogueJson.engineVersion;
+    expect(ENGINE_VERSION).toBe(v);
+    expect(SERVER_INFO.version).toBe(v);
+    expect(BOOTSTRAP_SCRIPT).toContain(`RKF_ENGINE_VERSION:-${v}`);
+    expect(read("../../scripts/setup-instabox-worker.sh")).toContain(`RKF_ENGINE_VERSION:-${v}`);
+  });
+  it("the Python engine declares the version the catalogue carries", () => {
+    expect(read("../../engines/renderkitfram_engine/__init__.py")).toContain(`__version__ = "${catalogueJson.engineVersion}"`);
+    expect(read("../../package.json")).toContain(`"version": "${catalogueJson.engineVersion}"`);
+    expect(read("../../apps/gateway/package.json")).toContain(`"version": "${catalogueJson.engineVersion}"`);
   });
 });

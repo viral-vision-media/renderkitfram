@@ -1,4 +1,5 @@
 import { RenderKitError, redactSecrets } from "@renderkitfram/core";
+import { SERVER_VERSION } from "./version.ts";
 import type { ZodError } from "zod";
 import { authenticate } from "./auth.ts";
 import { ControlPlaneDb } from "./db.ts";
@@ -8,7 +9,7 @@ import { TOOLS, type ToolContext } from "./tools.ts";
 import type { Env } from "./types.ts";
 import { zodToJsonSchema } from "./zod-json.ts";
 
-export const SERVER_INFO = { name: "renderkitfram", version: "3.4.0" };
+export const SERVER_INFO = { name: "renderkitfram", version: SERVER_VERSION };
 export const SUPPORTED_PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const LATEST_PROTOCOL = SUPPORTED_PROTOCOLS[0];
 

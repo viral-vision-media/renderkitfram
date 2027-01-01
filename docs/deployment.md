@@ -26,6 +26,15 @@ wrangler deploy
 Migration `0005` creates the `instabox_keys` table of the key ring; apply it **before** deploying the 3.1 gateway
 (`wrangler d1 migrations apply` is idempotent — already-applied files are skipped).
 
+### Releasing a new engine version (3.5.1 and later)
+
+The gateway reads its version from `core/src/engine-catalogue.json` (`engineVersion`), and CI keeps that file equal to the
+Python engine's `__version__`. So a release is: bump `__version__` in `engines/renderkitfram_engine/__init__.py` and the
+`version` fields of the packages, run `node scripts/sync-engine-catalogue.mjs --write`, merge, and
+`cd apps/gateway && wrangler deploy`. Nothing else: a sandbox stamped with an older engine version is re-bootstrapped
+from `main` before it receives its next job, so workers follow the deployed gateway automatically. Before 3.5.1 the
+gateway carried five hand-typed copies of the version instead; a test now fails if any of them drifts.
+
 ### Upgrading a live 3.0 deployment to 3.1
 
 ```bash
