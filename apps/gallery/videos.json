@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:23:59.833Z",
+  "updatedAt": "2027-01-01T08:24:14.622Z",
   "videos": [
+    {
+      "jobId": "job_0k6z643p4r0n4a2x",
+      "title": "Rocket Launch Explainer",
+      "brief": "How a rocket reaches orbit in five steps, narrated with icons and an animated trajectory.",
+      "topic": "Rocket Launch Explainer",
+      "genre": "promo",
+      "visualSystem": "paper",
+      "durationSeconds": 18,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:24:14.622Z",
+      "profiles": [
+        {
+          "profileId": "square_1080p60",
+          "aspect": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_0k6z643p4r0n4a2x/square_1080p60__prj_0k6z643p4r0n4a2x_square_1080p60.mp4",
+          "sizeBytes": 3367809,
+          "sha256": "17fd10b64be4c86eedbaf12803cf9456f284048c31f14bdbd1a7aa9b2ee45ac8",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_0k6z643p4r0n4a2x/square_1080p60__prj_0k6z643p4r0n4a2x_square_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_0k6z643p4r0n4a2x",
+      "galleryPublishedAt": "2027-01-01T08:24:14.622Z"
+    },
     {
       "jobId": "job_424u504f342t230y",
       "title": "Noir Detective Teaser",
