@@ -4,7 +4,7 @@ import { authenticateWorker } from "./auth.ts";
 import { ControlPlaneDb, iso } from "./db.ts";
 import { releaseTagForJob, type GitHubClient } from "./github.ts";
 import { WORKER_HOME } from "@renderkitfram/instabox";
-import { Scheduler, gatewayBaseUrl, releaseBody } from "./scheduler.ts";
+import { ENGINE_VERSION, Scheduler, gatewayBaseUrl, releaseBody } from "./scheduler.ts"
 import type { Env, WorkerDoneBody, WorkerEventBody, WorkerPollBody } from "./types.ts";
 
 export const LEASE_SECONDS = 90;
@@ -50,7 +50,7 @@ export class WorkerApi {
     return job;
   }
 
-  async poll(request: Request): Promise<Response> {
+  async poll(request: Request, ctx?: { waitUntil: (p: Promise<unknown>) => void }): Promise<Response> {
     const body = (await request.json().catch(() => ({}))) as WorkerPollBody;
     // A shared-secret self-hosted worker states its id in the body; a registered worker is known by its key hash.
     const workerId = await this.auth(request, typeof body.workerId === "string" ? body.workerId : null);
@@ -72,6 +72,18 @@ export class WorkerApi {
     }
     const active = await this.db.syncWorkerLoad(workerId);
     const worker = (await this.db.getWorker(workerId))!;
+    // A daemon polls its way to jobs, so this — not the queue consumer — is the dispatch path an Instabox
+    // sandbox actually uses. A daemon still running a previous engine checkout (an ENGINE_VERSION bump has not
+    // re-bootstrapped its sandbox yet) gets no job; the sandbox is refreshed to the current engine instead.
+    if (worker.kind === "instabox" && worker.sandboxId && (worker.engine as Record<string, unknown> | undefined)?.version !== ENGINE_VERSION) {
+      await this.db.db.prepare("UPDATE workers SET state = 'starting' WHERE worker_id = ?").bind(workerId).run();
+      const refresh = this.scheduler.ensureInstaboxWorker({ jobId: `bootstrap-refresh-${workerId}`, tenantId: worker.tenantId }).catch((e) =>
+        this.db.db.prepare("UPDATE workers SET state = 'idle' WHERE worker_id = ?").bind(workerId).run().then(() => {
+          throw e;
+        }));
+      if (ctx) ctx.waitUntil(refresh);
+      return new Response(null, { status: 204, headers: { "X-RKF-Engine-Refresh": "1" } });
+    }
     const cancels = (await this.db.pendingCancellations()).filter((j) => j.assignedWorkerId === workerId).map((j) => j.jobId);
     const free = maxConc - active;
     if (free <= 0) return new Response(null, { status: 204, headers: { "X-RKF-Cancel": cancels.join(",") } });

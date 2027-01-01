@@ -55,7 +55,7 @@ export default {
         const db = new ControlPlaneDb(env.DB);
         const services = build(env, db);
         ctx.waitUntil(services.scheduler.reconcile().catch(() => undefined));
-        return securityHeaders(await services.workerApi.poll(request));
+        return securityHeaders(await services.workerApi.poll(request, ctx));
       }
       const fileMatch = path.match(/^\/(?:v1\/)?files\/([A-Za-z0-9_-]+)\/([^/]+)$/);
       if (fileMatch) {
