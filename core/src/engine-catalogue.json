@@ -5764,7 +5764,8 @@
         "beat}]",
         "visual.gap",
         "visual.align",
-        "visual.base"
+        "visual.base",
+        "visual.scrim"
       ]
     },
     {
