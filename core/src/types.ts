@@ -111,7 +111,7 @@ export interface OutputConfig {
 }
 
 export interface RenderConfig {
-  chunkDurationSeconds: number; maxParallelBrowsers: number; jpegQuality: number; deviceScaleFactor: number; maxMemoryMiB: number;
+  chunkDurationSeconds: number; maxParallelBrowsers: number | "auto"; jpegQuality: number; deviceScaleFactor: number; maxMemoryMiB: number;
   maxParallelPages?: number; encoderPreset?: string; encoderCrf?: number; encoderThreads?: number; screenshotMode?: "cdp" | "playwright"; audioReactive?: boolean;
 }
 

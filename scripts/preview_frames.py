@@ -23,6 +23,13 @@ SAMPLES = {
     "kinetic_type_pro:wave_text": {"visual": {"mode": "wave_text"}, "title": "Ride the wave of attention" },
     "kinetic_type_pro:split_shift": {"visual": {"mode": "split_shift"}, "title": "From both sides at once" },
     "card_deck_3d": {"visual": {"items": [{"icon": "rocket", "label": "Instant"}, {"icon": "brain", "label": "AI-directed"}, {"icon": "shield", "label": "Verified"}]}, "title": "Three reasons", "subtitle": "WHY" },
+    "stat_burst": {"visual": {"statValue": 92, "statUnit": "%", "statLabel": "KEEP WATCHING", "arc": 0.8, "mini": [{"value": 3, "unit": "×", "label": "faster"}, {"value": 48, "unit": "k", "label": "users"}, {"value": 9.4, "unit": "/10", "label": "rated"}]}, "title": "Why it works"},
+    "device_mock": {"visual": {"device": "browser", "url": "nimbus.startup", "headline": "Meetings that run themselves", "blocks": [{"label": "Speed", "value": "×9"}, {"label": "Teams", "value": "4.2k"}, {"label": "Uptime", "value": "99.9%"}], "chartBars": [30, 44, 38, 58, 52, 74, 90]}, "title": "See it in action", "subtitle": "PRODUCT"},
+    "counter_wall": {"visual": {"counters": [{"value": 48, "unit": "k", "label": "people"}, {"value": 9.4, "unit": "/10", "label": "would recommend"}, {"value": 172, "unit": "%", "label": "growth"}, {"value": 12, "unit": "s", "label": "to set up"}]}, "title": "The numbers", "subtitle": "STATE OF IT"},
+    "panel_magazine": {"visual": {"panels": [{"kicker": "01", "title": "Plan in minutes", "text": "One brief, every format."}, {"kicker": "02", "title": "Render on the farm", "text": "Deterministic frames."}, {"kicker": "03", "title": "Ship everywhere", "text": "Gallery and releases."}]}, "title": ""},
+    "comparison_wipe": {"visual": {"left": {"title": "Before", "icon": "clock", "items": ["Manual editing", "Hours of setup"]}, "right": {"title": "After", "icon": "rocket", "items": ["One MCP request", "Minutes, not hours"]}, "wipe": True, "endAt": 0.68}, "title": "The difference"},
+    "quote_marker": {"body": "The best interface is one call away from a finished film.", "visual": {"highlight": "one call", "attribution": "A studio user"}, "title": ""},
+    "hero_statement": {"visual": {"ctaText": "Make one today"}, "title": "Make it unforgettable", "subtitle": "THE POINT"},
     "svg_story:night": {"title": "A night in the city", "subtitle": "AUTHORED SVG", "visual": {"viewBox": "0 0 800 450", "size": 0.72, "backdrop": "nebula", "bg": "#0b1026", "camera": {"move": "push_in", "amount": 0.5}, "svg": """<defs></defs>
 <rect x="0" y="300" width="800" height="150" fill="{bg}" data-anim="fade"/>
 <path d="M0 300 L800 300" stroke="{accent}" stroke-width="3" fill="none" data-anim="draw"/>

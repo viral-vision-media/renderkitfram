@@ -1,5 +1,30 @@
 # Changelog — renderkitfram
 
+## 3.4.0 (2027-01-01)
+
+**Pro motion-design layer + pacing + speed.** Long films cut 2.4× faster, new broadcast-grade scene
+archetypes, and parallel browsers.
+
+### Added — pro archetypes (`assets/runtime8.js`, 79 scene kinds)
+- `stat_burst` — hero number with spring overshoot, counter, drawn progress arc, orbiting mini-stat chips
+- `device_mock` — laptop / browser / phone with a living UI (typing URL, blocks, drawing chart, touring
+  cursor with click ripples, CTA button)
+- `counter_wall` — odometer counters: every digit a reel rolling into place, cards lifting with top rules
+- `panel_magazine` — editorial duotone panels with giant ghost numerals sliding in with skew
+- `comparison_wipe` — before/after split with an animated wipe handle and staggered lists
+- `quote_marker` — serif quote with a marker-pen highlight sweeping the key phrase
+- `hero_statement` — cinematic interstitial: light rays, gradient orbs, anticipation + spring word-by-word
+- Craft helpers: `spring()` overshoot easing, `anticipation`, `countUp`, layered lift shadows
+
+### Changed — pacing (`pacing: cinematic | standard | snappy`)
+- Films ≥ 2 min default to **snappy** (≈4.5 s average scene); a 10-minute film now plans ~80 scenes instead
+  of 33. Every existing kind re-stages through the new archetypes (REMIX) and brief-only films rotate two new
+  pro pools.
+
+### Changed — render speed
+- `maxParallelBrowsers: "auto"` (new default): one browser per spare core, 2–4. A 4-vCPU sandbox roughly
+  tripled frame throughput; chunk length 5 s → 8 s.
+
 ## 3.3.0 (2027-01-01)
 
 **Freehand creative layer** — assets authored on the fly instead of picked from presets (72 scene kinds, +4), sound

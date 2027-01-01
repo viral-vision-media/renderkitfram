@@ -181,6 +181,15 @@ function inferKind(v: Record<string, unknown>): string {
   if (Array.isArray(v.metrics) && v.metrics.length) return "data_infographic";
   if (typeof v.statValue === "number") return "big_stat";
   // v3.3 freehand layer: an authored illustration / storyboard / flow / type block is recognised from its payload
+  // v3.4 pro layer: broadcast archetypes are recognised from their payloads
+  if (v.device) return "device_mock";
+  if (Array.isArray(v.counters)) return "counter_wall";
+  if (Array.isArray(v.panels)) return "panel_magazine";
+  if (Array.isArray(v.mini) || (v.arc != null && typeof v.statValue === "number")) return "stat_burst";
+  if (v.highlight) return "quote_marker";
+  if ((v.left || v.right) && v.wipe) return "comparison_wipe";
+  if (v.hero) return "hero_statement";
+
   if (typeof v.svg === "string" && !Array.isArray(v.steps)) return "svg_story";
   if (Array.isArray(v.steps) && v.steps.length && typeof v.steps[0] === "object") return "step_story";
   if (Array.isArray(v.paths) || Array.isArray(v.nodes)) return "motion_paths";
@@ -223,8 +232,9 @@ const KIND_WEIGHT: Record<string, number> = {
   mind_map: 1.3, org_chart: 1.3, gauge_scene: 1.1, pyramid: 1.2, funnel_chart: 1.2, spectrum_dance: 1.1, text_scramble: 1.0, news_ticker: 1.0, radar_sweep: 1.1, terrain_wire: 1.1, orbit_diagram: 1.1, dna_helix: 1.1,
   icon_story: 1.5, icon_grid: 1.4, isotype_chart: 1.6, bar_race: 1.5, journey_map: 1.5, blob_mascot: 1.3, kinetic_type_pro: 1.1, card_deck_3d: 1.5,
   svg_story: 1.4, step_story: 1.7, motion_paths: 1.5, type_director: 1.2,
+  stat_burst: 1.2, device_mock: 1.4, counter_wall: 1.5, panel_magazine: 1.4, comparison_wipe: 1.5, quote_marker: 1.3, hero_statement: 1.0,
 };
-const KIND_ENERGY: Record<string, number> = { kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9, animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8, wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7, three_scene: 0.9, shader_scene: 0.9, physics_scene: 0.85, sketch_scene: 0.6, flat_3d: 0.75, d3_viz: 0.75, chart_scene: 0.75, code_block: 0.5, formula: 0.55, particle_text: 0.9, flow_field: 0.6, plexus: 0.7, voronoi: 0.6, liquid_blobs: 0.6, isometric_grid: 0.7, starfield_warp: 0.9, topography: 0.6, geometric_pattern: 0.6, kaleidoscope: 0.8, fractal_zoom: 0.7, matrix_rain: 0.8, particle_weather: 0.6, bokeh: 0.5, circuit: 0.7, hud_dashboard: 0.75, split_flap: 0.8, countdown: 0.85, word_cloud: 0.7, table_scene: 0.7, mind_map: 0.7, org_chart: 0.7, gauge_scene: 0.8, pyramid: 0.7, funnel_chart: 0.7, spectrum_dance: 0.9, text_scramble: 0.85, news_ticker: 0.7, radar_sweep: 0.7, terrain_wire: 0.8, orbit_diagram: 0.7, dna_helix: 0.7, icon_story: 0.75, icon_grid: 0.7, isotype_chart: 0.75, bar_race: 0.85, journey_map: 0.8, blob_mascot: 0.85, kinetic_type_pro: 0.9, card_deck_3d: 0.75, svg_story: 0.7, step_story: 0.7, motion_paths: 0.8, type_director: 0.85 };
+const KIND_ENERGY: Record<string, number> = { kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9, animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8, wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7, three_scene: 0.9, shader_scene: 0.9, physics_scene: 0.85, sketch_scene: 0.6, flat_3d: 0.75, d3_viz: 0.75, chart_scene: 0.75, code_block: 0.5, formula: 0.55, particle_text: 0.9, flow_field: 0.6, plexus: 0.7, voronoi: 0.6, liquid_blobs: 0.6, isometric_grid: 0.7, starfield_warp: 0.9, topography: 0.6, geometric_pattern: 0.6, kaleidoscope: 0.8, fractal_zoom: 0.7, matrix_rain: 0.8, particle_weather: 0.6, bokeh: 0.5, circuit: 0.7, hud_dashboard: 0.75, split_flap: 0.8, countdown: 0.85, word_cloud: 0.7, table_scene: 0.7, mind_map: 0.7, org_chart: 0.7, gauge_scene: 0.8, pyramid: 0.7, funnel_chart: 0.7, spectrum_dance: 0.9, text_scramble: 0.85, news_ticker: 0.7, radar_sweep: 0.7, terrain_wire: 0.8, orbit_diagram: 0.7, dna_helix: 0.7, icon_story: 0.75, icon_grid: 0.7, isotype_chart: 0.75, bar_race: 0.85, journey_map: 0.8, blob_mascot: 0.85, kinetic_type_pro: 0.9, card_deck_3d: 0.75, svg_story: 0.7, step_story: 0.7, motion_paths: 0.8, type_director: 0.85, stat_burst: 0.9, device_mock: 0.75, counter_wall: 0.8, panel_magazine: 0.75, comparison_wipe: 0.8, quote_marker: 0.6, hero_statement: 1.0 };
 /** v3.2: topic words → the pictogram that visualises them (icon_story / icon_grid / cards). */
 const ICON_FOR: Array<[RegExp, string]> = [
   [/build|construct|architect|estate|developer|growth|company|startup|scale/, "building"], [/construct|engineering|crane|assembly|infrastructure|road/, "construction"],
@@ -264,11 +274,12 @@ const RICH_TRANSITIONS: TransitionSpec[] = [
 
 type SceneDraft = { kind: string; title: string; subtitle?: string; body?: string; visual?: Record<string, unknown>; narration?: string; durationFrames?: number; align?: "center" | "left" | "right" | "top" | "bottom"; transition?: TransitionSpec | string; transitionDurationFrames?: number; energy?: number; seed?: number; customHtml?: string; customCss?: string; customJs?: string; libs?: string[]; id?: string };
 
-type DraftInput = { title: string; brief: string; topic?: string; script?: string; narrationScript?: string; scenes?: Array<Record<string, unknown>>; brandText?: string; genre: Genre; durationSeconds?: number; fps?: number };
+type DraftInput = { title: string; brief: string; topic?: string; script?: string; narrationScript?: string; scenes?: Array<Record<string, unknown>>; brandText?: string; genre: Genre; durationSeconds?: number; fps?: number; pacing?: string };
 
 /** Variety for long-form briefs: the same content re-staged through a different generative system (cycle ≥ 2). */
 const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> = {
   bullet_list: [
+    (d) => ({ ...d, kind: "panel_magazine", visual: { panels: (((d.visual?.items as string[]) || [])).slice(0, 3).map((x, i) => ({ kicker: String(i + 1).padStart(2, "0"), title: String(x).slice(0, 40), text: "" })) } }),
     (d) => ({ ...d, kind: "table_scene", visual: { columns: ["#", "Point"], rows: ((d.visual?.items as string[]) || []).slice(0, 10).map((x, i) => [String(i + 1), x]) } }),
     (d, kw) => ({ ...d, kind: "d3_viz", visual: { d3: { type: "radial_tree", data: { name: d.title, children: ((d.visual?.items as string[]) || kw.slice(0, 5)).map((n) => ({ name: String(n).slice(0, 28) })) } } } }),
     (d) => ({ ...d, kind: "pyramid", visual: { levels: ((d.visual?.items as string[]) || []).slice(0, 5).map((l) => ({ label: String(l).slice(0, 24) })) } }),
@@ -276,6 +287,7 @@ const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> 
     (d) => ({ ...d, kind: "mind_map", visual: { root: { name: d.title || "Ideas", children: ((d.visual?.items as string[]) || []).slice(0, 6).map((n) => ({ name: String(n).slice(0, 24) })) } } }),
   ],
   big_stat: [
+    (d) => ({ ...d, kind: "stat_burst", visual: { statValue: Number(d.visual?.statValue ?? 60), statUnit: d.visual?.statUnit, statLabel: d.visual?.statLabel ?? "AT A GLANCE", arc: 0.72, mini: [{ value: Number(d.visual?.statValue ?? 60), unit: String(d.visual?.statUnit || ""), label: "today" }, { value: 2, unit: "×", label: "vs last year" }] } }),
     (d) => ({ ...d, kind: "gauge_scene", visual: { value: Number(d.visual?.statValue ?? 60), label: d.visual?.statLabel ?? d.title, unit: d.visual?.statUnit } }),
     (d) => ({ ...d, kind: "countdown", visual: { fromSeconds: Number(d.visual?.statValue ?? 60), toSeconds: 0, label: d.title } }),
     (d) => ({ ...d, kind: "hud_dashboard", visual: { widgets: [{ type: "readout", label: d.visual?.statLabel ?? d.title, value: Number(d.visual?.statValue ?? 60), unit: d.visual?.statUnit }, { type: "sparkline", label: "trend", series: Array.from({ length: 40 }, (_, i) => Math.abs(Math.sin(i * 0.3) * 0.8 + 0.1)) }, { type: "gauge", label: "load", value: 62, unit: "%" }] } }),
@@ -298,6 +310,7 @@ const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> 
     (d) => ({ ...d, kind: "split_flap", visual: { text: ((d.visual?.milestones as string[]) || []).slice(0, 3).map((m) => String(m).toUpperCase().slice(0, 20).padEnd(14, " ")), rows: 3 } }),
   ],
   split_comparison: [
+    (d) => ({ ...d, kind: "comparison_wipe", visual: { ...d.visual, wipe: true, endAt: 0.68 } }),
     (d) => { const L = (d.visual?.left || {}) as { title?: string; items?: string[] }; const R = (d.visual?.right || {}) as { title?: string; items?: string[] }; return { ...d, kind: "table_scene", visual: { columns: ["", L.title || "Before", R.title || "After"], rows: Math.max((L.items || []).length, (R.items || []).length) === 0 ? [["", "", ""]] : Array.from({ length: Math.max((L.items || []).length, (R.items || []).length) }, (_, i) => [`Aspect ${i + 1}`, (L.items || [])[i] || "", (R.items || [])[i] || ""]) } }; },
     (d) => ({ ...d, kind: "d3_viz", visual: { d3: { type: "force", data: { nodes: [...((d.visual?.left as { items?: string[] })?.items || []).map((id) => ({ id: id.slice(0, 20), group: 0 })), { id: (d.visual?.left as { title?: string })?.title || "Before", group: 0 }, ...((d.visual?.right as { items?: string[] })?.items || []).map((id) => ({ id: id.slice(0, 20), group: 1 })), { id: (d.visual?.right as { title?: string })?.title || "After", group: 1 }], links: [] } } } }),
   ],
@@ -317,12 +330,15 @@ const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> 
     (d) => ({ ...d, kind: "radar_sweep", visual: {} }), (d) => ({ ...d, kind: "matrix_rain", visual: {} }),
   ],
   typewriter: [
+    (d) => ({ ...d, kind: "counter_wall", visual: { counters: [{ value: 48, unit: "k", label: "words" }, { value: 9.4, unit: "/10", label: "clarity" }, { value: 172, unit: "%", label: "pace" }] } }),
     (d) => ({ ...d, kind: "code_block", visual: { code: { language: "python", filename: "pipeline.py", code: `# ${d.title || "pipeline"}\ndef run(brief):\n    plan = plan_from_brief(brief)\n    frames = [seek(scene, fps=60) for scene in plan.scenes]\n    return verify_cfr(frames, audio=mix_master(plan))` } } }),
     (d) => ({ ...d, kind: "split_flap", visual: { text: String(d.title || "LOG").toUpperCase().slice(0, 14).padEnd(14, " ").split(/(?<=^.{14})/).filter(Boolean).slice(0, 3), rows: 3 } }),
     (d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "DECODE" } }), (d) => ({ ...d, kind: "hud_dashboard", visual: { widgets: [{ type: "oscilloscope", label: "signal", series: Array.from({ length: 60 }, (_, i) => 0.5 + 0.45 * Math.sin(i * 0.5)) }, { type: "meter", label: "render", value: 72 }, { type: "readout", label: "frames", value: 3600 }] } }),
   ],
-  headline_statement: [(d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "formula", visual: { math: { latex: ["E = mc^2", "\\int_0^T f(t)\\,dt = F(T)"] } } }), (d) => ({ ...d, kind: "type_director", visual: { lines: typeLines(d.title || d.body || "", d.subtitle || "KEY IDEA"), camera: { move: "push_in", amount: 0.6 } } })],
-  editorial_quote: [(d, kw) => ({ ...d, kind: "word_cloud", visual: { words: (d.body || d.title || "").replace(/[“”".,]/g, "").split(/\s+/).filter((w) => w.length > 3).slice(0, 16).map((w, i) => ({ text: w, weight: 100 - i * 5 })) } }), (d) => ({ ...d, kind: "sketch_scene", visual: { sketch: { shapes: [{ type: "circle", x: 50, y: 45, d: 40 }, { type: "line", x1: 30, y1: 60, x2: 70, y2: 60 }], labels: [{ x: 50, y: 45, text: String(d.title || "Quote").slice(0, 20) }] } } })],
+  headline_statement: [
+    (d) => ({ ...d, kind: "hero_statement", visual: {} }),(d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "formula", visual: { math: { latex: ["E = mc^2", "\\int_0^T f(t)\\,dt = F(T)"] } } }), (d) => ({ ...d, kind: "type_director", visual: { lines: typeLines(d.title || d.body || "", d.subtitle || "KEY IDEA"), camera: { move: "push_in", amount: 0.6 } } })],
+  editorial_quote: [
+    (d) => ({ ...d, kind: "quote_marker", visual: { highlight: String(d.body || d.title || "").trim().split(/\s+/).slice(0, 2).join(" "), attribution: d.visual?.attribution } }),(d, kw) => ({ ...d, kind: "word_cloud", visual: { words: (d.body || d.title || "").replace(/[“”".,]/g, "").split(/\s+/).filter((w) => w.length > 3).slice(0, 16).map((w, i) => ({ text: w, weight: 100 - i * 5 })) } }), (d) => ({ ...d, kind: "sketch_scene", visual: { sketch: { shapes: [{ type: "circle", x: 50, y: 45, d: 40 }, { type: "line", x1: 30, y1: 60, x2: 70, y2: 60 }], labels: [{ x: 50, y: 45, text: String(d.title || "Quote").slice(0, 20) }] } } })],
   kinetic_title: [(d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "", particleCount: 5000 } }), (d) => ({ ...d, kind: "spectrum_dance", visual: { mode: "ring" } }), (d) => ({ ...d, kind: "type_director", visual: { lines: typeLines(d.title || "TITLE", d.subtitle || "INTRO") } })],
   // v3.2 concept scenes re-stage each other on long films
   icon_story: [(d) => ({ ...d, kind: "icon_grid", visual: { items: [d.visual?.icon, "star", "bulb", "target"].filter(Boolean).map((icon) => ({ icon, label: String(d.title || "Idea").slice(0, 24) })) } }), (d) => ({ ...d, kind: "kinetic_type_pro", visual: { mode: "tracking_zoom" } }), (d, kw) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "star"), secondaryIcons: kw.slice(0, 3).map((k) => iconFor(k)) } })],
@@ -383,6 +399,12 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
   // scenes (bullet lists, headlines) carry what the pictures cannot
   const iconWords = kw.slice(0, 6).map((k) => ({ label: titleCase(k), icon: iconFor(k) }));
     const pools: SceneDraft[][] = [
+    [{ kind: "stat_burst", title: titleCase(kw[0] || "Impact"), subtitle: "AT A GLANCE", visual: { statValue: [87, 64, 92, 3][variant % 4], statUnit: ["%", "%", "%", "×"][variant % 4], statLabel: "WHY IT MATTERS", arc: 0.72, mini: [{ value: 2, unit: "×", label: "vs before" }, { value: 48, unit: "k", label: "and counting" }] }, narration: narrationLines[1] || rest[0] },
+     { kind: "counter_wall", title: "The numbers", subtitle: "STATE OF IT", visual: { counters: [{ value: 48, unit: "k", label: "people" }, { value: 9.4, unit: "/10", label: "would recommend" }, { value: 172, unit: "%", label: "growth" }] }, narration: narrationLines[2] || rest[1] }],
+    [{ kind: "device_mock", title: "See it in action", subtitle: "PRODUCT", visual: { device: "browser", url: "yourproduct.com", headline: titleOf(kw, 3), blocks: [{ label: "Speed", value: "×9" }, { label: "Teams", value: "4.2k" }, { label: "Uptime", value: "99.9%" }], chart: [30, 44, 38, 58, 52, 74, 90] }, narration: narrationLines[1] || rest[0] },
+     { kind: "hero_statement", title: titleOf(kw, 4), subtitle: "THE POINT", body: rest[1] || s0, narration: narrationLines[2] || rest[1] }],
+    [{ kind: "panel_magazine", title: "", subtitle: "THE SPREAD", visual: { panels: kw.slice(0, 3).map((k, i) => ({ kicker: String(i + 1).padStart(2, "0"), title: titleCase(k), text: rest[i] || "" })) }, narration: narrationLines[1] || rest[0] },
+     { kind: "quote_marker", title: "Perspective", body: `“${rest[1] || s0}”`, subtitle: "PERSPECTIVE", visual: { highlight: kw[0] || "", attribution: input.topic }, narration: narrationLines[2] || rest[1] }],
     [{ kind: "icon_story", title: titleOf(kw, 3), subtitle: (input.topic || "THE SUBJECT").toUpperCase().slice(0, 40), body: s0.length > 120 ? s0.slice(0, 117) + "…" : s0, visual: { icon: iconFor(`${input.topic} ${titleOf(kw, 2)}`, "bulb"), secondaryIcons: kw.slice(2, 5).map((k) => iconFor(k)) }, narration: narrationLines[1] || s0 }, { kind: "icon_grid", title: rest[0] ? (rest[0].length > 60 ? titleOf(kw, 3) : rest[0]) : titleOf(kw, 2), subtitle: "KEY POINTS", visual: { items: iconWords.slice(0, 6), columns: 3 }, narration: narrationLines[2] || rest[0] }],
     [{ kind: "card_deck_3d", title: "How it comes together", subtitle: "THE PROCESS", visual: { items: kw.slice(0, 4).map((k) => ({ label: titleCase(k), icon: iconFor(k) })) }, narration: narrationLines[1] || rest[0] }, { kind: "journey_map", title: "Milestones", subtitle: "THE JOURNEY", visual: { milestones: kw.slice(0, 5).map((k) => ({ label: titleCase(k), icon: iconFor(k) })) }, narration: narrationLines[1] || rest[0] }],
     [{ kind: "isotype_chart", title: rest[1] ? (rest[1].length > 70 ? titleOf(kw, 3) : rest[1]) : titleOf(kw, 2), subtitle: "BY THE NUMBERS", visual: { pictoRows: [{ label: "Of viewers watch to the end", icon: "users", count: 10, filled: 8, value: 80, unit: "%" }, { label: "Faster than manual editing", icon: "rocket", count: 5, filled: 4, value: 4, unit: "×" }, { label: "Formats from one brief", icon: "phone", count: 4, filled: 4, value: 4, unit: "" }] }, narration: narrationLines[2] || rest[1] }, { kind: "kinetic_type_pro", title: rest[0] || s0, subtitle: "IN SHORT", visual: { mode: ["mask_reveal", "word_snap", "tracking_zoom"][variant % 3], accentWords: kw.slice(0, 3) }, narration: narrationLines[1] || rest[0] }],
@@ -401,7 +423,11 @@ function buildDrafts(input: DraftInput, seed: number): { drafts: SceneDraft[]; k
   }
   // Longer films get a denser slate: one extra pool (~2–3 scenes) per extra 8 s, re-staged through other
   // generative systems on every later cycle so a 10-minute film never repeats the same look twice.
-  const extraPools = Math.max(0, Math.min(80, Math.floor((input.durationSeconds ?? 15) / 8) - 1));
+  // v3.4 pacing: long films cut faster. The pool count targets an average scene length
+  // (cinematic 10 s · standard 6.5 s · snappy 4.5 s); every pool adds ~2.6 scenes.
+  const pacing = String((input as { pacing?: string }).pacing || ((input.durationSeconds ?? 15) >= 120 ? "snappy" : "standard"));
+  const targetSceneSeconds = pacing === "cinematic" ? 10 : pacing === "snappy" ? 4.5 : 6.5;
+  const extraPools = Math.max(0, Math.min(80, Math.round((input.durationSeconds ?? 15) / targetSceneSeconds / 2.6) - 2));
   for (let k = 1; k <= extraPools; k++) {
     const pool = pools[(variant + k) % pools.length];
     const cycle = Math.floor(k / pools.length);
@@ -464,7 +490,8 @@ export function createProductionManifest(input: CreativeInput, projectId: string
   const requestedRatios = Array.isArray(input.aspectRatios) && input.aspectRatios.length ? input.aspectRatios : (["16:9"] as unknown as typeof input.aspectRatios);
   const kindOf = input.genre as string | undefined;
   const profiles = dedupeProfiles(requestedRatios.map((r) => resolveRenderProfile(r as string | { width: number; height: number; bitrateKbps?: number }, fps)));
-  const { drafts, keywords: kw } = buildDrafts({ title, brief: input.brief, topic, script: input.script, narrationScript: input.narrationScript, scenes: input.scenes as Array<Record<string, unknown>> | undefined, brandText: input.brandText, genre, durationSeconds, fps }, seed);
+  const pacing = String((input as { pacing?: string }).pacing || (durationSeconds >= 120 ? "snappy" : "standard"));
+  const { drafts, keywords: kw } = buildDrafts({ title, brief: input.brief, topic, script: input.script, narrationScript: input.narrationScript, scenes: input.scenes as Array<Record<string, unknown>> | undefined, brandText: input.brandText, genre, durationSeconds, fps, pacing }, seed);
   const voiceover = Boolean(input.voiceoverEnabled);
   const explicitScenes = Array.isArray(input.scenes);
 
@@ -508,7 +535,8 @@ export function createProductionManifest(input: CreativeInput, projectId: string
   }
 
   // allocate exact integer frames by weight (explicit durations win), zero drift
-  const weights = draftsList.map((d) => d.durationFrames ?? KIND_WEIGHT[d.kind] ?? 1);
+  const pacingScale = pacing === "cinematic" ? 1.5 : pacing === "snappy" ? 0.6 : 1.0; // long films cut faster (snappy)
+  const weights = draftsList.map((d) => d.durationFrames ?? (KIND_WEIGHT[d.kind] ?? 1) * pacingScale);
   const fixed = draftsList.reduce((a, d) => a + (d.durationFrames || 0), 0);
   if (fixed > totalFrames) throw new Error(`Explicit scene durations sum to ${(fixed / fps).toFixed(2)} s but the video is ${durationSeconds} s (${totalFrames} frames).`);
   const remaining = Math.max(totalFrames - fixed, Math.ceil(draftsList.length * 0.5 * fps));
@@ -629,7 +657,15 @@ export function createProductionManifest(input: CreativeInput, projectId: string
       if (s.kind === "typewriter" || s.kind === "code_block") push("keyboard_burst", s.startFrame + Math.round(0.1 * fps), "Typing", s.id, -15, Math.min(1.6, sceneSec * 0.55));
       if (s.kind === "matrix_rain") push("data_stream", s.startFrame, "Digital rain", s.id, -16, Math.min(1.5, sceneSec * 0.6));
       if (s.kind === "split_flap") for (let k = 0; k < 5; k++) push("toggle", s.startFrame + Math.round(sceneSec * 0.1 * fps) + k * 7, "Flap", s.id, -14, 0.08, (k % 2 ? 0.3 : -0.3));
-      // v3.3 freehand scenes
+      // v3.3 freehand scenes      // v3.4 pro archetypes
+      if (s.kind === "stat_burst") { push("reveal_chime", s.startFrame + Math.round(0.1 * fps), "Hero number lands", s.id, -9, 1.0); push("sub_impact", revealFrame(s, 0.55), "Counter settles", s.id, -12, 0.5); (((v.mini as unknown[]) || []).slice(0, 4)).forEach((_, k) => push("pop", revealFrame(s, 0.24 + k * 0.09), `Mini stat ${k + 1}`, s.id, -15, 0.16, k % 2 ? 0.3 : -0.3)); }
+      if (s.kind === "device_mock") { push("keyboard_burst", s.startFrame + Math.round(0.2 * fps), "URL types in", s.id, -16, Math.min(1.2, sceneSec * 0.3)); (((v.blocks as unknown[]) || [0, 1, 2])).forEach((_, k) => push("ui_tap", revealFrame(s, 0.42 + k * 0.07), `UI block ${k + 1}`, s.id, -15, 0.08, (k % 2 ? 0.25 : -0.25))); push("swipe", revealFrame(s, 0.68), "Chart draws", s.id, -13, 0.5, 0.2); }
+      if (s.kind === "counter_wall") { push("toggle", s.startFrame + Math.round(0.12 * fps), "Counters start rolling", s.id, -14, 0.6); push("success_chime", revealFrame(s, 0.75), "Board settles", s.id, -10, 1.0); }
+      if (s.kind === "panel_magazine") (((v.panels as unknown[]) || [0, 1])).forEach((_, k) => push("whoosh_fast", revealFrame(s, 0.05 + k * 0.14), `Panel ${k + 1} slides in`, s.id, -12, 0.4, k % 2 ? 0.35 : -0.35));
+      if (s.kind === "comparison_wipe") { push("swipe", s.startFrame + Math.round(0.25 * fps), "Wipe reveals the better side", s.id, -10, 0.7, 0.1); push("impact_soft", revealFrame(s, 0.7), "Handle settles", s.id, -13, 0.5); }
+      if (s.kind === "quote_marker") { push("pen_scratch", s.startFrame + Math.round(0.35 * fps), "Marker highlights the phrase", s.id, -15, 0.9, 0.15); push("sparkle", revealFrame(s, 0.8), "Quote settles", s.id, -16, 0.9, -0.2); }
+      if (s.kind === "hero_statement") { push("riser", s.startFrame, "Rays rise behind the statement", s.id, -13, Math.min(1.4, sceneSec * 0.4)); push("boom_soft", revealFrame(s, 0.42), "Statement lands", s.id, -9, 1.0); }
+
       if (s.kind === "svg_story") { push("pen_scratch", s.startFrame + Math.round(0.04 * fps), "Illustration is drawn", s.id, -17, Math.min(1.6, sceneSec * 0.45), 0.15); push("sparkle", revealFrame(s, 0.4), "Illustration settles", s.id, -18, 0.9, 0.2); }
       if (s.kind === "step_story") (((v.steps as unknown[]) || []).slice(0, 12)).forEach((_, k) => push(k % 2 ? "swipe" : "pop", s.startFrame + Math.round(sceneSec * (k + 0.08) / Math.max(1, ((v.steps as unknown[]) || []).length) * fps), `Step ${k + 1} of the storyboard`, s.id, -14, 0.35, k % 2 ? 0.25 : -0.25));
       if (s.kind === "motion_paths") { push("riser", s.startFrame, "Routes draw themselves", s.id, -15, Math.min(1.2, sceneSec * 0.4)); (((v.nodes as unknown[]) || []).slice(0, 8)).forEach((_, k) => push("pop", revealFrame(s, 0.06 + k * 0.08), `Node ${k + 1} pops`, s.id, -14, 0.16, (k % 2 ? 0.3 : -0.3))); }

@@ -419,7 +419,7 @@ def render_profile_chunks(
     workers = max(1, min(wanted, cpu, 8, by_mem))
     if stop_after_chunks is not None:  # bounded session (checkpoint/resume control): render strictly sequentially
         workers = 1
-    limiter = browser_limiter(max(manifest.render.maxParallelBrowsers, workers))
+    limiter = browser_limiter(max(manifest.render.browser_workers(), workers))
     sess.emit("preparing_browser")
 
     def chunk_worker(worker_index: int) -> None:

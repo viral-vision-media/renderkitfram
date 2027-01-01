@@ -268,7 +268,7 @@ def run_production_pipeline(
                 import multiprocessing
                 from concurrent.futures import ProcessPoolExecutor
 
-                workers = min(manifest.render.maxParallelBrowsers, len(payloads))
+                workers = min(manifest.render.browser_workers(), len(payloads))
                 with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as ex:
                     render_results = wait_workers([ex.submit(_render_profile_worker, a) for a in payloads], payloads, chunks_total, STAGE_PERCENT["mix"], STAGE_PERCENT["render"] - STAGE_PERCENT["mix"])
             else:

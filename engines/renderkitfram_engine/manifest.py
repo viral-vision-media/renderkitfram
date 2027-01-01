@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any, Literal
@@ -429,12 +430,24 @@ SCREENSHOT_MODES: tuple[str, ...] = ("cdp", "playwright")
 
 class RenderConfig(BaseModel):
     model_config = ConfigDict(extra="allow")
-    chunkDurationSeconds: float = Field(5.0, ge=0.25, le=60.0)
-    maxParallelBrowsers: int = Field(1, ge=1, le=4)
+    chunkDurationSeconds: float = Field(8.0, ge=0.25, le=60.0)
+    # "auto" resolves at render time to one browser per spare core (2–4): a 4-vCPU sandbox tripled its
+    # frame throughput with 3 browsers over the old fixed single browser.
+    maxParallelBrowsers: int | str = Field("auto")
     maxParallelPages: int = Field(2, ge=0, le=8)  # pages rendering chunks of the same profile concurrently (0/1 = sequential)
     jpegQuality: int = Field(92, ge=60, le=98)
     deviceScaleFactor: int = Field(1)  # fixed: every frame is captured at exactly the profile resolution
     maxMemoryMiB: int = Field(2048, ge=256, le=16384)  # browser memory budget → V8 heap cap (half of it)
+
+    def browser_workers(self) -> int:
+        """Resolved parallel browser count (int configs pass through; "auto" scales with spare cores)."""
+        if isinstance(self.maxParallelBrowsers, int) and self.maxParallelBrowsers >= 1:
+            return min(4, self.maxParallelBrowsers)
+        try:
+            cpus = os.cpu_count() or 2
+        except Exception:
+            cpus = 2
+        return max(2, min(4, cpus - 1))
 
     @field_validator("deviceScaleFactor")
     @classmethod

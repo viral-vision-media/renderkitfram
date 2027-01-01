@@ -318,7 +318,7 @@ def test_engine_adapters_generate_real_programs_and_fall_back():
 
 
 def test_engine_version_is_reported():
-    assert ENGINE_VERSION == "3.3.3"
+    assert ENGINE_VERSION == "3.4.0"
 
 
 # ------------------------------------------------------------------ v3: creative audio, score analysis, new scene kinds
@@ -431,9 +431,16 @@ def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
         "text_scramble": {"text": "DECODE"}, "news_ticker": {"items": ["Item one", "Item two"]}, "radar_sweep": {"blips": 3}, "terrain_wire": {"rows": 6, "cols": 10}, "orbit_diagram": {"orbits": 3}, "dna_helix": {"pairs": 8},
         "particle_cosmos": {}, "geometric_morph": {"shape": "6"}, "wave_visualizer": {}, "parallax_scene": {}, "editorial_quote": {"attribution": "Someone"}, "headline_statement": {}, "lower_third": {"speed": 1}, "outro_cta": {"ctaText": "Start now"},
         "custom": {"speed": 1},
+        "stat_burst": {"statValue": 92, "statUnit": "%", "statLabel": "ON TIME", "arc": 0.8, "mini": [{"value": 3, "unit": "×", "label": "faster"}, {"value": 48, "unit": "k", "label": "users"}]},
+        "device_mock": {"device": "browser", "url": "example.com", "headline": "Ship faster", "blocks": [{"label": "Speed", "value": "×9"}, {"label": "Teams", "value": "4.2k"}], "chartBars": [30, 55, 44, 70, 62, 88]},
+        "counter_wall": {"counters": [{"value": 48, "unit": "k", "label": "people"}, {"value": 9.4, "unit": "/10", "label": "score"}, {"value": 172, "unit": "%", "label": "growth"}, {"value": 12, "unit": "s", "label": "setup"}]},
+        "panel_magazine": {"panels": [{"kicker": "01", "title": "Plan", "text": "in minutes"}, {"kicker": "02", "title": "Render", "text": "on the farm"}, {"kicker": "03", "title": "Ship", "text": "everywhere"}]},
+        "comparison_wipe": {"left": {"title": "Before", "items": ["manual", "slow"]}, "right": {"title": "After", "items": ["automatic", "fast"]}, "wipe": True, "endAt": 0.68},
+        "quote_marker": {"highlight": "one call", "attribution": "A user"},
+        "hero_statement": {"ctaText": "Try it"},
     }
     kinds = sorted(scene_docs())
-    assert len(kinds) == 72  # v3.2: +8 concept scenes; v3.3: +4 freehand scenes
+    assert len(kinds) == 79  # v3.2: +8 concept; v3.3: +4 freehand; v3.4: +7 pro archetypes
     frames_per = 6
     scenes = []
     for i, kind in enumerate(kinds):
