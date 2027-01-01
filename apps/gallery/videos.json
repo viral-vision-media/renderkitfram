@@ -1,7 +1,44 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:31:13.563Z",
+  "updatedAt": "2027-01-01T09:32:55.770Z",
   "videos": [
+    {
+      "jobId": "job_072d1u114n5u0317",
+      "title": "A Trip Through the Solar System",
+      "brief": "An illustrated guided tour of the eight planets.",
+      "topic": "A Trip Through the Solar System",
+      "genre": "tutorial",
+      "visualSystem": "cinema",
+      "durationSeconds": 71,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:32:55.770Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_072d1u114n5u0317/landscape_1080p60__prj_072d1u114n5u0317_landscape_1080p60.mp4",
+          "sizeBytes": 26332828,
+          "sha256": "63e5d69f0830e807a0d4b4089a7b63ceecbcfb485e4564d85b0b32425a580e51",
+          "qcScore": 100
+        },
+        {
+          "profileId": "square_1080p60",
+          "aspect": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_072d1u114n5u0317/square_1080p60__prj_072d1u114n5u0317_square_1080p60.mp4",
+          "sizeBytes": 18641892,
+          "sha256": "37479f0593c034700688b9464b4820680f2eedc7c72f09890688fbcdba16bc7b",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_072d1u114n5u0317/landscape_1080p60__prj_072d1u114n5u0317_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_072d1u114n5u0317",
+      "galleryPublishedAt": "2027-01-01T09:32:55.770Z"
+    },
     {
       "jobId": "job_2z3r6t6v0b5o0v40",
       "title": "How Coffee Wakes You Up",
