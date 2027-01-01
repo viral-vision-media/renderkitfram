@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:46:35.866Z",
+  "updatedAt": "2027-01-01T09:47:39.359Z",
   "videos": [
+    {
+      "jobId": "job_0t382h1h1w6g2m2n",
+      "title": "Sleep Better",
+      "brief": "A soothing sleep guide: dim the lights, cool the room, put the phone away, and breathe.",
+      "topic": "Sleep Better",
+      "genre": "tutorial",
+      "visualSystem": "cinema",
+      "durationSeconds": 22,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:47:39.359Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_0t382h1h1w6g2m2n/portrait_1080p60__prj_0t382h1h1w6g2m2n_portrait_1080p60.mp4",
+          "sizeBytes": 7891824,
+          "sha256": "3d465bd480bacee956a80e02b994efea077382fc5745adeab1970ded30cc6fca",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_0t382h1h1w6g2m2n/portrait_1080p60__prj_0t382h1h1w6g2m2n_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_0t382h1h1w6g2m2n",
+      "galleryPublishedAt": "2027-01-01T09:47:39.359Z"
+    },
     {
       "jobId": "job_224f2s2e342o3i3z",
       "title": "Taco Night",
