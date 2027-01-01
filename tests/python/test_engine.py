@@ -318,7 +318,7 @@ def test_engine_adapters_generate_real_programs_and_fall_back():
 
 
 def test_engine_version_is_reported():
-    assert ENGINE_VERSION == "3.1.0"
+    assert ENGINE_VERSION == "3.3.3"
 
 
 # ------------------------------------------------------------------ v3: creative audio, score analysis, new scene kinds

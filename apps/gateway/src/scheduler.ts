@@ -140,7 +140,11 @@ export class Scheduler {
         // the queue message only has to make sure that job can reach it. Without this, every message of a
         // 50-job batch costs 4–6 Instabox API calls (machines, exec, exec, lease) for a machine that is
         // already running, which is what trips Instabox rate limits on big orders.
-        const live = (await this.db.listWorkers(job.tenantId)).find((w) => w.kind === "instabox" && w.sandboxId && ["idle", "busy", "starting"].includes(w.state) && Date.now() - Date.parse(w.lastHeartbeatAt) < 90_000);
+        // The engine version the daemon reports in its poll must match the wanted one: a sandbox still running
+        // the previous checkout (before an ENGINE_VERSION bump re-bootstrapped it) must not receive jobs, or
+        // every retry hits the very bug the bump fixes. Version mismatch → fall through to provisioning, which
+        // re-bootstraps the machine.
+        const live = (await this.db.listWorkers(job.tenantId)).find((w) => w.kind === "instabox" && w.sandboxId && ["idle", "busy", "starting"].includes(w.state) && Date.now() - Date.parse(w.lastHeartbeatAt) < 90_000 && (w.engine as Record<string, unknown> | undefined)?.version === ENGINE_VERSION);
         if (live && live.sandboxId) {
           // keep the machine awake for the waiting job too (best effort); the daemon claims it when it polls
           const c = await this.keys.clientForMachine(live.sandboxId).catch(() => null);
@@ -233,7 +237,7 @@ export class Scheduler {
         workerId, tenantId: job.tenantId, kind: "instabox", name: machine.name || workerId, role: (machine.metadata?.role as WorkerInfo["role"]) || "general", state: "starting",
         capabilities: ["chromium", "ffmpeg", "audio", "narration", "qc"], maxConcurrency: 1, activeJobs: 0, sandboxId: machine.id, machineName: machine.name,
         vcpus: machine.spec?.vcpus ?? 4, memMiB: machine.spec?.memMiB ?? 8192, diskGiB: machine.spec?.persistentDiskGiB ?? 20, keyHash: await workerKeyHash(workerKey), keyPrefix: workerKey.slice(0, 14) + "…",
-        engine: { template: machine.template?.id, machineState: machine.state, instaboxKeyId: keyId }, lastHeartbeatAt: iso(), provider: "instabox"
+        engine: { template: machine.template?.id, machineState: machine.state, instaboxKeyId: keyId, version: ENGINE_VERSION }, lastHeartbeatAt: iso(), provider: "instabox"
       });
       worker = await this.db.getWorker(workerId);
     }
