@@ -492,7 +492,7 @@
       "name": "triangle"
     }
   ],
-  "engineVersion": "3.1.0",
+  "engineVersion": "3.4.0",
   "instruments": [
     {
       "delaySend": 0.0,
@@ -1986,7 +1986,7 @@
             "type": "boolean"
           },
           "chunkDurationSeconds": {
-            "default": 5.0,
+            "default": 8.0,
             "maximum": 60.0,
             "minimum": 0.25,
             "title": "Chunkdurationseconds",
@@ -2032,11 +2032,16 @@
             "type": "integer"
           },
           "maxParallelBrowsers": {
-            "default": 1,
-            "maximum": 4,
-            "minimum": 1,
-            "title": "Maxparallelbrowsers",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "auto",
+            "title": "Maxparallelbrowsers"
           },
           "maxParallelPages": {
             "default": 2,
@@ -5766,6 +5771,106 @@
         "visual.align",
         "visual.base",
         "visual.scrim"
+      ]
+    },
+    {
+      "description": "Broadcast hero number: counter with blur-in and spring overshoot inside a drawn progress arc, orbiting mini-stat chips that count in, beat-reactive scale. The pro version of big_stat.",
+      "kind": "stat_burst",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.statValue",
+        "visual.statPrefix",
+        "visual.statUnit",
+        "visual.statLabel",
+        "visual.arc",
+        "visual.mini[{value",
+        "unit",
+        "label}]",
+        "visual.size"
+      ]
+    },
+    {
+      "description": "Product-video hero shot: a laptop / browser / phone frame with a living UI inside — URL typing, headline, metric blocks, a bar chart that draws, a cursor touring the screen with click ripples, a CTA button.",
+      "kind": "device_mock",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.device=browser|laptop|phone",
+        "visual.url",
+        "visual.headline",
+        "visual.blocks[{label",
+        "value}]",
+        "visual.chartBars[number[]]",
+        "visual.caption"
+      ]
+    },
+    {
+      "description": "A board of odometer counters — every digit is a reel that rolls into place with staggered springs, cards lifting with coloured top rules. The state-of-the-world moment in a professional video.",
+      "kind": "counter_wall",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.counters[{value",
+        "unit",
+        "label",
+        "note}]"
+      ]
+    },
+    {
+      "description": "Editorial spread: duotone gradient panels with giant ghost numerals, kickers and titles, sliding in from alternating sides with skew and settling; the middle panel offsets for a magazine rhythm.",
+      "kind": "panel_magazine",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "visual.panels[{kicker",
+        "numeral",
+        "title",
+        "text}]"
+      ]
+    },
+    {
+      "description": "Before/after split screen with an animated wipe: the handle sweeps from the middle to reveal the better side, lists stagger in on both panels, the knob tilts playfully.",
+      "kind": "comparison_wipe",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.left{title",
+        "icon",
+        "items}",
+        "visual.right{title",
+        "icon",
+        "items}",
+        "visual.endAt"
+      ]
+    },
+    {
+      "description": "Big editorial quote with a marker-pen highlight that sweeps across the key phrase (visual.highlight), an oversized settling quotation mark and an attribution card.",
+      "kind": "quote_marker",
+      "libs": [],
+      "params": [
+        "body",
+        "visual.text",
+        "visual.highlight",
+        "visual.attribution",
+        "subtitle"
+      ]
+    },
+    {
+      "description": "Cinematic interstitial: rotating light rays, drifting gradient orbs, and the statement word-by-word with anticipation pull-back, spring overshoot and accent-coloured keywords. The trailer moment.",
+      "kind": "hero_statement",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.ctaText"
       ]
     },
     {

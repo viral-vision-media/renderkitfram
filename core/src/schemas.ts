@@ -151,6 +151,7 @@ const creativeInputSchema = z.object({
   palette: z.union([z.string().max(40), paletteSchema]).optional().describe("palette name, or full hex palette object; omit → generated from the brief"),
   typography: typographySchema.optional(),
   durationSeconds: z.number().min(1).max(1800).default(15).describe("exact film length in seconds (1–1800); the scene slate, chapters and audio scale with it"),
+  pacing: z.enum(["cinematic", "standard", "snappy"]).optional().describe("editing rhythm — average scene length ≈10 s / 6.5 s / 4.5 s; films ≥ 2 min default to snappy"),
   fps: fpsSchema,
   aspectRatios: z.array(aspectFormatSchema).min(1).max(4).default(["16:9"]),
   scenes: z.array(sceneInputSchema).max(2000).optional().describe("explicit scenes (full creative control); omit → the planner stages a varied slate from the brief"),

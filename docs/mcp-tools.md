@@ -130,6 +130,20 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | `VALIDATION_ERROR` | Invalid input (unknown scene/SFX kinds name the nearest valid options) | Fix the arguments |
 | `CONFLICT` | Illegal transition (e.g. cancel a COMPLETED job) | Check `get_job_status` |
 
+## v3.4 — pro layer & pacing
+
+| Input | What it gives |
+| --- | --- |
+| `pacing: "cinematic" \| "standard" \| "snappy"` | editing rhythm; ≥ 2 min films default to snappy (≈4.5 s scenes) |
+| `kind: "stat_burst"` | hero number, arc, orbiting mini stats |
+| `kind: "device_mock"` | product UI in a device frame with a cursor tour |
+| `kind: "counter_wall"` | odometer counter board |
+| `kind: "panel_magazine"` | editorial duotone spread |
+| `kind: "comparison_wipe"` | before/after wipe |
+| `kind: "quote_marker"` | quote with marker highlight (`visual.highlight`) |
+| `kind: "hero_statement"` | cinematic statement interstitial |
+| `render.maxParallelBrowsers: "auto"` | one browser per spare core (2–4) |
+
 ## v3.3 — freehand layer (made on the fly)
 
 | Tool / input | What it gives |

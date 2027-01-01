@@ -1,6 +1,6 @@
 {
   "name": "renderkitfram",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "private": true,
   "description": "Zero-install, pure-generative, AI-agent-operated cloud video production studio (MCP + Cloudflare Workers + Instabox + Chromium/Playwright + FFmpeg + 60 FPS).",
   "type": "module",

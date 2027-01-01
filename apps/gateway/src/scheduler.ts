@@ -8,7 +8,7 @@ import { InstaboxKeyStore, summarizeKeys, type InstaboxKeyPublicView, type Insta
 import type { DbJobRow } from "./types.ts";
 import { BOOTSTRAP_SCRIPT } from "./bootstrap-script.ts";
 /** Engine version a sandbox must be bootstrapped with (bump to roll out engine code to existing sandboxes). */
-export const ENGINE_VERSION = "3.3.3";
+export const ENGINE_VERSION = "3.4.0";
 import { GitHubClient, releaseTagForJob, type ReleaseInfo } from "./github.ts";
 import type { Env, QueueMessage } from "./types.ts";
 
