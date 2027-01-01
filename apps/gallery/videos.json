@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:22:28.516Z",
+  "updatedAt": "2027-01-01T08:22:43.019Z",
   "videos": [
+    {
+      "jobId": "job_3y0z2a026m0k3813",
+      "title": "Workout Beat",
+      "brief": "A high-energy fitness countdown: burpees, squats, planks and rest, with a bar race of calories burned.",
+      "topic": "Workout Beat",
+      "genre": "event",
+      "visualSystem": "gradient_mesh",
+      "durationSeconds": 15,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:22:43.019Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3y0z2a026m0k3813/portrait_1080p60__prj_3y0z2a026m0k3813_portrait_1080p60.mp4",
+          "sizeBytes": 12470191,
+          "sha256": "4eba04474234a205c01809a0fb44f4e521e555444ecf3a23fdb1aa985bdc2d08",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3y0z2a026m0k3813/portrait_1080p60__prj_3y0z2a026m0k3813_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_3y0z2a026m0k3813",
+      "galleryPublishedAt": "2027-01-01T08:22:43.019Z"
+    },
     {
       "jobId": "job_6r5326014k1j274u",
       "title": "Ocean of Data",
