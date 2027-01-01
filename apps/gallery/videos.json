@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:23:45.488Z",
+  "updatedAt": "2027-01-01T08:23:59.833Z",
   "videos": [
+    {
+      "jobId": "job_424u504f342t230y",
+      "title": "Noir Detective Teaser",
+      "brief": "A cinematic teaser: rain, a detective, a case, kinetic type in stark light and shadow.",
+      "topic": "Noir Detective Teaser",
+      "genre": "promo",
+      "visualSystem": "cinema",
+      "durationSeconds": 15,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:23:59.833Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_424u504f342t230y/landscape_1080p60__prj_424u504f342t230y_landscape_1080p60.mp4",
+          "sizeBytes": 4974730,
+          "sha256": "aae1d55d72a1d15a307e0894edc6b936640fa43878e354c1578877d4956b735c",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_424u504f342t230y/landscape_1080p60__prj_424u504f342t230y_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_424u504f342t230y",
+      "galleryPublishedAt": "2027-01-01T08:23:59.833Z"
+    },
     {
       "jobId": "job_1t0x5w1r4p6g3j50",
       "title": "Recipe Cards 3D",
