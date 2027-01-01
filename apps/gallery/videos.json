@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:58:12.538Z",
+  "updatedAt": "2027-01-01T10:01:37.329Z",
   "videos": [
+    {
+      "jobId": "job_4z1743586e2e4e5l",
+      "title": "How Rainbows Form",
+      "brief": "An illustrated explainer: sunlight, raindrops, and the colours of the rainbow.",
+      "topic": "How Rainbows Form",
+      "genre": "explainer",
+      "visualSystem": "cinema",
+      "durationSeconds": 42,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T10:01:37.329Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4z1743586e2e4e5l/landscape_1080p60__prj_4z1743586e2e4e5l_landscape_1080p60.mp4",
+          "sizeBytes": 14293372,
+          "sha256": "a9eaed60ee5570f684c647476deaed798d701be350e245ca6fe69f4f8e750581",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4z1743586e2e4e5l/landscape_1080p60__prj_4z1743586e2e4e5l_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_4z1743586e2e4e5l",
+      "galleryPublishedAt": "2027-01-01T10:01:37.329Z"
+    },
     {
       "jobId": "job_5e06080632555o4z",
       "title": "The Phases of the Moon",
