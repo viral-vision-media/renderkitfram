@@ -25,7 +25,7 @@ FONT_FILES = ("inter-latin-400-normal", "inter-latin-600-normal", "inter-latin-8
 # Optional raster assets (SVG illustrations, textures) that scenes may reference by name.
 ASSET_DIRS = (ASSETS / "images",)
 
-RUNTIME_FILES = ("runtime.js", "runtime3.js", "runtime4.js", "runtime5.js", "runtime6.js")
+RUNTIME_FILES = ("runtime.js", "runtime3.js", "runtime4.js", "runtime5.js", "runtime6.js", "runtime7.js")
 
 # Open-source libraries bundled by `vendor/build.mjs` (committed under assets/vendor, see LICENSES.md there).
 VENDOR_LIBS: dict[str, dict] = {

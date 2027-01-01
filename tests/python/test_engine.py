@@ -433,7 +433,7 @@ def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
         "custom": {"speed": 1},
     }
     kinds = sorted(scene_docs())
-    assert len(kinds) == 68  # v3.2: +8 concept scenes
+    assert len(kinds) == 72  # v3.2: +8 concept scenes; v3.3: +4 freehand scenes
     frames_per = 6
     scenes = []
     for i, kind in enumerate(kinds):

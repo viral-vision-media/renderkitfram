@@ -20,7 +20,7 @@ const iconItem = z.object({ icon: z.string().max(40).optional(), label: z.string
 const isoRow = z.object({ label: z.string().max(60), icon: z.string().max(40).optional(), count: z.number().int().min(1).max(40).optional(), filled: z.number().int().min(0).max(40).optional(), value: z.number().optional(), unit: z.string().max(12).optional() });
 const raceSeries = z.object({ name: z.string().max(40).default(""), values: z.array(z.number()).min(1).max(24).default([50]) });
 const sceneVisual = z.object({
-  metrics: z.array(metricItem).max(6).optional(), items: z.array(z.union([z.string().max(400), iconItem])).max(24).optional(), steps: z.array(z.string().max(80)).max(5).optional(),
+  metrics: z.array(metricItem).max(6).optional(), items: z.array(z.union([z.string().max(400), iconItem])).max(24).optional(), steps: z.array(z.union([z.string().max(80), z.object({ svg: z.string().max(60000).optional(), label: z.string().max(160).optional(), text: z.string().max(400).optional(), icon: z.string().max(40).optional(), opts: z.record(z.string(), z.unknown()).optional() }).passthrough()])).max(12).optional(),
   milestones: z.array(z.union([z.string().max(40), iconItem])).max(6).optional(), chart: chartSpec.optional(), attribution: z.string().max(80).optional(),
   pictoRows: z.array(isoRow).max(8).optional(), series: z.array(raceSeries).max(10).optional(), cards: z.array(z.union([z.string().max(80), iconItem])).max(8).optional(), icons: z.array(z.string().max(40)).max(24).optional(),
   left: z.object({ title: z.string().max(60).optional(), items: z.array(z.string().max(80)).max(5).optional() }).optional(),
@@ -73,8 +73,11 @@ export const sfxCueInputSchema = z.object({
   volumeDb: z.number().min(-60).max(6).optional(),
   pan: z.number().min(-1).max(1).optional(),
   design: sfxDesignSchema.optional().describe("Sound-design stage"),
+  recipe: z.object({ layers: z.array(z.record(z.string(), z.unknown())).min(1).max(16), normalize: z.boolean().optional() }).optional()
+    .describe('kind "custom": sound made on the fly from layers {type: tone|noise|fm|click|pluck|impulse, wave, freq|A4, endFreq, attack, hold, decay, start, gainDb, pan, detune, lowCutHz, highCutHz, q, noiseColor, fmRatio, fmIndex, vibratoHz, rate, repeats, repeatEvery, drive, tremoloHz}'),
   reason: z.string().max(200).optional(),
 });
+const motifSchema = z.array(z.union([z.object({ at: z.number().min(0).max(31), degree: z.number().min(0).max(15), len: z.number().min(1).max(16), vel: z.number().min(0.2).max(1).optional() }).passthrough(), z.tuple([z.number(), z.number()]).rest(z.number())])).min(2).max(48);
 
 const bgmInputSchema = z.object({
   enabled: z.boolean(),
@@ -90,6 +93,7 @@ const bgmInputSchema = z.object({
   bassStyle: z.string().min(2).max(40),
   density: z.number().min(0).max(1), humanize: z.boolean(), leadRegister: z.number().int().min(48).max(96), seed: z.number().int().min(0).max(4294967295),
   volumeDb: z.number().min(-40).max(6), duckUnderVoiceDb: z.number().min(-30).max(0),
+  motif: motifSchema.optional().describe("your own lead melody (2-bar 16th grid): [{at, degree, len, vel}] — 7 = the 5th above the tonic octave"), motifEvery: z.number().int().min(1).max(8).optional(),
 }).partial();
 
 const narrationSegmentInputSchema = z.object({

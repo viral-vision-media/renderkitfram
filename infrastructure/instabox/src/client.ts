@@ -166,7 +166,7 @@ export class InstaboxClient {
   }
 
   private headers(extra?: Record<string, string>): Record<string, string> {
-    return { "X-API-Key": this.apiKey, "User-Agent": "renderkitfram/3.2", Accept: "application/json", ...(extra || {}) };
+    return { "X-API-Key": this.apiKey, "User-Agent": "renderkitfram/3.3", Accept: "application/json", ...(extra || {}) };
   }
 
   private classify(status: number, code: string, message: string, method: string, path: string, retryable: boolean, extras: Record<string, unknown> = {}): RenderKitError {

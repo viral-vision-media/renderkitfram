@@ -16,7 +16,7 @@ export interface EngineCatalogue {
   scenes: CatalogueEntry[];
   instruments: InstrumentEntry[];
   drums: DrumEntry[];
-  sfx: { kinds: SfxCatalogueEntry[]; design: Record<string, { default: unknown; doc: string; type: string; min: unknown; max: unknown }> };
+  sfx: { kinds: SfxCatalogueEntry[]; customRecipe?: string; design: Record<string, { default: unknown; doc: string; type: string; min: unknown; max: unknown }> };
   voiceStyles: Array<Record<string, string | number>>;
   voices: { kokoro: string[]; languages: string[]; byLanguage: Record<string, string[]> };
   moods: Record<string, Record<string, unknown>>;

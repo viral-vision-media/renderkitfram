@@ -23,6 +23,34 @@ SAMPLES = {
     "kinetic_type_pro:wave_text": {"visual": {"mode": "wave_text"}, "title": "Ride the wave of attention" },
     "kinetic_type_pro:split_shift": {"visual": {"mode": "split_shift"}, "title": "From both sides at once" },
     "card_deck_3d": {"visual": {"items": [{"icon": "rocket", "label": "Instant"}, {"icon": "brain", "label": "AI-directed"}, {"icon": "shield", "label": "Verified"}]}, "title": "Three reasons", "subtitle": "WHY" },
+    "svg_story:night": {"title": "A night in the city", "subtitle": "AUTHORED SVG", "visual": {"viewBox": "0 0 800 450", "size": 0.72, "backdrop": "nebula", "bg": "#0b1026", "camera": {"move": "push_in", "amount": 0.5}, "svg": """<defs></defs>
+<rect x="0" y="300" width="800" height="150" fill="{bg}" data-anim="fade"/>
+<path d="M0 300 L800 300" stroke="{accent}" stroke-width="3" fill="none" data-anim="draw"/>
+<circle cx="640" cy="110" r="46" fill="#fff6d8" data-anim="pop" data-in="0.05" data-loop="pulse"/>
+<g data-anim="rise" data-stagger="0.06">
+ <rect x="60" y="190" width="90" height="110" fill="#1c2440" stroke="{primary}" stroke-width="2" data-depth="0.4"/>
+ <rect x="170" y="120" width="70" height="180" fill="#121a30" stroke="{secondary}" stroke-width="2" data-depth="0.8"/>
+ <rect x="260" y="220" width="120" height="80" fill="#1c2440" stroke="{primary}" stroke-width="2" data-depth="0.2"/>
+ <rect x="400" y="150" width="80" height="160" fill="#121a30" stroke="{accent}" stroke-width="2" data-depth="1"/>
+ <rect x="500" y="205" width="130" height="105" fill="#1c2440" stroke="{primary}" stroke-width="2" data-depth="0.5"/>
+</g>
+<g data-anim="pop" data-stagger="0.04" data-loop="blink">
+ <rect x="75" y="205" width="14" height="18" fill="#ffd97a"/><rect x="110" y="240" width="14" height="18" fill="#ffd97a"/><rect x="185" y="140" width="14" height="18" fill="#ffd97a"/>
+ <rect x="205" y="200" width="14" height="18" fill="#ffd97a"/><rect x="420" y="170" width="14" height="18" fill="#ffd97a"/><rect x="525" y="225" width="14" height="18" fill="#ffd97a"/>
+</g>
+<path d="M40 400 Q400 330 760 400" stroke="{accent}" stroke-width="4" fill="none" stroke-dasharray="14 12" data-anim="fade" data-loop="dash" data-in="0.4"/>
+<path d="M100 80 C 180 20, 300 40, 340 95" stroke="#9fb4ff" stroke-width="3" fill="none" data-anim="draw" data-in="0.3"/>
+<text x="400" y="60" text-anchor="middle" font-size="30" font-weight="700" data-c="text" data-anim="type">NIGHT CITY</text>"""}},
+    "step_story:water": {"title": "The water cycle", "visual": {"size": 0.46, "backdrop": "contour", "bg": "#eef6ff", "steps": [
+        {"svg": """<circle cx="500" cy="420" r="90" fill="#5bb6ff" data-anim="pop"/><rect x="0" y="500" width="1000" height="200" fill="#1d5d9a" data-anim="rise"/><circle cx="760" cy="140" r="55" fill="#ffd34d" data-anim="pop" data-in="0.2"/><path d="M560 380 Q600 250 760 210" stroke="#9fb4ff" stroke-width="8" fill="none" data-anim="draw" data-in="0.35"/>""", "label": "Water evaporates", "text": "The sun warms lakes and seas; water vapour rises."},
+        {"svg": """<path d="M250 220 q40 -70 110 -60 q20 -60 90 -50 q60 -20 90 30 q70 0 60 60 q-20 40 -80 30 l-240 0 q-50 -10 -30 -40z" fill="#ffffff" stroke="#9fb4ff" stroke-width="4" data-anim="draw"/><path d="M310 300 l0 60 M380 300 l0 90 M450 300 l0 70 M520 300 l0 100 M590 300 l0 60" stroke="#5bb6ff" stroke-width="6" stroke-linecap="round" data-anim="draw" data-in="0.25" data-stagger="0.03"/>""", "label": "It condenses into clouds", "text": "Vapour cools, forms droplets and gathers as clouds."},
+        {"svg": """<path d="M500 150 q80 -30 120 40 q60 20 40 80 q-20 60 -90 50 q-70 10 -100 -40 q-20 -70 30 -130z" fill="#1d5d9a" data-anim="pop"/><path d="M420 300 l0 200 M520 300 l0 240 M620 300 l0 200" stroke="#9fb4ff" stroke-width="7" stroke-linecap="round" data-anim="draw" data-in="0.2"/>""", "label": "Rain falls", "text": "Droplets grow heavy and fall as rain."}]}},
+    "motion_paths:global": {"title": "One brief, every screen", "subtitle": "PUBLISH FLOW", "visual": {"bg": "#101418", "backdrop": "grid_floor", "paths": [{"d": "M120 500 C 300 200, 500 200, 640 420", "color": "primary", "count": 4, "shape": "dot"}, {"d": "M120 500 L 420 640 L 700 560", "color": "accent", "count": 3, "shape": "spark", "speed": 0.8}, {"d": "M640 420 Q 820 300 900 160", "color": "secondary", "count": 2, "shape": "dash"}], "nodes": [{"x": 120, "y": 500, "text": "A", "label": "Brief"}, {"x": 640, "y": 420, "text": "B", "label": "Plan", "at": 0.25}, {"x": 900, "y": 160, "label": "Render", "at": 0.5}, {"x": 700, "y": 560, "label": "Publish", "at": 0.7}]}},
+    "type_director:poster": {"title": "T", "visual": {"backdrop": "halftone", "camera": {"move": "pan_left", "amount": 0.8}, "lines": [{"text": "SMALL", "size": 0.62, "color": "muted", "tracking": 0.3, "anim": "slide_l", "caps": True}, {"text": "IDEAS", "size": 1.25, "anim": "rise", "at": 0.08, "extrude": True, "accent": True}, {"text": "BIG IMPACT", "size": 1.25, "anim": "mask", "at": 0.2, "outline": True}, {"text": "cascade", "size": 0.9, "anim": "cascade", "at": 0.35, "color": "secondary", "italic": True}, {"text": "a video is worth 1.8 million words", "size": 0.34, "font": "body", "weight": 500, "anim": "rise", "at": 0.5, "color": "muted", "dx": 2, "dy": 1, "wrap": True}]}},
+    "kinetic_title:paper_cut": {"title": "Paper cut backdrop", "visual": {"backdrop": "paper_cut"}, "subtitle": "BACKDROP"},
+    "headline_statement:ribbons": {"title": "Ribbons behind the headline", "visual": {"backdrop": "ribbons"}},
+    "big_stat:rain": {"title": "Rain", "visual": {"backdrop": "rain", "statValue": 87, "statLabel": "mm"}, "body": "Backdrops are per scene"},
+    "chapter_card:starfield": {"title": "Starfield", "subtitle": "CHAPTER", "visual": {"backdrop": "starfield", "statValue": 3, "statLabel": "of 9"}},
     "icons:building": {"visual": {"icon": "building"}, "title": "Builders build", "subtitle": "THE BUILDER" },
     "icons:construction": {"visual": {"icon": "construction"}, "title": "Under construction" },
     "icons:gear": {"visual": {"icon": "gear"}, "title": "Automation" },

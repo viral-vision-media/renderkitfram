@@ -180,6 +180,11 @@ function inferKind(v: Record<string, unknown>): string {
   if (v.chart) return "animated_chart";
   if (Array.isArray(v.metrics) && v.metrics.length) return "data_infographic";
   if (typeof v.statValue === "number") return "big_stat";
+  // v3.3 freehand layer: an authored illustration / storyboard / flow / type block is recognised from its payload
+  if (typeof v.svg === "string" && !Array.isArray(v.steps)) return "svg_story";
+  if (Array.isArray(v.steps) && v.steps.length && typeof v.steps[0] === "object") return "step_story";
+  if (Array.isArray(v.paths) || Array.isArray(v.nodes)) return "motion_paths";
+  if (Array.isArray(v.lines) && v.lines.length) return "type_director";
   if (Array.isArray(v.steps) && v.steps.length) return "process_diagram";
   if (Array.isArray(v.milestones) && v.milestones.length) return "timeline_flow";
   if (v.left || v.right) return "split_comparison";
@@ -198,6 +203,16 @@ function inferKind(v: Record<string, unknown>): string {
   return "kinetic_title";
 }
 
+/** Directed typography from a plain title: eyebrow + alternating sizes with mixed motion (v3.3). */
+export function typeLines(title: string, eyebrow?: string): Array<Record<string, unknown>> {
+  const words = String(title).trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  const anims = ["rise", "mask", "cascade", "zoom", "slide_l"];
+  const lines: Array<Record<string, unknown>> = [];
+  if (eyebrow) lines.push({ text: eyebrow.toUpperCase().slice(0, 40), size: 0.3, color: "muted", tracking: 0.3, anim: "slide_l", at: 0, caps: true, weight: 600 });
+  words.forEach((w, i) => lines.push({ text: w, size: [1.25, 0.78, 1.05][i % 3], anim: anims[(i + w.length) % anims.length], at: 0.07 + i * 0.07, accent: i % 3 === 1, outline: i % 3 === 2 }));
+  return lines;
+}
+
 const KIND_WEIGHT: Record<string, number> = {
   kinetic_title: 0.8, headline_statement: 1.0, typewriter: 1.0, lower_third: 0.7, bullet_list: 1.5, chapter_card: 0.6, data_infographic: 1.5, big_stat: 1.0,
   animated_chart: 1.6, process_diagram: 1.5, timeline_flow: 1.5, split_comparison: 1.5, editorial_quote: 1.2, particle_cosmos: 1.1, geometric_morph: 1.1,
@@ -207,8 +222,9 @@ const KIND_WEIGHT: Record<string, number> = {
   fractal_zoom: 1.2, matrix_rain: 1.0, particle_weather: 1.1, bokeh: 1.0, circuit: 1.0, hud_dashboard: 1.3, split_flap: 1.0, countdown: 1.1, word_cloud: 1.1, table_scene: 1.3,
   mind_map: 1.3, org_chart: 1.3, gauge_scene: 1.1, pyramid: 1.2, funnel_chart: 1.2, spectrum_dance: 1.1, text_scramble: 1.0, news_ticker: 1.0, radar_sweep: 1.1, terrain_wire: 1.1, orbit_diagram: 1.1, dna_helix: 1.1,
   icon_story: 1.5, icon_grid: 1.4, isotype_chart: 1.6, bar_race: 1.5, journey_map: 1.5, blob_mascot: 1.3, kinetic_type_pro: 1.1, card_deck_3d: 1.5,
+  svg_story: 1.4, step_story: 1.7, motion_paths: 1.5, type_director: 1.2,
 };
-const KIND_ENERGY: Record<string, number> = { kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9, animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8, wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7, three_scene: 0.9, shader_scene: 0.9, physics_scene: 0.85, sketch_scene: 0.6, flat_3d: 0.75, d3_viz: 0.75, chart_scene: 0.75, code_block: 0.5, formula: 0.55, particle_text: 0.9, flow_field: 0.6, plexus: 0.7, voronoi: 0.6, liquid_blobs: 0.6, isometric_grid: 0.7, starfield_warp: 0.9, topography: 0.6, geometric_pattern: 0.6, kaleidoscope: 0.8, fractal_zoom: 0.7, matrix_rain: 0.8, particle_weather: 0.6, bokeh: 0.5, circuit: 0.7, hud_dashboard: 0.75, split_flap: 0.8, countdown: 0.85, word_cloud: 0.7, table_scene: 0.7, mind_map: 0.7, org_chart: 0.7, gauge_scene: 0.8, pyramid: 0.7, funnel_chart: 0.7, spectrum_dance: 0.9, text_scramble: 0.85, news_ticker: 0.7, radar_sweep: 0.7, terrain_wire: 0.8, orbit_diagram: 0.7, dna_helix: 0.7, icon_story: 0.75, icon_grid: 0.7, isotype_chart: 0.75, bar_race: 0.85, journey_map: 0.8, blob_mascot: 0.85, kinetic_type_pro: 0.9, card_deck_3d: 0.75 };
+const KIND_ENERGY: Record<string, number> = { kinetic_title: 0.9, headline_statement: 0.75, typewriter: 0.5, lower_third: 0.4, bullet_list: 0.7, chapter_card: 0.85, data_infographic: 0.8, big_stat: 0.9, animated_chart: 0.8, process_diagram: 0.7, timeline_flow: 0.75, split_comparison: 0.7, editorial_quote: 0.55, particle_cosmos: 0.85, geometric_morph: 0.8, wave_visualizer: 0.9, parallax_scene: 0.8, outro_cta: 0.75, custom: 0.7, three_scene: 0.9, shader_scene: 0.9, physics_scene: 0.85, sketch_scene: 0.6, flat_3d: 0.75, d3_viz: 0.75, chart_scene: 0.75, code_block: 0.5, formula: 0.55, particle_text: 0.9, flow_field: 0.6, plexus: 0.7, voronoi: 0.6, liquid_blobs: 0.6, isometric_grid: 0.7, starfield_warp: 0.9, topography: 0.6, geometric_pattern: 0.6, kaleidoscope: 0.8, fractal_zoom: 0.7, matrix_rain: 0.8, particle_weather: 0.6, bokeh: 0.5, circuit: 0.7, hud_dashboard: 0.75, split_flap: 0.8, countdown: 0.85, word_cloud: 0.7, table_scene: 0.7, mind_map: 0.7, org_chart: 0.7, gauge_scene: 0.8, pyramid: 0.7, funnel_chart: 0.7, spectrum_dance: 0.9, text_scramble: 0.85, news_ticker: 0.7, radar_sweep: 0.7, terrain_wire: 0.8, orbit_diagram: 0.7, dna_helix: 0.7, icon_story: 0.75, icon_grid: 0.7, isotype_chart: 0.75, bar_race: 0.85, journey_map: 0.8, blob_mascot: 0.85, kinetic_type_pro: 0.9, card_deck_3d: 0.75, svg_story: 0.7, step_story: 0.7, motion_paths: 0.8, type_director: 0.85 };
 /** v3.2: topic words → the pictogram that visualises them (icon_story / icon_grid / cards). */
 const ICON_FOR: Array<[RegExp, string]> = [
   [/build|construct|architect|estate|developer|growth|company|startup|scale/, "building"], [/construct|engineering|crane|assembly|infrastructure|road/, "construction"],
@@ -305,9 +321,9 @@ const REMIX: Record<string, Array<(d: SceneDraft, kw: string[]) => SceneDraft>> 
     (d) => ({ ...d, kind: "split_flap", visual: { text: String(d.title || "LOG").toUpperCase().slice(0, 14).padEnd(14, " ").split(/(?<=^.{14})/).filter(Boolean).slice(0, 3), rows: 3 } }),
     (d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "DECODE" } }), (d) => ({ ...d, kind: "hud_dashboard", visual: { widgets: [{ type: "oscilloscope", label: "signal", series: Array.from({ length: 60 }, (_, i) => 0.5 + 0.45 * Math.sin(i * 0.5)) }, { type: "meter", label: "render", value: 72 }, { type: "readout", label: "frames", value: 3600 }] } }),
   ],
-  headline_statement: [(d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "formula", visual: { math: { latex: ["E = mc^2", "\\int_0^T f(t)\\,dt = F(T)"] } } })],
+  headline_statement: [(d) => ({ ...d, kind: "text_scramble", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "" } }), (d) => ({ ...d, kind: "formula", visual: { math: { latex: ["E = mc^2", "\\int_0^T f(t)\\,dt = F(T)"] } } }), (d) => ({ ...d, kind: "type_director", visual: { lines: typeLines(d.title || d.body || "", d.subtitle || "KEY IDEA"), camera: { move: "push_in", amount: 0.6 } } })],
   editorial_quote: [(d, kw) => ({ ...d, kind: "word_cloud", visual: { words: (d.body || d.title || "").replace(/[“”".,]/g, "").split(/\s+/).filter((w) => w.length > 3).slice(0, 16).map((w, i) => ({ text: w, weight: 100 - i * 5 })) } }), (d) => ({ ...d, kind: "sketch_scene", visual: { sketch: { shapes: [{ type: "circle", x: 50, y: 45, d: 40 }, { type: "line", x1: 30, y1: 60, x2: 70, y2: 60 }], labels: [{ x: 50, y: 45, text: String(d.title || "Quote").slice(0, 20) }] } } })],
-  kinetic_title: [(d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "", particleCount: 5000 } }), (d) => ({ ...d, kind: "spectrum_dance", visual: { mode: "ring" } })],
+  kinetic_title: [(d) => ({ ...d, kind: "particle_text", visual: { text: d.title || "", particleCount: 5000 } }), (d) => ({ ...d, kind: "spectrum_dance", visual: { mode: "ring" } }), (d) => ({ ...d, kind: "type_director", visual: { lines: typeLines(d.title || "TITLE", d.subtitle || "INTRO") } })],
   // v3.2 concept scenes re-stage each other on long films
   icon_story: [(d) => ({ ...d, kind: "icon_grid", visual: { items: [d.visual?.icon, "star", "bulb", "target"].filter(Boolean).map((icon) => ({ icon, label: String(d.title || "Idea").slice(0, 24) })) } }), (d) => ({ ...d, kind: "kinetic_type_pro", visual: { mode: "tracking_zoom" } }), (d, kw) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "star"), secondaryIcons: kw.slice(0, 3).map((k) => iconFor(k)) } })],
   icon_grid: [(d) => ({ ...d, kind: "card_deck_3d", visual: { items: d.visual?.items } }), (d) => ({ ...d, kind: "icon_story", visual: { icon: iconFor(d.title || "", "gear") } }), (d) => ({ ...d, kind: "journey_map", visual: { milestones: d.visual?.items } })],
@@ -454,13 +470,28 @@ export function createProductionManifest(input: CreativeInput, projectId: string
 
   // chaptering for long-form: insert a chapter card roughly every 6 content scenes
   const draftsList: SceneDraft[] = [];
+  // one chapter card every ≈35 s (time-based, so a 5-minute film gets ~8 chapters, not 50)
+  const chapterEvery = Math.max(3, Math.min(14, Math.round(35 / Math.max(0.5, durationSeconds / Math.max(1, drafts.length)))));
   if (durationSeconds >= 75 && drafts.length >= 6 && !explicitScenes) {
     let n = 0;
     drafts.forEach((d, i) => {
-      if (i > 0 && n > 0 && n % 6 === 0 && d.kind !== "outro_cta") draftsList.push({ kind: "chapter_card", title: d.title || "Chapter", visual: { statLabel: "PART" }, energy: 0.8 });
+      if (i > 0 && n > 0 && n % chapterEvery === 0 && d.kind !== "outro_cta") draftsList.push({ kind: "chapter_card", title: d.title || "Chapter", visual: { statLabel: "PART", statValue: Math.round(n / chapterEvery) + 1, camera: { move: "push_in", amount: 0.7 } }, energy: 0.8 });
       draftsList.push(d); n++;
     });
   } else draftsList.push(...drafts);
+
+  // brief-only films: varied backdrops and camera moves so a long film never has one flat look (v3.3)
+  if (!explicitScenes) {
+    const dark = !["paper", "minimal"].includes(visualSystem);
+    const bds = (dark ? ["nebula", "halftone", "contour", "grid_floor", "ribbons", "starfield"] : ["contour", "halftone", "paper_cut", "ribbons"]);
+    const cams: Array<Record<string, unknown>> = [{ move: "push_in", amount: 0.6 }, { move: "pan_left", amount: 0.7 }, { move: "pan_right", amount: 0.7 }, { move: "pull_out", amount: 0.6 }, { move: "orbit", amount: 0.6 }];
+    draftsList.forEach((d, i) => {
+      const v = { ...(d.visual || {}) };
+      if (!v.backdrop && i % 3 === 2 && !["chapter_card", "liquid_blobs", "bokeh", "shader_scene", "three_scene"].includes(d.kind)) v.backdrop = bds[(seed + i * 3) % bds.length];
+      if (!v.camera && i % 3 !== 0) v.camera = cams[(seed + i) % cams.length];
+      d.visual = v;
+    });
+  }
 
   // Short clips: every scene needs at least MIN_SCENE_FRAMES (≈0.35 s) to animate in, so trim the slate
   // (explicit agent-authored scenes are left alone and validated instead of silently dropped).
@@ -598,6 +629,11 @@ export function createProductionManifest(input: CreativeInput, projectId: string
       if (s.kind === "typewriter" || s.kind === "code_block") push("keyboard_burst", s.startFrame + Math.round(0.1 * fps), "Typing", s.id, -15, Math.min(1.6, sceneSec * 0.55));
       if (s.kind === "matrix_rain") push("data_stream", s.startFrame, "Digital rain", s.id, -16, Math.min(1.5, sceneSec * 0.6));
       if (s.kind === "split_flap") for (let k = 0; k < 5; k++) push("toggle", s.startFrame + Math.round(sceneSec * 0.1 * fps) + k * 7, "Flap", s.id, -14, 0.08, (k % 2 ? 0.3 : -0.3));
+      // v3.3 freehand scenes
+      if (s.kind === "svg_story") { push("pen_scratch", s.startFrame + Math.round(0.04 * fps), "Illustration is drawn", s.id, -17, Math.min(1.6, sceneSec * 0.45), 0.15); push("sparkle", revealFrame(s, 0.4), "Illustration settles", s.id, -18, 0.9, 0.2); }
+      if (s.kind === "step_story") (((v.steps as unknown[]) || []).slice(0, 12)).forEach((_, k) => push(k % 2 ? "swipe" : "pop", s.startFrame + Math.round(sceneSec * (k + 0.08) / Math.max(1, ((v.steps as unknown[]) || []).length) * fps), `Step ${k + 1} of the storyboard`, s.id, -14, 0.35, k % 2 ? 0.25 : -0.25));
+      if (s.kind === "motion_paths") { push("riser", s.startFrame, "Routes draw themselves", s.id, -15, Math.min(1.2, sceneSec * 0.4)); (((v.nodes as unknown[]) || []).slice(0, 8)).forEach((_, k) => push("pop", revealFrame(s, 0.06 + k * 0.08), `Node ${k + 1} pops`, s.id, -14, 0.16, (k % 2 ? 0.3 : -0.3))); }
+      if (s.kind === "type_director") (((v.lines as unknown[]) || []).slice(0, 10)).forEach((_, k) => push(k === 0 ? "impact_soft" : "whoosh_fast", revealFrame(s, Math.min(0.6, k * 0.09)), `Line ${k + 1} of directed type`, s.id, -14, 0.4, k % 2 ? 0.2 : -0.2));
       if (s.kind === "outro_cta") { push("success_chime", revealFrame(s, 0.3), "Call-to-action lands", s.id, -8, 1.1); push("badge_unlock", revealFrame(s, 0.55), "Closing sparkle", s.id, -13, 1.1); }
       if (s.kind === "split_comparison") push("swipe", revealFrame(s, 0.2), "Panels slide in", s.id, -11, 0.35, 0.4);
       if (s.kind === "particle_text") push("riser_tight", s.startFrame, "Particles converge", s.id, -12, 0.8);
@@ -655,7 +691,7 @@ export function createProductionManifest(input: CreativeInput, projectId: string
   if (Array.isArray(input.sfx) && input.sfx.length) {
     for (const cue of input.sfx) {
       const kind = describeSfx(cue.kind);
-      if (!kind) throw new Error(`Unknown SFX kind "${cue.kind}". Use list_sfx_kinds to see all ${SFX_KINDS.length} kinds.`);
+      if (!kind && !(cue.kind === "custom" && cue.recipe)) throw new Error(`Unknown SFX kind "${cue.kind}". Use list_sfx_kinds to see all ${SFX_KINDS.length} kinds, or kind "custom" with a recipe.`);
       let frame = cue.frame != null ? cue.frame : cue.atSeconds != null ? Math.round(cue.atSeconds * fps) : null;
       if (cue.sceneId) {
         if (!sceneIds.has(cue.sceneId)) throw new Error(`SFX cue "${cue.kind}" references unknown sceneId "${cue.sceneId}".`);
@@ -664,7 +700,7 @@ export function createProductionManifest(input: CreativeInput, projectId: string
       }
       if (frame == null) throw new Error(`SFX cue "${cue.kind}" needs frame, atSeconds or sceneId.`);
       const f = Math.max(0, Math.min(totalFrames - 1, frame));
-      sfx.push({ id: `sfx_x_${String(sfx.length + 1).padStart(3, "0")}`, kind: kind.kind, frame: f, timestampSeconds: f / fps, durationSeconds: cue.durationSeconds ?? kind.defaultSeconds, volumeDb: cue.volumeDb ?? -8, reason: cue.reason || "sound-design cue", sceneId: cue.sceneId, pan: cue.pan ?? 0, design: cue.design });
+      sfx.push({ id: `sfx_x_${String(sfx.length + 1).padStart(3, "0")}`, kind: kind ? kind.kind : "custom", recipe: cue.recipe, frame: f, timestampSeconds: f / fps, durationSeconds: cue.durationSeconds ?? (kind ? kind.defaultSeconds : 0.6), volumeDb: cue.volumeDb ?? -8, reason: cue.reason || "sound-design cue", sceneId: cue.sceneId, pan: cue.pan ?? 0, design: cue.design });
     }
   }
   sfx.sort((a, b) => a.frame - b.frame);
@@ -693,7 +729,7 @@ export function createProductionManifest(input: CreativeInput, projectId: string
     audio: {
       sampleRate: 48000, channels: 2,
       bgm: { enabled: input.bgmEnabled ?? true, mood, bpm: bgmIn.bpm ?? musical.bpm, key: bgmIn.key ?? musical.key, volumeDb: bgmIn.volumeDb ?? (voiceover ? -14 : -9), fadeInSeconds: Math.min(1, durationSeconds * 0.1), fadeOutSeconds: Math.min(1.5, durationSeconds * 0.15), duckUnderVoiceDb: bgmIn.duckUnderVoiceDb ?? -9, source: input.bgmSource || "auto", externalUrl: input.bgmUrl, introSeconds: long ? 4 : 0, outroSeconds: long ? 5 : 0,
-        ...(bgmIn.instruments ? { instruments: bgmIn.instruments } : {}), ...(bgmIn.tracks ? { tracks: bgmIn.tracks } : {}), ...(bgmIn.mode ? { mode: bgmIn.mode } : {}), ...(bgmIn.progression ? { progression: bgmIn.progression } : {}), ...(bgmIn.drumStyle ? { drumStyle: bgmIn.drumStyle } : {}), ...(bgmIn.bassStyle ? { bassStyle: bgmIn.bassStyle } : {}), ...(bgmIn.density != null ? { density: bgmIn.density } : {}), ...(bgmIn.humanize != null ? { humanize: bgmIn.humanize } : {}), ...(bgmIn.leadRegister != null ? { leadRegister: bgmIn.leadRegister } : {}), ...(bgmIn.seed != null ? { seed: bgmIn.seed } : {}) },
+        ...(bgmIn.instruments ? { instruments: bgmIn.instruments } : {}), ...(bgmIn.tracks ? { tracks: bgmIn.tracks } : {}), ...(bgmIn.mode ? { mode: bgmIn.mode } : {}), ...(bgmIn.progression ? { progression: bgmIn.progression } : {}), ...(bgmIn.drumStyle ? { drumStyle: bgmIn.drumStyle } : {}), ...(bgmIn.bassStyle ? { bassStyle: bgmIn.bassStyle } : {}), ...(bgmIn.density != null ? { density: bgmIn.density } : {}), ...(bgmIn.humanize != null ? { humanize: bgmIn.humanize } : {}), ...(bgmIn.leadRegister != null ? { leadRegister: bgmIn.leadRegister } : {}), ...(bgmIn.motif ? { motif: bgmIn.motif } : {}), ...(bgmIn.motifEvery != null ? { motifEvery: bgmIn.motifEvery } : {}), ...(bgmIn.seed != null ? { seed: bgmIn.seed } : {}) },
       sfx,
       narration: { enabled: voiceover, provider: nar?.provider ?? (voiceover ? "auto" : "none"), voice: nar?.voice || input.voice || "af_heart", language: nar?.language || input.language || "en", segments, generateSubtitles: nar?.generateSubtitles ?? voiceover, burnIn: nar?.burnIn ?? Boolean(input.burnInCaptions),
         ...(nar?.style ? { style: nar.style } : {}), ...(nar && nar.pitchSemitones != null ? { pitchSemitones: nar.pitchSemitones } : {}), ...(nar && nar.speed != null ? { speed: nar.speed } : {}), ...(nar && nar.lowCutHz != null ? { lowCutHz: nar.lowCutHz } : {}), ...(nar && nar.presenceDb != null ? { presenceDb: nar.presenceDb } : {}), ...(nar && nar.airDb != null ? { airDb: nar.airDb } : {}), ...(nar && nar.compressDb != null ? { compressDb: nar.compressDb } : {}), ...(nar && nar.deEssDb != null ? { deEssDb: nar.deEssDb } : {}), ...(nar && nar.roomReverb != null ? { roomReverb: nar.roomReverb } : {}), ...(nar && nar.stereoWidth != null ? { stereoWidth: nar.stereoWidth } : {}) },

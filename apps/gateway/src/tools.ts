@@ -261,7 +261,7 @@ export const TOOLS: ToolDef[] = [
     const [instabox, workers, jobs] = await Promise.all([ctx.scheduler.instaboxStatus().catch((): InstaboxStatus => ({ configured: false, blocked: false, cardRequired: null, message: "unavailable" })), ctx.db.listWorkers(), ctx.db.listJobs(ctx.auth.tenantId, { limit: 200 })]);
     const online = workers.filter((w) => Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000);
     return {
-      ok: true, service: "renderkitfram-gateway", version: "3.2.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
+      ok: true, service: "renderkitfram-gateway", version: "3.3.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
       standards: { fps: 60, allowedFps: [...ALLOWED_FPS], constantFrameRate: true, sampleRate: 48000, samplesPerFrameAt60: 800, codec: "h264 yuv420p BT.709", audioCodec: "aac 48 kHz stereo" },
       instabox: {
         configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null,
@@ -562,7 +562,7 @@ export const TOOLS: ToolDef[] = [
     const all = ENGINE_CATALOGUE.sfx.kinds;
     const groups = Array.from(new Set(all.map((k) => k.group)));
     const kinds = all.filter((k) => (!a?.group || k.group === a.group) && (!q || k.kind.includes(q) || (k.description || "").toLowerCase().includes(q)));
-    return { count: all.length, groups, matched: kinds.length, kinds, design: SFX_DESIGN, usage: "sfx: [{ kind: 'whoosh', atSeconds: 3.2, durationSeconds: 0.5, volumeDb: -10, pan: 0.3, design: { pitchSemitones: -5, reverb: 0.4, reverse: true } }]" };
+    return { count: all.length, groups, matched: kinds.length, kinds, design: SFX_DESIGN, customRecipe: ENGINE_CATALOGUE.sfx.customRecipe || undefined, usage: "sfx: [{ kind: 'whoosh', atSeconds: 3.2, durationSeconds: 0.5, volumeDb: -10, pan: 0.3, design: { pitchSemitones: -5, reverb: 0.4, reverse: true } }] · on the fly: { kind: 'custom', sceneId: 'scene_03', durationSeconds: 1.2, recipe: { layers: [{ type: 'noise', lowCutHz: 400, highCutHz: 5000, attack: 0.6, decay: 0.05 }, { type: 'tone', wave: 'saw', freq: 90, endFreq: 300, attack: 0.7, hold: 0.05, decay: 0.3 }] } } ·" };
   }, true),
   defineTool("list_voices", "Narration voices (Kokoro), languages, the 8 voice-direction styles and the raw voice parameters.", noArgs, async (_a, ctx) => {
     requireScope(ctx.auth, "jobs:read");
@@ -572,7 +572,7 @@ export const TOOLS: ToolDef[] = [
   }, true),
   defineTool("list_moods", "BGM moods with their modes, chord progressions, BPM ranges, instrument roles and mix.", noArgs, async (_a, ctx) => {
     requireScope(ctx.auth, "jobs:read");
-    return { moods: ENGINE_CATALOGUE.moods, drumStyles: DRUM_STYLES, bassStyles: BASS_STYLES, usage: "bgm: { mood: 'epic_trailer', bpm: 104, key: 'Cmin', mode: 'aeolian', progression: [[0,3,7,10],[-4,0,3,7]], drumStyle: 'epic', bassStyle: 'pumping_eighths', density: 0.8, humanize: true }" };
+    return { moods: ENGINE_CATALOGUE.moods, drumStyles: DRUM_STYLES, bassStyles: BASS_STYLES, usage: "bgm: { mood: 'epic_trailer', bpm: 104, key: 'Cmin', mode: 'aeolian', progression: [[0,3,7,10],[-4,0,3,7]], drumStyle: 'epic', bassStyle: 'pumping_eighths', density: 0.8, humanize: true, motif: [{ at: 0, degree: 7, len: 3 }, { at: 4, degree: 9, len: 3 }, { at: 8, degree: 10, len: 6 }] } — motif = your own lead melody on a 2-bar 16th grid (degree 7 = the 5th above the tonic octave)" };
   }, true),
   defineTool("list_transitions", "Every scene transition: classic names plus the parametrized forms (direction, colour, intensity, scale, blur amount, axis).", noArgs, async (_a, ctx) => {
     requireScope(ctx.auth, "jobs:read");

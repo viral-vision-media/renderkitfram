@@ -358,6 +358,10 @@ def compose_bgm(manifest: ProductionManifest, out_path, *, seed: int | None = No
     starts = [sc.startFrame / manifest.fps / bar_sec for sc in manifest.scenes] or [0.0]
     seed = int(seed if seed is not None else (bpm * 131 + int(root_hz(bgm.key) * 10) + len(bgm.key) + manifest.totalFrames) % 2**31)
     override: dict = {}
+    if getattr(bgm, "motif", None):
+        override["motif"] = bgm.motif
+    if getattr(bgm, "motifEvery", None):
+        override["motifEvery"] = int(bgm.motifEvery)
     for key in ("mode", "progression", "drumStyle", "bassStyle", "density", "leadRegister"):
         val = getattr(bgm, key, None)
         if val:

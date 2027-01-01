@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from . import ENGINE_VERSION
+from .audio.sfxrecipe import RECIPE_DOC
 from .audio import DESIGN_DEFAULT, DESIGN_DOC, DESIGN_RANGES, MOODS, all_kinds, sfx_catalogue, voice_style_catalogue
 from .audio.arrangement import BASS_STYLES, DRUM_STYLES, MOODS as MOOD_DEFS
 from .audio.drums import list_drums
@@ -29,7 +30,7 @@ def build_catalogue() -> dict[str, Any]:
         "bassStyles": {k: (list(v) if isinstance(v, (list, tuple)) else v) for k, v in BASS_STYLES.items()} if isinstance(BASS_STYLES, dict) else list(BASS_STYLES),
         "instruments": list_instruments(),
         "drums": list_drums(),
-        "sfx": {"kinds": sfx_catalogue(), "design": {k: {"default": DESIGN_DEFAULT[k], "doc": DESIGN_DOC[k], "type": t, "min": lo, "max": hi} for k, (lo, hi, t) in DESIGN_RANGES.items()}},
+        "sfx": {"kinds": sfx_catalogue(), "customRecipe": RECIPE_DOC, "design": {k: {"default": DESIGN_DEFAULT[k], "doc": DESIGN_DOC[k], "type": t, "min": lo, "max": hi} for k, (lo, hi, t) in DESIGN_RANGES.items()}},
         "voiceStyles": voice_style_catalogue(),
         "voices": {"kokoro": list(KOKORO_VOICES), "byLanguage": {lang: [v for v in KOKORO_VOICES if VOICE_LANG.get(v[:2]) == lang] for lang in sorted(set(VOICE_LANG.values()))}, "languages": sorted(set(VOICE_LANG.values()))},
         "scenes": scene_catalogue(),
