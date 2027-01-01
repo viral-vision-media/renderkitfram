@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:26:42.297Z",
+  "updatedAt": "2027-01-01T09:31:13.563Z",
   "videos": [
+    {
+      "jobId": "job_2z3r6t6v0b5o0v40",
+      "title": "How Coffee Wakes You Up",
+      "brief": "An illustrated explainer of coffee: cherry, roast, brew, bloodstream and brain.",
+      "topic": "How Coffee Wakes You Up",
+      "genre": "explainer",
+      "visualSystem": "paper",
+      "durationSeconds": 53.5,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:31:13.563Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2z3r6t6v0b5o0v40/landscape_1080p60__prj_2z3r6t6v0b5o0v40_landscape_1080p60.mp4",
+          "sizeBytes": 9994544,
+          "sha256": "ae0609908e637cc08a6f018565ba69878a68fcfcd066019dc86637c5e3f6770b",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2z3r6t6v0b5o0v40/landscape_1080p60__prj_2z3r6t6v0b5o0v40_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_2z3r6t6v0b5o0v40",
+      "galleryPublishedAt": "2027-01-01T09:31:13.563Z"
+    },
     {
       "jobId": "job_1m6u6e736z2f4y4q",
       "title": "Growth Mindset",
