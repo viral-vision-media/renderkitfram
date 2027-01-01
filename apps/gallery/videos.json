@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:56:03.127Z",
+  "updatedAt": "2027-01-01T09:58:12.538Z",
   "videos": [
+    {
+      "jobId": "job_5e06080632555o4z",
+      "title": "The Phases of the Moon",
+      "brief": "An illustrated lunar cycle in eight phases.",
+      "topic": "The Phases of the Moon",
+      "genre": "explainer",
+      "visualSystem": "cinema",
+      "durationSeconds": 36,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:58:12.538Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5e06080632555o4z/portrait_1080p60__prj_5e06080632555o4z_portrait_1080p60.mp4",
+          "sizeBytes": 10802317,
+          "sha256": "bb4a669d07c725a47dab3e4df60ef6e75811afd46491fa6cc010b54b01149ed3",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5e06080632555o4z/portrait_1080p60__prj_5e06080632555o4z_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_5e06080632555o4z",
+      "galleryPublishedAt": "2027-01-01T09:58:12.538Z"
+    },
     {
       "jobId": "job_564c0w6w0q28085v",
       "title": "The Night Train",
