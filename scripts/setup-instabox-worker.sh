@@ -28,6 +28,10 @@ trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 mkdir -p "$BASE_DIR/jobs" "$BASE_DIR/cache" "$BASE_DIR/models"
 [ -f "$MARKER" ] && grep -q "engine=$ENGINE_VERSION" "$MARKER" && { log "already bootstrapped ($MARKER)"; exit 0; }
 
+# A re-bootstrap (new engine version) fetches the new checkout below; the daemon of the previous checkout must
+# not survive it (the gateway starts a fresh one afterwards).
+pkill -f 'renderkitfram_engine.cli worker' >/dev/null 2>&1 || true
+
 log "system packages: ffmpeg espeak-ng fonts + audio engines"
 # defined unconditionally: a re-run on an image that already has the tools would otherwise expand an unset
 # $SUDO under `set -u` ("unbound variable") and report BOOTSTRAP FAILED
@@ -51,9 +55,10 @@ for pkg in csound supercollider faust; do
 done
 export PATH="$HOME/.local/bin:$PATH"
 
-log "cloning engine repository"
+log "engine checkout $ENGINE_VERSION (main)"
 if [ -d "$BASE_DIR/repo/.git" ]; then
-  git -C "$BASE_DIR/repo" fetch --depth 1 origin main -q && git -C "$BASE_DIR/repo" reset --hard origin/main -q
+  git -C "$BASE_DIR/repo" fetch --depth 1 origin main -q
+  git -C "$BASE_DIR/repo" reset --hard origin/main -q
 else
   git clone --depth 1 "$REPO_URL" "$BASE_DIR/repo" -q
 fi

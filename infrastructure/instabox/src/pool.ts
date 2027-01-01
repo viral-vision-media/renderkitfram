@@ -160,11 +160,11 @@ export class InstaboxSandboxPool {
   }
 
   /** Poll the bootstrap log until the marker appears (long installs run detached past the exec limit). */
-  async waitBootstrap(machine: InstaboxMachine, maxWaitMs: number): Promise<{ ok: boolean; log: string }> {
+  async waitBootstrap(machine: InstaboxMachine, maxWaitMs: number, engineVersion?: string): Promise<{ ok: boolean; log: string }> {
     const deadline = Date.now() + maxWaitMs;
     let last = "";
     while (Date.now() < deadline) {
-      const ready = await this.isBootstrapped(machine);
+      const ready = await this.isBootstrapped(machine, engineVersion);
       if (ready) return { ok: true, log: last.slice(-600) };
       try {
         const log = await this.client.readFile(machine.id, `${WORKER_HOME}/bootstrap.log`);
