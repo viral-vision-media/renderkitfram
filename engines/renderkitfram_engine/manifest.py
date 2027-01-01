@@ -581,7 +581,7 @@ def engine_fingerprint() -> str:
 
         h = hashlib.sha256(f"{ENGINE_VERSION}+schema{SCHEMA_VERSION}".encode("utf-8"))
         here = Path(__file__).resolve().parent
-        for rel in ("creative.py", "browser_renderer.py", "assets/runtime.js", "assets/runtime3.js", "assets/runtime4.js", "assets/runtime.css"):
+        for rel in ("creative.py", "browser_renderer.py", "assets/runtime.js", "assets/runtime3.js", "assets/runtime4.js", "assets/runtime5.js", "assets/runtime6.js", "assets/runtime7.js", "assets/runtime.css"):
             p = here / rel
             if p.exists():
                 h.update(p.read_bytes())
