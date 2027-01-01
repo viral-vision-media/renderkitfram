@@ -136,10 +136,12 @@ export class InstaboxSandboxPool {
     return this.client.getMachine(done.machineId);
   }
 
-  async isBootstrapped(machine: InstaboxMachine): Promise<boolean> {
+  /** True when the bootstrap marker exists AND names the engine version we want: a bumped version
+   *  (new engine code) re-bootstraps an existing sandbox instead of silently running the old checkout. */
+  async isBootstrapped(machine: InstaboxMachine, engineVersion?: string): Promise<boolean> {
     try {
       const res = await this.client.exec(machine.id, { cmd: `test -f ${BOOTSTRAP_MARKER} && cat ${BOOTSTRAP_MARKER} || echo missing`, timeoutSeconds: 20 });
-      return res.exitCode === 0 && !res.stdout.includes("missing");
+      return res.exitCode === 0 && !res.stdout.includes("missing") && (!engineVersion || res.stdout.includes(`engine=${engineVersion}`));
     } catch {
       return false;
     }
