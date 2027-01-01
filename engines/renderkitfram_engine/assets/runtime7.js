@@ -107,7 +107,7 @@
     pts.forEach((p, i) => {
       let z = ((p.z * 0.9 + 0.1 - t * sp * motion * (0.4 + 0.6 * p.s / 4)) % 3.1); if (z < 0) z += 3.1;
       const k = 1 / Math.max(0.08, z), x = cx + (p.x - 0.5) * w * k * 0.5, y = cy + (p.y - 0.5) * h * k * 0.5;
-      const a = clamp(1 - z / 3.1) * (0.4 + 0.6 * p.v / 0.05) * 0.55, l = (0.6 + 1.6 * sc.energy * (0.4 + 0.6 * (STYLE.motionIntensity ?? 0.7))) * (k - 1); // calm: a backdrop, never the subject
+      const a = clamp(1 - z / 3.1) * (0.4 + 0.6 * p.v / 0.05) * 0.55, l = (0.6 + 1.6 * sc.energy * (0.4 + 0.6 * (C.STYLE.motionIntensity ?? 0.7))) * (k - 1); // calm: a backdrop, never the subject
       ctx.strokeStyle = rgba(i % 6 === 0 ? PAL.accent : PAL.text, a * 0.8); ctx.lineWidth = 0.6 + 1.2 * (k - 0.3);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx + (x - cx) * (1 - l * 0.02), cy + (y - cy) * (1 - l * 0.02)); ctx.stroke();
     });
