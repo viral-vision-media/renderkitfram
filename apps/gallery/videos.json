@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:22:43.019Z",
+  "updatedAt": "2027-01-01T08:22:59.135Z",
   "videos": [
+    {
+      "jobId": "job_4j1y4o425d6s4j4x",
+      "title": "Cafe Jazz Night",
+      "brief": "A cozy promo for a late-night jazz cafe: records, coffee cups, saxophones and soft lights, narrated like a radio spot.",
+      "topic": "Cafe Jazz Night",
+      "genre": "promo",
+      "visualSystem": "neon",
+      "durationSeconds": 15,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:22:59.135Z",
+      "profiles": [
+        {
+          "profileId": "square_1080p60",
+          "aspect": "1:1",
+          "width": 1080,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4j1y4o425d6s4j4x/square_1080p60__prj_4j1y4o425d6s4j4x_square_1080p60.mp4",
+          "sizeBytes": 10316008,
+          "sha256": "3edffe66c972b2b98e37eb403657869ec4524e83ef920d9c487c44d2552ad9da",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_4j1y4o425d6s4j4x/square_1080p60__prj_4j1y4o425d6s4j4x_square_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_4j1y4o425d6s4j4x",
+      "galleryPublishedAt": "2027-01-01T08:22:59.135Z"
+    },
     {
       "jobId": "job_3y0z2a026m0k3813",
       "title": "Workout Beat",
