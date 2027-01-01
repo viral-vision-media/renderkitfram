@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:45:26.304Z",
+  "updatedAt": "2027-01-01T09:45:43.600Z",
   "videos": [
+    {
+      "jobId": "job_3b693a5y061m3c3t",
+      "title": "Market Pulse",
+      "brief": "A fast business recap: growth, numbers, and a trend turning up, with charts and kinetic type.",
+      "topic": "Market Pulse",
+      "genre": "data_story",
+      "visualSystem": "neon",
+      "durationSeconds": 18,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:45:43.600Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3b693a5y061m3c3t/landscape_1080p60__prj_3b693a5y061m3c3t_landscape_1080p60.mp4",
+          "sizeBytes": 16602474,
+          "sha256": "fd8406dfae02904de81d8576d027276c87b6c413dc14dc3bede93e86e7a02b40",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3b693a5y061m3c3t/landscape_1080p60__prj_3b693a5y061m3c3t_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_3b693a5y061m3c3t",
+      "galleryPublishedAt": "2027-01-01T09:45:43.600Z"
+    },
     {
       "jobId": "job_5f3b3i3m3d352i6f",
       "title": "Deep Focus",
@@ -55,33 +82,6 @@
       "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2y0u4h0a6w0v593h/landscape_1080p60__prj_2y0u4h0a6w0v593h_landscape_1080p60_thumb.jpg",
       "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_2y0u4h0a6w0v593h",
       "galleryPublishedAt": "2027-01-01T09:45:09.775Z"
-    },
-    {
-      "jobId": "job_3b693a5y061m3c3t",
-      "title": "Market Pulse",
-      "brief": "A fast business recap: growth, numbers, and a trend turning up, with charts and kinetic type.",
-      "topic": "Market Pulse",
-      "genre": "data_story",
-      "visualSystem": "neon",
-      "durationSeconds": 18,
-      "fps": 60,
-      "executor": "instabox",
-      "createdAt": "2027-01-01T09:44:56.913Z",
-      "profiles": [
-        {
-          "profileId": "landscape_1080p60",
-          "aspect": "16:9",
-          "width": 1920,
-          "height": 1080,
-          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3b693a5y061m3c3t/landscape_1080p60__prj_3b693a5y061m3c3t_landscape_1080p60.mp4",
-          "sizeBytes": 16602474,
-          "sha256": "fd8406dfae02904de81d8576d027276c87b6c413dc14dc3bede93e86e7a02b40",
-          "qcScore": 100
-        }
-      ],
-      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3b693a5y061m3c3t/landscape_1080p60__prj_3b693a5y061m3c3t_landscape_1080p60_thumb.jpg",
-      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_3b693a5y061m3c3t",
-      "galleryPublishedAt": "2027-01-01T09:44:56.913Z"
     },
     {
       "jobId": "job_3x5v4r4e491i243j",
