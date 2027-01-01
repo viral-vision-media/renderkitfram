@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:24:28.977Z",
+  "updatedAt": "2027-01-01T08:24:43.916Z",
   "videos": [
+    {
+      "jobId": "job_6x5w544n4h1u1h2n",
+      "title": "Tacos Around the World",
+      "brief": "A food pictogram story: tacos from Mexico to Tokyo, with a card deck of fillings and an isotype chart of toppings.",
+      "topic": "Tacos Around the World",
+      "genre": "data_story",
+      "visualSystem": "minimal",
+      "durationSeconds": 14,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:24:43.916Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6x5w544n4h1u1h2n/landscape_1080p60__prj_6x5w544n4h1u1h2n_landscape_1080p60.mp4",
+          "sizeBytes": 1372005,
+          "sha256": "aa74c464ce181f543ccd4d02f8079c27de617a7f3e3b21b10d5848b43105f645",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6x5w544n4h1u1h2n/landscape_1080p60__prj_6x5w544n4h1u1h2n_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_6x5w544n4h1u1h2n",
+      "galleryPublishedAt": "2027-01-01T08:24:43.916Z"
+    },
     {
       "jobId": "job_3q0t061x4w616k2t",
       "title": "Deep Focus in 10 Minutes",
