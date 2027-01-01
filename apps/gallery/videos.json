@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T10:04:56.479Z",
+  "updatedAt": "2027-01-01T10:06:42.760Z",
   "videos": [
+    {
+      "jobId": "job_433p1i2q4s1t6q1z",
+      "title": "Ship in a Weekend",
+      "brief": "A builder's story: an idea becomes code, code becomes a product, the product ships, with code blocks and diagrams.",
+      "topic": "Ship in a Weekend",
+      "genre": "product",
+      "visualSystem": "blueprint",
+      "durationSeconds": 24,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T10:06:42.760Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_433p1i2q4s1t6q1z/landscape_1080p60__prj_433p1i2q4s1t6q1z_landscape_1080p60.mp4",
+          "sizeBytes": 10089754,
+          "sha256": "830cb7bf56dd1392315666bb88a03adad561badb005168fb022fc24f49a926e5",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_433p1i2q4s1t6q1z/landscape_1080p60__prj_433p1i2q4s1t6q1z_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_433p1i2q4s1t6q1z",
+      "galleryPublishedAt": "2027-01-01T10:06:42.760Z"
+    },
     {
       "jobId": "job_6i0x472c464u3n2a",
       "title": "The Human Heart",
