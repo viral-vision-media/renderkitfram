@@ -8,7 +8,7 @@ import { InstaboxKeyStore, summarizeKeys, type InstaboxKeyPublicView, type Insta
 import type { DbJobRow } from "./types.ts";
 import { BOOTSTRAP_SCRIPT } from "./bootstrap-script.ts";
 /** Engine version a sandbox must be bootstrapped with (bump to roll out engine code to existing sandboxes). */
-const ENGINE_VERSION = "3.3.3";
+export const ENGINE_VERSION = "3.3.3";
 import { GitHubClient, releaseTagForJob, type ReleaseInfo } from "./github.ts";
 import type { Env, QueueMessage } from "./types.ts";
 
@@ -201,7 +201,7 @@ export class Scheduler {
 
   // ---- Instabox executor provisioning ---------------------------------------------
   /** Provision through the key ring: keys are tried best-first and a revoked / card-blocked / exhausted key is skipped. */
-  async ensureInstaboxWorker(job: JobRecord): Promise<WorkerInfo | null> {
+  async ensureInstaboxWorker(job: JobRecord | { jobId: string; tenantId: string }): Promise<WorkerInfo | null> {
     const outcome = await this.keys.ring().withFallback({ purpose: "create" }, (cand) => this.provisionInstaboxWorker(cand, job));
     if ("error" in outcome) {
       const err = outcome.error;
@@ -211,7 +211,7 @@ export class Scheduler {
     return outcome.result;
   }
 
-  async provisionInstaboxWorker(cand: InstaboxKeyCandidate, job: JobRecord): Promise<WorkerInfo | null> {
+  async provisionInstaboxWorker(cand: InstaboxKeyCandidate, job: JobRecord | { jobId: string; tenantId: string }): Promise<WorkerInfo | null> {
     const { client, source } = cand;
     const keyId = source.keyId;
     const pool = new InstaboxSandboxPool(client, Number(this.env.DEFAULT_POOL_SIZE || 5), { repoUrl: this.github.repoUrl() });
