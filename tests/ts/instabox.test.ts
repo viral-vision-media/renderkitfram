@@ -157,6 +157,17 @@ describe("InstaboxKeyRing selection", () => {
     await ring.withFallback({ purpose: "create" }, async (c) => { seen.push(c.source.keyId); return "machine"; });
     expect(seen).toEqual(["healthy"]);
   });
+  it("v3.2 capacity awareness: for provisioning a workspace with free machine slots and no busy sandbox goes before a full or busy one", async () => {
+    const mk = (keyId: string, extra: Partial<InstaboxKeySource>) => source({ keyId, status: "ok", lastCheckedAt: fresh(), limits: { maxMachines: 2, maxSnapshots: 0, maxStoredGiB: 0 }, ...extra });
+    const ring = new InstaboxKeyRing(async () => [
+      mk("full", { machineCount: 2, priority: 5 }),
+      mk("busy", { machineCount: 1, busyJobs: 1, priority: 5 }),
+      mk("free", { machineCount: 0, priority: 0 })
+    ]);
+    expect((await ring.candidates({ purpose: "create" })).map((c) => c.source.keyId)).toEqual(["free", "busy", "full"]);
+    expect((await ring.candidates({ purpose: "any" })).map((c) => c.source.keyId).slice().sort()).toEqual(["busy", "free", "full"]);
+    expect((await ring.candidates({ purpose: "any" })).map((c) => c.source.keyId).slice(0, 2).sort()).toEqual(["busy", "full"]); // lifecycle calls follow the admin's priority, capacity is irrelevant there
+  });
   it("gives a stale hard status a second chance after the TTL but not within it", async () => {
     let now = 1_000_000;
     const stale = new Date(now - 11 * 60_000).toISOString();

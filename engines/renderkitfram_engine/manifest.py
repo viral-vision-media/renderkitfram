@@ -224,9 +224,13 @@ class SceneVisual(BaseModel):
     model_config = ConfigDict(extra="allow")
     """Kind-specific payload. Everything is optional; components fall back to title/body."""
     metrics: list[SceneMetricItem] | None = None
-    items: list[str] | None = None          # bullet_list / highlights
     steps: list[str] | None = None          # process_diagram
-    milestones: list[str] | None = None     # timeline_flow
+    items: list[str | dict[str, Any]] | None = None  # bullet_list (strings) / icon_grid & card_deck_3d ({icon, label, text})
+    icons: list[str] | None = None          # icon_grid / card_deck_3d: pictogram names
+    milestones: list[str | dict[str, Any]] | None = None  # timeline_flow (strings) / journey_map ({label, icon})
+    pictoRows: list[dict[str, Any]] | None = None  # isotype_chart
+    series: list[dict[str, Any]] | None = None    # bar_race
+    cards: list[str | dict[str, Any]] | None = None  # card_deck_3d
     chart: ChartSpec | None = None
     attribution: str | None = None          # editorial_quote
     left: dict[str, Any] | None = None      # split_comparison

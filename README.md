@@ -28,16 +28,16 @@ an original 48 kHz audio mix and a quality-control report — videos stored in *
 - **Strict 60 FPS CFR.** Every video is exactly `D×60` frames (`r_frame_rate = 60/1`), verified by decoding the
   file (`-count_frames`). Other rates (24/25/30/50) are accepted only when a request names them explicitly.
 - **48 kHz audio, integer timeline.** 800 samples per frame at 60 FPS. A multi-track score (41 synthesised
-  instruments, 36 drum voices, 12 drum & bass styles), 64 synthesised SFX kinds with a 9-parameter design stage and
+  instruments, 36 drum voices, 22 drum styles + 16 bass styles), **244 synthesised SFX kinds** (12 families — UI, stingers, transitions, mechanical, sci-fi, nature beds, creatures, foley, impacts, whooshes…) with a 9-parameter design stage and
   Kokoro narration (54 voices, 8 voice-direction styles, real timings) are mixed, sidechain-ducked and normalised
   (EBU R128, −14 LUFS, −1.5 dBTP — the true peak is measured and re-limited until the ceiling really holds). The
   finished score is analysed per frame (RMS envelope, three bands and a 24-band spectrum) so visuals can react to the music.
 - **Multi-format from one brief.** `16:9` 1920×1080, `9:16` 1080×1920, `1:1` 1080×1080, `4:5` 1080×1350, UHD and
   custom sizes, each re-laid-out responsively (never stretched or cropped).
-- **Full creative control through MCP.** 60 generative scene kinds — kinetic type, charts, diagrams, three.js WebGL
+- **Full creative control through MCP.** 68 generative scene kinds — **concept scenes** (v3.2: 55 self-drawing, living pictograms in `icon_story` / `icon_grid`, isotype pictograph charts, bar races, journey maps, an expressive blob mascot that talks to the score, motion-design typography with 6 modes and 3D feature cards dealt from a deck), kinetic type, charts, diagrams, three.js WebGL
   and GLSL shaders, matter-js physics, ECharts, d3 (tree, treemap, sankey, world map…), KaTeX, highlight.js,
   rough.js, Zdog, 33 generative canvas systems, mind maps, custom HTML and per-scene `customJs` canvas code — with 22
-  parametrized transitions, `manifestPatch` for any manifest parameter and up to 30-minute films.
+  parametrized transitions, 20 BGM moods (synthwave, funk, folk, jazz café, afro-latin, tropical house, noir, heroic orchestral, future bass, ambient drone, dance pop, stadium …), `manifestPatch` for any manifest parameter and up to 30-minute films.
 - **Deterministic frames.** Chromium + Playwright call a pure `seek(frame)` function for every frame — no screen
   recording, no real-time capture — so output is bit-for-bit reproducible.
 - **Long-form reliability.** Chunked rendering, checkpoints, content-addressed chunk cache and resume.
@@ -75,7 +75,7 @@ curl https://renderkitfram-gateway.renderkitfram.workers.dev/mcp \
 # 3. poll get_job_status → get_video / get_artifacts → publish_video (gallery)
 ```
 
-59 tools cover a **read-only creative catalogue** (`list_scene_kinds`, `describe_scene`, `list_instruments`,
+60 tools cover a **read-only creative catalogue** (`list_scene_kinds`, `describe_scene`, `list_instruments`,
 `list_sfx_kinds`, `list_voices`, `list_moods`, `list_transitions`, `get_manifest_schema`, `list_capabilities`,
 `list_plugins`, `get_render_profiles`), projects and storyboards (`create_video_project`, `generate_storyboard`),
 jobs (`create_video` with explicit scenes, `bgm.tracks`, designed `sfx`, voice `narration`, `render`, `manifestPatch`;
@@ -86,7 +86,7 @@ jobs (`create_video` with explicit scenes, `bgm.tracks`, designed `sfx`, voice `
 `set_executor_mode`, `get_usage`) and Instabox (`instabox_list_endpoints`, `instabox_api` — every endpoint in
 `infrastructure/instabox/endpoints.json`, addable without code; the **key ring** `admin_list_instabox_keys`,
 `admin_add_instabox_key`, `admin_update_instabox_key`, `admin_remove_instabox_key`, `admin_check_instabox_keys` — several
-Instabox keys with live validation and failover). Full reference: [docs/mcp-tools.md](docs/mcp-tools.md).
+Instabox keys with live validation and failover; `admin_sandbox_storage` — disk usage of every sandbox with an idle-safe purge). Full reference: [docs/mcp-tools.md](docs/mcp-tools.md).
 
 ### One call, a complete direction
 
@@ -109,7 +109,7 @@ Instabox keys with live validation and failover). Full reference: [docs/mcp-tool
 ```text
 renderkitfram/
 ├── core/                          # TS control-plane library: types, zod schemas, render profiles, integer timeline,
-│                                  #   creative planner (60 scene kinds, palettes, narration, SFX, BGM), generated
+│                                  #   creative planner (68 scene kinds, palettes, narration, SFX, BGM), generated
 │                                  #   engine-catalogue.json, plugin catalogue, errors
 ├── infrastructure/instabox/        # Instabox REST v1 client over endpoints.json (40 documented endpoints, addable
 │                                  #   without code) + key ring (several keys, failover) + plan-aware sandbox pool
@@ -199,10 +199,14 @@ to −14.1 LUFS / −1.6 dBTP. QC 100: 1920×1080, `60/1` CFR, 10,800 decoded fr
 ## Honest status
 
 - **Instabox**: the REST integration is real (verified against the published OpenAPI contract: 181 routes, 79 error
-  codes) and tested up to the API's own rejections. A free workspace requires a **verification card** before any
-  sandbox can be created (`403 card_required`, https://dashboard.instabox.sh/card), and the key that was current at
-  release time is **revoked** (`401 revoked_key` — it cannot be repaired; create a new one at
-  https://dashboard.instabox.sh/api-keys). Several keys can be registered at once (**key ring**: gallery panel or
+  codes). Since v3.2 the registered key is **live** (`billingEnabled`, card gate cleared, one free machine owned);
+  the free plan still allows a single machine, so a 20–50-video order renders serially on it — the gateway keeps
+  such a queue alive (deadlines are extended while a sandbox is busy, orphaned jobs are re-dispatched) and the
+  sandbox **purges every delivered job** (masters live in GitHub Releases), trims its chunk cache and refuses work
+  early with a retryable `STORAGE_ERROR` when the disk is nearly full (`admin_sandbox_storage` reports and purges).
+  A revoked or card-blocked key still reports precisely (`401 revoked_key`, `403 card_required`); add more keys
+  (one per Instabox workspace) in the gallery or with `admin_add_instabox_key` — the ring spreads a big order over
+  keys with free machine slots. Several keys can be registered at once (**key ring**: gallery panel or
   `admin_add_instabox_key`), each validated live before it is stored, with durable per-key status and automatic failover.
   Until a key is `ok`, jobs run on self-hosted worker daemons through the identical protocol (the job record is
   labelled `executor: "external"`), and the gateway reports the block with the dashboard URL in `health_check` and
@@ -213,9 +217,9 @@ to −14.1 LUFS / −1.6 dBTP. QC 100: 1920×1080, `60/1` CFR, 10,800 decoded fr
 - Csound / SuperCollider / FAUST native synthesis adapters are implemented but not executed in this environment
   (no root to install them); BGM falls back to the procedural composer, which is fully tested.
 - Cloudflare Workers never render: every completed video comes from a real worker execution verified by FFprobe.
-- **The live Worker still runs the 3.0 code.** `main` is 3.1 (key ring, admin REST, new tools); the deployment needs
-  `wrangler d1 migrations apply renderkitfram-db --remote` (adds `instabox_keys`) and `wrangler deploy` with the
-  Cloudflare credentials, which this workspace does not have. Until then the gallery's *Instabox Keys* panel will
-  report an older gateway; the 3-minute showcase film itself was rendered locally and is published.
+- **Deployment**: v3.2 is deployed from this workspace (D1 migration `0005` + `wrangler deploy`); `health` reports the
+  running version — re-run `scripts/verify-deployment.mjs` after any change.
+- **Plan facts (free tier)**: 1 machine (4 vCPU / 8 GiB / 20 GiB disk), 3 starts/minute, idle auto-suspend 30 min,
+  max run 480 min; a `pro` workspace allows many machines and the ring scales the pool from each key's own limits.
 
 Full list: [docs/limitations.md](docs/limitations.md). License: MIT — see [LICENSE](LICENSE).

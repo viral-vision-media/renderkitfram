@@ -136,6 +136,9 @@ class WorkerDaemon:
         self.active_lock = threading.Lock()
         self.stop = threading.Event()
         self.threads: list[threading.Thread] = []
+        self._running_jobs: set[str] = set()
+        self._guard_at = 0.0
+        self._guard_last: dict[str, Any] = {}
         jobs_dir.mkdir(parents=True, exist_ok=True)
         if cache_dir:
             cache_dir.mkdir(parents=True, exist_ok=True)
@@ -150,6 +153,7 @@ class WorkerDaemon:
                     load = self.active / self.max_concurrency
                 free = self.max_concurrency - self.active
                 if free <= 0:
+                    self.disk_guard()
                     time.sleep(self.poll_interval)
                     continue
                 status, body = self.client.poll(self.capabilities, self.max_concurrency, load, self.worker_id, self.name)
@@ -197,6 +201,19 @@ class WorkerDaemon:
             except Exception:
                 pass
             return
+        self._running_jobs.add(job_id)
+        try:
+            self.ensure_disk(job_dir)
+        except Exception as err:
+            # the disk guard could not make room: hand the job back instead of letting FFmpeg crash half way
+            self._running_jobs.discard(job_id)
+            try:
+                self.client.done(job_id, {"status": "FAILED", **({"workerId": self.worker_id} if getattr(self.client, "worker_id", None) else {}), "errorDetails": {"code": "STORAGE_ERROR", "message": str(err)[:400], "retryable": True}})
+            except Exception:
+                pass
+            print(json.dumps({"ts": time.time(), "level": "error", "msg": f"job not started: {err}", "jobId": job_id}), flush=True)
+            return
+        (job_dir / ".running").write_text(str(os.getpid()), encoding="utf-8")  # marker: tells a storage purge this directory is in use
         log_path = job_dir / "worker.log"
         cancel_event = threading.Event()
         last_progress = [0.0]
@@ -287,8 +304,10 @@ class WorkerDaemon:
             )
             status = report.get("status")
             if status == "CANCELLED":
-                flush_events(); self.client.done(job_id, {"status": "CANCELLED", "report": report})
+                flush_events(); st, _ = self.client.done(job_id, {"status": "CANCELLED", "report": report})
                 log("info", "job cancelled")
+                if st == 200:
+                    self.purge_job(job_dir)
                 return
             if status in ("PARTIAL_CHECKPOINT", "PARTIALLY_COMPLETED"):
                 # checkpoint test or interruption: report checkpoint, leave for resume
@@ -342,7 +361,13 @@ class WorkerDaemon:
             flush_events()
             st, body = self._done_with_retry(job_id, payload)
             log("info" if st == 200 else "error", f"job finished: {final_status}; artifacts={len(artifacts)}; gateway responded {st}")
-            self.cleanup(job_dir, keep_report=True)
+            if st == 200 and not errors and publish and not manifest.output.preserveStems:
+                # Every artefact is stored on the gateway (GitHub Release): nothing on this disk is needed any
+                # more. A sandbox has 20 GiB — masters left behind would fill it within a few dozen jobs.
+                self.purge_job(job_dir)
+                log("info", "job directory removed: artefacts live in the release, sandbox disk stays clean")
+            else:
+                self.cleanup(job_dir, keep_report=True)  # not (fully) delivered: keep the report, drop the heavy media
         except Exception as err:
             log("error", f"job failed: {type(err).__name__}: {err}", trace=traceback.format_exc()[-1200:])
             try:
@@ -353,9 +378,12 @@ class WorkerDaemon:
             self.cleanup(job_dir, keep_report=True)  # failed jobs must not keep stems, chunks and partials forever
         finally:
             keepalive_stop.set()
+            self._running_jobs.discard(job_id)
+            (job_dir / ".running").unlink(missing_ok=True)
             if sender_thread.is_alive() and event_q.unfinished_tasks == 0 and not event_q.full():
                 event_q.put(None)
                 sender_thread.join(timeout=30)
+            self.disk_guard(force=True)
             with self.active_lock:
                 self.active -= 1
     def _done_with_retry(self, job_id: str, payload: dict[str, Any]) -> tuple[int, Any]:
@@ -372,17 +400,107 @@ class WorkerDaemon:
             time.sleep(2.0 * (attempt + 1))
         return last
 
+    # ---- storage hygiene (a sandbox has ~20 GiB and must never fill up) -----------------
+    HEAVY_SUFFIXES = (".mp4", ".wav", ".flac", ".ogg", ".mp3", ".jpg", ".jpeg", ".png", ".webm", ".partial.mp4", ".m4a")
+
     def cleanup(self, job_dir: Path, keep_report: bool = True) -> None:
+        """Drop everything heavy of a job (stems, masters, chunks, partials, frames); keep the JSON reports,
+        captions and logs so a failed job can be inspected. A finished + delivered job is purged entirely."""
         import shutil
 
-        for sub in ("audio", "cache"):
+        for sub in ("audio", "cache", "frames", "qa", "bgm_work", "narration_tmp", "tmp"):
             shutil.rmtree(job_dir / sub, ignore_errors=True)
         for prof in job_dir.iterdir():
             if prof.is_dir() and (prof / "chunks").exists():
                 shutil.rmtree(prof / "chunks", ignore_errors=True)
-        for f in job_dir.glob("*.partial.mp4"):
-            f.unlink(missing_ok=True)
+        for f in job_dir.rglob("*"):
+            if f.is_file() and (f.name.endswith(self.HEAVY_SUFFIXES) or f.name.endswith(".partial.mp4")):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
         (job_dir / "CANCEL").unlink(missing_ok=True)
+
+    def purge_job(self, job_dir: Path) -> None:
+        """Everything of the job was delivered to the gateway: remove the whole directory."""
+        import shutil
+
+        shutil.rmtree(job_dir, ignore_errors=True)
+
+    @staticmethod
+    def _dir_bytes(path: Path) -> int:
+        total = 0
+        for p in path.rglob("*"):
+            try:
+                if p.is_file() and not p.is_symlink():
+                    total += p.stat().st_size
+            except OSError:
+                pass
+        return total
+
+    @staticmethod
+    def _free_bytes(path: Path) -> int:
+        try:
+            import shutil
+
+            return shutil.disk_usage(str(path)).free
+        except OSError:
+            return 1 << 40
+
+    def _active_job_dirs(self) -> set[Path]:
+        return {self.jobs_dir / j for j in getattr(self, "_running_jobs", set())}
+
+    def disk_guard(self, *, force: bool = False) -> dict[str, Any]:
+        """Keep the sandbox disk healthy: (1) the chunk cache is trimmed to its byte budget (least recently
+        used first), (2) under disk pressure every job directory that is not running right now is removed,
+        oldest first. Runs at most every 60 s unless forced (after every job)."""
+        now = time.monotonic()
+        if not force and now - self._guard_at < 60:
+            return self._guard_last
+        self._guard_at = now
+        report: dict[str, Any] = {"removedJobs": 0, "cacheBytes": 0, "freeBytes": 0}
+        if self.cache_dir and self.cache_dir.exists():
+            budget = int(float(os.environ.get("RKF_CACHE_MAX_GB", "4")) * 1024 ** 3)
+            entries = [(p.stat().st_atime, p, p.stat().st_size) for ns in self.cache_dir.iterdir() if ns.is_dir() for p in ns.iterdir() if p.is_file()]
+            total = sum(s for _, _, s in entries)
+            entries.sort(key=lambda e: e[0])
+            i = 0
+            while total > budget and i < len(entries):
+                _, p, s = entries[i]
+                try:
+                    p.unlink()
+                    total -= s
+                except OSError:
+                    pass
+                i += 1
+            report["cacheBytes"] = total
+        active = self._active_job_dirs()
+        jobs_bytes = self._dir_bytes(self.jobs_dir) if self.jobs_dir.exists() else 0
+        free = self._free_bytes(self.jobs_dir)
+        budget_gb = float(os.environ.get("RKF_JOBS_MAX_GB", "6"))
+        pressure = free < (1 << 30) * float(os.environ.get("RKF_FREE_MIN_GB", "2")) or jobs_bytes > budget_gb * (1 << 30)
+        if pressure:  # checkpoints of interrupted jobs are kept unless the disk really needs the room
+            for d in sorted((p for p in self.jobs_dir.iterdir() if p.is_dir() and p not in active), key=lambda p: p.stat().st_mtime):
+                self.purge_job(d)
+                report["removedJobs"] += 1
+                jobs_bytes = self._dir_bytes(self.jobs_dir)
+                free = self._free_bytes(self.jobs_dir)
+                if free >= (1 << 30) * float(os.environ.get("RKF_FREE_MIN_GB", "2")) and jobs_bytes <= budget_gb * (1 << 30):
+                    break
+        report["freeBytes"] = self._free_bytes(self.jobs_dir)
+        self._guard_last = report
+        if report["removedJobs"]:
+            print(json.dumps({"ts": time.time(), "msg": "disk guard removed finished job directories", **report}), flush=True)
+        return report
+
+    def ensure_disk(self, job_dir: Path) -> None:
+        """Before a job starts: make room, and refuse early (retryable) when the disk is really full."""
+        free = self._free_bytes(self.jobs_dir)
+        if free < (1 << 30) * 3:
+            self.disk_guard(force=True)
+            free = self._free_bytes(self.jobs_dir)
+        if free < (1 << 30) * float(os.environ.get("RKF_FREE_MIN_GB", "2")):
+            raise RuntimeError(f"sandbox disk nearly full ({free / 1e9:.1f} GB free): purge the Instabox sandbox storage or raise its disk")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -395,12 +513,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache-dir", default=os.environ.get("RKF_CACHE_DIR", "/data/home/renderkitfram/cache"))
     ap.add_argument("--no-cache", action="store_true")
     ap.add_argument("--poll-interval", type=float, default=3.0)
-    ap.add_argument("--max-concurrency", type=int, default=1)
+    ap.add_argument("--max-concurrency", type=int, default=None, help="jobs rendered at once (default: one per 4 vCPUs; RKF_MAX_CONCURRENCY overrides)")
     args = ap.parse_args(argv)
     if not args.key:
         ap.error("--key or RKF_WORKER_KEY is required")
+    conc = args.max_concurrency if args.max_concurrency else int(os.environ.get("RKF_MAX_CONCURRENCY") or max(1, (os.cpu_count() or 2) // 4))
     client = GatewayClient(args.gateway, args.key, worker_id=args.worker_id)
-    daemon = WorkerDaemon(client, worker_id=args.worker_id, name=args.name, jobs_dir=Path(args.jobs_dir), cache_dir=None if args.no_cache else Path(args.cache_dir), poll_interval=args.poll_interval, max_concurrency=args.max_concurrency)
+    daemon = WorkerDaemon(client, worker_id=args.worker_id, name=args.name, jobs_dir=Path(args.jobs_dir), cache_dir=None if args.no_cache else Path(args.cache_dir), poll_interval=args.poll_interval, max_concurrency=conc)
+    daemon.disk_guard(force=True)  # a sandbox that was suspended with leftovers starts clean
     try:
         return daemon.run()
     except KeyboardInterrupt:

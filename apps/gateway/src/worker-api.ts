@@ -3,6 +3,7 @@ import { RenderKitError } from "@renderkitfram/core";
 import { authenticateWorker } from "./auth.ts";
 import { ControlPlaneDb, iso } from "./db.ts";
 import { releaseTagForJob, type GitHubClient } from "./github.ts";
+import { WORKER_HOME } from "@renderkitfram/instabox";
 import { Scheduler, gatewayBaseUrl, releaseBody } from "./scheduler.ts";
 import type { Env, WorkerDoneBody, WorkerEventBody, WorkerPollBody } from "./types.ts";
 
@@ -23,7 +24,15 @@ const MAX_PART_BYTES = 90 * 1024 * 1024; // below the 100 MB request-body limit 
 export const MAX_ASSEMBLE_BYTES = 95 * 1024 * 1024; // below the 100 MB request-body limit of the Workers free plan
 
 export class WorkerApi {
+  private _closing: { jobId: string; workerId: string; status: string } | null = null;
   constructor(readonly env: Env, readonly db: ControlPlaneDb, readonly github: GitHubClient, readonly scheduler: Scheduler) {}
+
+  /** Background sweep of the closing job's sandbox directory (see sweepSandbox). */
+  async sweep(jobId: string, _res: Response): Promise<void> {
+    const c = this._closing && this._closing.jobId === jobId ? this._closing : null;
+    this._closing = null;
+    if (c) await this.sweepSandbox(c.jobId, c.workerId, c.status);
+  }
 
   private async auth(request: Request, claimed?: string | null): Promise<string> {
     const header = request.headers.get("Authorization") || "";
@@ -312,11 +321,27 @@ export class WorkerApi {
     return new Response(readable, { status: partial ? 206 : 200, headers });
   }
 
+  /** After a job closed on an Instabox sandbox, make sure its working directory is gone. The daemon purges a
+   *  delivered job itself; this is the gateway-side guarantee that a sandbox never accumulates masters
+   *  (a 20 GiB disk fills within a few dozen long renders). Only terminal, delivered states are swept —
+   *  a checkpointed job keeps its directory so the resume continues from where it stopped. */
+  async sweepSandbox(jobId: string, workerId: string, status: string): Promise<void> {
+    if (status !== "COMPLETED" && status !== "CANCELLED") return;
+    const worker = await this.db.getWorker(workerId, true);
+    if (!worker?.sandboxId || worker.kind !== "instabox") return;
+    const client = await this.scheduler.keys.clientForMachine(worker.sandboxId).catch(() => null);
+    if (!client) return;
+    const safe = jobId.replace(/[^A-Za-z0-9_-]/g, "");
+    if (!safe) return;
+    await client.exec(worker.sandboxId, { cmd: `rm -rf ${WORKER_HOME}/jobs/${safe} 2>/dev/null; true`, timeoutSeconds: 20 }).catch(() => undefined);
+  }
+
   async done(jobId: string, request: Request): Promise<Response> {
     const body = (await request.json().catch(() => ({}))) as unknown as Record<string, unknown>;
     const workerId = await this.auth(request, typeof body.workerId === "string" ? body.workerId : null);
     const job = await this.requireAssigned(jobId, workerId);
     const status = String(body.status || "FAILED").toUpperCase();
+    this._closing = { jobId, workerId, status };
     await this.db.db.prepare("UPDATE workers SET active_jobs = MAX(active_jobs - 1, 0), current_job_id = NULL, state = 'idle', last_heartbeat_at = ? WHERE worker_id = ?").bind(iso(), workerId).run();
     const worker = await this.db.getWorker(workerId, true);
     if (worker?.sandboxId) {

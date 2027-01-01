@@ -5,7 +5,7 @@ renderkitfram has two planes joined by one protocol:
 ```text
 ┌──────────────────────────── CONTROL PLANE ────────────────────────────┐
 │ AI agent ──MCP──▶ Cloudflare Worker gateway (apps/gateway)            │
-│   • MCP Streamable HTTP server (54 tools, read-only creative catalogue)│
+│   • MCP Streamable HTTP server (60 tools, read-only creative catalogue)│
 │   • Agent registry (SHA-256 key hashes, scopes, rate limits, tenants)│
 │   • Planner (core): ProductionManifest — scenes on an integer frame   │
 │     grid, generated palette, narration, designed SFX cues, multi-track  │

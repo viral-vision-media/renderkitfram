@@ -213,6 +213,17 @@ export class InstaboxKeyStore {
     }
     const env = await this.envSource();
     if (env) out.push(env);
+    // how busy each key's sandboxes are: the ring spreads a big order over keys with idle machines
+    try {
+      const { results } = await this.db.db.prepare("SELECT engine_json, active_jobs FROM workers WHERE kind = 'instabox' AND sandbox_id IS NOT NULL").all<{ engine_json: string | null; active_jobs: number }>();
+      const busy = new Map<string, number>();
+      for (const r of results || []) {
+        const keyId = (parse<Record<string, unknown>>(r.engine_json, {})).instaboxKeyId;
+        if (typeof keyId !== "string") continue;
+        busy.set(keyId, (busy.get(keyId) || 0) + Number(r.active_jobs || 0));
+      }
+      for (const s of out) s.busyJobs = busy.get(s.keyId) || 0;
+    } catch { /* busy weighting is optional */ }
     return out;
   }
 

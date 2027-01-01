@@ -13,6 +13,7 @@ import { ControlPlaneDb, iso } from "./db.ts";
 import { GitHubClient, releaseTagForJob } from "./github.ts";
 import { Scheduler, gatewayBaseUrl, type InstaboxStatus } from "./scheduler.ts";
 import { summarizeKeys } from "./instabox-keys.ts";
+import { WORKER_HOME } from "@renderkitfram/instabox";
 import type { InstaboxKeyCandidate } from "@renderkitfram/instabox";
 import type { AuthContext, Env, QueueMessage } from "./types.ts";
 import { zodToJsonSchema } from "./zod-json.ts";
@@ -283,7 +284,7 @@ export const TOOLS: ToolDef[] = [
     longForm: { chunkSeconds: 5, checkpointResume: true, contentAddressedChunkCache: true },
     qc: (CORE_PLUGIN_CATALOGUE.find((p) => p.id === "qa.ffprobe-strict")?.capabilities ?? []),
   }), true),
-  defineTool("list_audio_capabilities", "Audio engine capabilities: BGM moods and sources (procedural, SuperCollider, Csound, FAUST), 18 SFX kinds, narration providers and mastering.", noArgs, async (_a, ctx) => ({
+  defineTool("list_audio_capabilities", "Audio engine capabilities: BGM moods and sources (procedural, SuperCollider, Csound, FAUST), the full SFX library (see list_sfx_kinds), narration providers and mastering.", noArgs, async (_a, ctx) => ({
     sampleRate: 48000, channels: 2, bgmMoods: BGM_MOODS, bgmSources: ["procedural", "supercollider", "csound", "faust", "external_url"], sfxKinds: SFX_KINDS,
     narration: { providers: ["kokoro", "espeak-ng", "piper"], defaultVoice: "af_heart" }, mastering: { targetLufs: -14, truePeakDb: -1.5, duckingDb: -9, normalize: true, stems: ["bgm", "sfx", "narration"] },
     plugins: (await runtimePlugins(ctx.db)).map((p) => ({ id: p.id, status: p.status }))
@@ -555,11 +556,13 @@ export const TOOLS: ToolDef[] = [
     return { count: ENGINE_CATALOGUE.instruments.length, families: [...new Set(ENGINE_CATALOGUE.instruments.map((i) => i.family))], instruments: inst.map((i) => ({ name: i.name, family: i.family, range: i.range, tags: i.tags, description: i.description })), drums: ENGINE_CATALOGUE.drums.map((d) => d.name), drumStyles: DRUM_STYLES, bassStyles: BASS_STYLES,
       moodRoles: Object.fromEntries(Object.entries(ENGINE_CATALOGUE.moods).map(([m, d]) => [m, (d as { instruments?: Record<string, string[]> }).instruments])), usage: "bgm: { instruments: { lead: 'cello', arp: 'harp' }, tracks: [{ instrument: 'french_horn', gainDb: -14, pan: -0.3 }], drumStyle: 'epic', bassStyle: 'walking' }" };
   }, true),
-  defineTool("list_sfx_kinds", "Every synthesized sound effect (64 kinds) plus the 9-parameter sound-design stage that sculpts any cue.", z.object({ group: z.enum(["classic", "designed"]).optional(), search: z.string().max(40).optional() }).optional(), async (a, ctx) => {
+  defineTool("list_sfx_kinds", "Every synthesized sound effect (v3.2: ~244 kinds in families — ui, stinger, transition, sub_bass, mechanical, scifi, nature_bed, creature, foley, impact, whoosh, classic, designed) plus the 9-parameter sound-design stage that sculpts any cue. Filter by group or search by name/description.", z.object({ group: z.string().max(24).optional(), search: z.string().max(40).optional() }).optional(), async (a, ctx) => {
     requireScope(ctx.auth, "jobs:read");
     const q = String(a?.search || "").toLowerCase();
-    const kinds = ENGINE_CATALOGUE.sfx.kinds.filter((k) => (!a?.group || k.group === a.group) && (!q || k.kind.includes(q) || (k.description || "").toLowerCase().includes(q)));
-    return { count: ENGINE_CATALOGUE.sfx.kinds.length, kinds, design: SFX_DESIGN, usage: "sfx: [{ kind: 'whoosh', atSeconds: 3.2, durationSeconds: 0.5, volumeDb: -10, pan: 0.3, design: { pitchSemitones: -5, reverb: 0.4, reverse: true } }]" };
+    const all = ENGINE_CATALOGUE.sfx.kinds;
+    const groups = Array.from(new Set(all.map((k) => k.group)));
+    const kinds = all.filter((k) => (!a?.group || k.group === a.group) && (!q || k.kind.includes(q) || (k.description || "").toLowerCase().includes(q)));
+    return { count: all.length, groups, matched: kinds.length, kinds, design: SFX_DESIGN, usage: "sfx: [{ kind: 'whoosh', atSeconds: 3.2, durationSeconds: 0.5, volumeDb: -10, pan: 0.3, design: { pitchSemitones: -5, reverb: 0.4, reverse: true } }]" };
   }, true),
   defineTool("list_voices", "Narration voices (Kokoro), languages, the 8 voice-direction styles and the raw voice parameters.", noArgs, async (_a, ctx) => {
     requireScope(ctx.auth, "jobs:read");
@@ -738,6 +741,32 @@ export const TOOLS: ToolDef[] = [
     await ctx.scheduler.keys.remove(String(a.keyId), ctx.auth.agentId);
     return { removed: true, keyId: a.keyId };
   }),
+  defineTool("admin_sandbox_storage", "Admin: disk usage of every Instabox sandbox (free bytes, bytes used by finished jobs and by the chunk cache). `purge: true` removes finished-job leftovers and trims the cache on sandboxes that are idle right now — a sandbox's masters are already stored in GitHub Releases once a job completes.", z.object({ purge: z.boolean().optional() }), async (a, ctx) => {
+    adminOnly(ctx.auth);
+    const workers = (await ctx.db.listWorkers()).filter((w) => w.kind === "instabox" && w.sandboxId);
+    const out: Array<Record<string, unknown>> = [];
+    const kv = (text: string) => Object.fromEntries(text.trim().split(/\s+/).map((k) => k.split("=")).filter((k) => k.length === 2));
+    // df (free / total bytes of the persistent disk) + du of the job and cache directories, one key=value per line
+    const probe = `df -B1 /data | tail -1 | awk '{print "free_bytes="$4" total_bytes="$2}'; du -sb ${WORKER_HOME}/jobs ${WORKER_HOME}/cache 2>/dev/null | awk '{print $2"="$1}'`;
+    for (const w of workers) {
+      const client = await ctx.scheduler.keys.clientForMachine(w.sandboxId!).catch(() => null);
+      if (!client) { out.push({ workerId: w.workerId, sandboxId: w.sandboxId, error: "no Instabox key can reach this sandbox" }); continue; }
+      try {
+        const r = await client.exec(w.sandboxId!, { cmd: probe, timeoutSeconds: 30 });
+        const row: Record<string, unknown> = { workerId: w.workerId, name: w.machineName, sandboxId: w.sandboxId, state: w.state, activeJobs: w.activeJobs, usage: kv(r.stdout) };
+        if (a.purge && w.activeJobs === 0) {
+          // only finished work is removed: a directory with a `.running` marker belongs to a live render
+          const clean = `cd ${WORKER_HOME} && for d in jobs/*/; do [ -f "$d/.running" ] || rm -rf "$d"; done; find cache -type f -atime +2 -delete 2>/dev/null; du -sb jobs cache 2>/dev/null | awk '{print $2"="$1}'`;
+          const c = await client.exec(w.sandboxId!, { cmd: clean, timeoutSeconds: 60 });
+          row.afterPurge = kv(c.stdout);
+        }
+        out.push(row);
+      } catch (err) {
+        out.push({ workerId: w.workerId, sandboxId: w.sandboxId, error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    return { sandboxes: out, purged: Boolean(a.purge), note: a.purge ? "Idle sandboxes cleaned; busy ones were left untouched (their daemon purges every delivered job itself)." : "Pass purge: true to clean idle sandboxes." };
+  }, true),
   defineTool("admin_check_instabox_keys", "Admin: re-validate every configured Instabox key against the live API right now (revoked, card-required, billing, plan limits) and report the aggregate.", noArgs, async (_a, ctx) => {
     adminOnly(ctx.auth);
     const n = await ctx.scheduler.keys.refreshStale({ force: true });

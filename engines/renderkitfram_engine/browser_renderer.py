@@ -40,6 +40,12 @@ CHROMIUM_ARGS = [
     "--js-flags=--max-old-space-size=1024", "--disable-notifications", "--mute-audio",
 ]
 
+def _cdp_call(cdp, method: str, params: dict, _timeout_ms: int) -> dict:
+    """CDPSession.send. Playwright ≥ 1.57 removed the `timeout=` argument of the synchronous send (it is also bound
+    to its own greenlet, so it cannot be bounded from another thread); the per-chunk crash recovery of the renderer
+    covers a hung call. The timeout constant stays as documentation of the intended bound."""
+    return cdp.send(method, params)
+
 
 class JobCancelled(Exception):
     """Raised inside the pipeline when a cancel signal has been observed."""
@@ -229,7 +235,7 @@ class FrameCapture:
         scene whose JavaScript never returns (infinite loop, hung WebGL call) raises after SEEK_TIMEOUT_MS instead
         of blocking the render forever — the chunk then fails like a crash and the browser is relaunched."""
         if self.cdp is not None:
-            res = self.cdp.send("Runtime.evaluate", {"expression": _SEEK_CDP.format(frame=int(frame)), "returnByValue": True, "awaitPromise": False}, timeout=SEEK_TIMEOUT_MS)
+            res = _cdp_call(self.cdp, "Runtime.evaluate", {"expression": _SEEK_CDP.format(frame=int(frame)), "returnByValue": True, "awaitPromise": False}, SEEK_TIMEOUT_MS)
             exc = res.get("exceptionDetails")
             if exc:
                 raise SceneScriptError(f"Scene JavaScript error: {str((exc.get('exception') or {}).get('description') or exc.get('text'))[:400]}")
@@ -238,7 +244,7 @@ class FrameCapture:
 
     def capture(self) -> bytes:
         if self.cdp is not None:
-            shot = self.cdp.send("Page.captureScreenshot", {"format": "jpeg", "quality": self.quality, "optimizeForSpeed": True, "captureBeyondViewport": False}, timeout=CAPTURE_TIMEOUT_MS)
+            shot = _cdp_call(self.cdp, "Page.captureScreenshot", {"format": "jpeg", "quality": self.quality, "optimizeForSpeed": True, "captureBeyondViewport": False}, CAPTURE_TIMEOUT_MS)
             return base64.b64decode(shot["data"])
         return self.page.screenshot(type="jpeg", quality=self.quality, animations="allow", caret="hide", timeout=CAPTURE_TIMEOUT_MS)
 

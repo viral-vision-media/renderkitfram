@@ -14,11 +14,11 @@ from .bgm import MOODS, compose_bgm, resolve_mood
 from .mixer import analyze_score, measure_loudness, measure_silence, mix_stems, normalize_loudness
 from .narration import choose_provider, ensure_kokoro_model, provider_availability, synthesize_narration
 from .sfx import DEFAULT_DURATIONS, SFX_KINDS, resolve_kind, synthesize_sfx
-from .sfxdesign import DESIGN_DEFAULT, DESIGN_DOC, DESIGN_RANGES, NEW_KINDS, all_kinds, catalogue as sfx_catalogue, resolve_any, synthesize_designed
+from .sfxdesign import DESIGN_DEFAULT, DESIGN_DOC, DESIGN_RANGES, EXTRA_KINDS, NEW_KINDS, all_kinds, catalogue as sfx_catalogue, groups as sfx_groups, resolve_any, synthesize_designed
 from .voicefx import STYLE_PARAMS as VOICE_STYLES, PARAM_BOUNDS as VOICE_PARAM_BOUNDS, style_catalogue as voice_style_catalogue
 
 __all__ = [
-    "MOODS", "SFX_KINDS", "NEW_KINDS", "DEFAULT_DURATIONS", "DESIGN_DOC", "all_kinds", "sfx_catalogue", "VOICE_STYLES", "voice_style_catalogue", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt", "ensure_kokoro_model",
+    "MOODS", "SFX_KINDS", "NEW_KINDS", "EXTRA_KINDS", "sfx_groups", "DEFAULT_DURATIONS", "DESIGN_DOC", "all_kinds", "sfx_catalogue", "VOICE_STYLES", "voice_style_catalogue", "synthesize_bgm_stem", "synthesize_sfx_stem", "synthesize_narration_and_srt", "ensure_kokoro_model",
     "mix_master_audio", "measure_loudness", "measure_silence", "analyze_score", "adapter_status", "provider_availability",
 ]
 
