@@ -4,7 +4,7 @@ studio (BGM / SFX / narration / mixing), FFmpeg mastering and FFprobe quality co
 Platform standard: constant 60 FPS (``DEFAULT_FPS``) and 48 kHz audio, both measured in integer units so
 one video frame is always an exact integer number of audio samples (800 at 60 FPS)."""
 
-__version__ = "3.1.0"
+__version__ = "3.3.3"
 ENGINE_VERSION = __version__
 
 DEFAULT_FPS = 60
