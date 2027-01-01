@@ -7,6 +7,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+try:
+    from playwright.sync_api import sync_playwright  # noqa: F401
+
+    HAS_CHROMIUM = True
+except Exception:
+    HAS_CHROMIUM = False
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "engines"))
 
 from renderkitfram_engine import SAMPLE_RATE as SR  # noqa: E402
@@ -14,6 +21,7 @@ from renderkitfram_engine.audio import EXTRA_KINDS, MOODS, NEW_KINDS, all_kinds,
 from renderkitfram_engine.audio import arrangement as A  # noqa: E402
 from renderkitfram_engine.audio import sfxdesign as D  # noqa: E402
 from renderkitfram_engine.creative import RUNTIME_FILES  # noqa: E402
+from renderkitfram_engine.manifest import ProductionManifest  # noqa: E402
 from renderkitfram_engine.creative import scene_docs  # noqa: E402
 from renderkitfram_engine.audio import synthesize_sfx_stem  # noqa: E402
 
@@ -136,3 +144,38 @@ def test_retry_clears_stale_cancel_markers(tmp_path: Path, monkeypatch):
     for stale in list((tmp_path / "job_x").rglob("CANCEL")):
         stale.unlink()
     assert not (tmp_path / "job_x" / "CANCEL").exists() and not (job_dir / "CANCEL").exists()
+
+
+BACKDROPS = ("halftone", "contour", "nebula", "grid_floor", "ribbons", "paper_cut", "rain", "starfield")
+
+
+@pytest.mark.skipif(not HAS_CHROMIUM, reason="Chromium/Playwright not available")
+@pytest.mark.parametrize("backdrop", BACKDROPS)
+def test_every_v33_backdrop_renders_a_frame_without_js_errors(backdrop, tmp_path):
+    """A backdrop is background-canvas code that the kind sweep never executes (no scene in it sets
+    visual.backdrop) — sweep each one directly so a broken backdrop cannot reach a live render."""
+    from playwright.sync_api import sync_playwright
+
+    from renderkitfram_engine.browser_renderer import CHROMIUM_ARGS
+    from renderkitfram_engine.creative import build_composition_html
+
+    m = ProductionManifest.model_validate({
+        "projectId": "proj_bd", "title": "Backdrops", "brief": "backdrop sweep", "fps": 30, "durationSeconds": 1, "totalFrames": 30, "totalAudioSamples": 800 * 30,
+        "profiles": [{"width": 320, "height": 180, "bitrateKbps": 1500}],
+        "scenes": [{"id": "s0", "index": 0, "kind": "kinetic_title", "title": "Backdrop", "startFrame": 0, "durationFrames": 30, "endFrame": 30, "visual": {"backdrop": backdrop}, "seed": 3}],
+        "audio": {"bgm": {"enabled": False}, "sfx": [], "narration": {"enabled": False}}, "output": {"generateThumbnail": False, "generatePreview": False},
+    })
+    html = build_composition_html(m, m.profiles[0])
+    path = tmp_path / "composition.html"; path.write_text(html, encoding="utf-8")
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=CHROMIUM_ARGS)
+        page = browser.new_page(viewport={"width": 320, "height": 180}, device_scale_factor=1)
+        page.on("pageerror", lambda err: (_ for _ in ()).throw(AssertionError(f"{backdrop}: {err}")))
+        page.goto(path.resolve().as_uri(), wait_until="load", timeout=60_000)
+        page.wait_for_function("() => window.__RKF_READY__ === true", timeout=30_000)
+        for f in (0, 14, 29):
+            page.evaluate("(f) => { window.__RKF_ERRORS__.length = 0; window.__RKF_SEEK__(f); }", f)
+            errors = page.evaluate("() => window.__RKF_ERRORS__ || []")
+            assert not errors, (backdrop, f, errors[:2])
+            assert page.screenshot(type="jpeg", quality=60)  # paints without throwing
+        browser.close()
