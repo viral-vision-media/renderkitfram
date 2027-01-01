@@ -1,5 +1,21 @@
 # Changelog — renderkitfram
 
+## 3.5.1 (2027-01-02)
+
+**The gateway takes its version from the engine.** A gateway-only fix, found before the 3.5 gateway was deployed.
+
+### Fixed — the 3.5.0 gateway still asked sandboxes for the 3.4.0 engine
+- `ENGINE_VERSION` — the version a sandbox must be stamped with before it may receive a job — was a hand-typed
+  literal in the gateway, as were the versions in the health endpoints, the MCP server info and the bootstrap
+  script. The 3.5.0 release bumped the engine to 3.5.0 but not these five literals. Deployed like that, the gateway
+  would have kept handing 3.5 manifests (4D and fractal scenes included) to a worker still bootstrapped on the 3.4.0
+  engine, because a sandbox is only refreshed when the two versions differ.
+- All of them now read one value, the engine catalogue's `engineVersion`, which CI already keeps equal to the Python
+  engine's own version. Two tests pin it: the gateway's bootstrap stamp, health version, server info and the shell
+  defaults must equal the catalogue, and the Python engine and the packages must declare the same number.
+- With the fix, bumping the engine version is the one step that rolls new engine code out to existing sandboxes:
+  a sandbox stamped with an older version is re-bootstrapped from `main` before its next job.
+
 ## 3.5.0 (2027-01-01)
 
 **The fourth dimension, a rebuilt mix, and a playbook.** A new motion-design layer with true 4D geometry and

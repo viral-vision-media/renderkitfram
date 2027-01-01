@@ -1,4 +1,5 @@
 import type { JobRecord, JobStatus, ProductionManifest, VideoProject, WorkerInfo } from "@renderkitfram/core";
+import { SERVER_VERSION } from "./version.ts";
 import {
   ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, DRUM_NAMES, DRUM_STYLES, BASS_STYLES, ENGINE_CATALOGUE, GENRES, PLAYBOOK, INSTRUMENT_NAMES, KOKORO_VOICES, PALETTES, PALETTE_NAMES, PLUGIN_CATEGORIES, PluginRegistry,
   RenderKitError, SCENE_DOCS, SCENE_KINDS, SFX_DESIGN, SFX_KINDS, STANDARD_RENDER_PROFILES, TRANSITION_TYPES, VOICE_STYLES, VENDOR_LIBS, VISUAL_SYSTEMS,
@@ -261,7 +262,7 @@ export const TOOLS: ToolDef[] = [
     const [instabox, workers, jobs] = await Promise.all([ctx.scheduler.instaboxStatus().catch((): InstaboxStatus => ({ configured: false, blocked: false, cardRequired: null, message: "unavailable" })), ctx.db.listWorkers(), ctx.db.listJobs(ctx.auth.tenantId, { limit: 200 })]);
     const online = workers.filter((w) => Date.now() - Date.parse(w.lastHeartbeatAt) < 300_000);
     return {
-      ok: true, service: "renderkitfram-gateway", version: "3.4.0", time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
+      ok: true, service: "renderkitfram-gateway", version: SERVER_VERSION, time: iso(), executorMode: (await ctx.db.getSetting("executor.mode")) || ctx.env.EXECUTOR_MODE || "auto",
       standards: { fps: 60, allowedFps: [...ALLOWED_FPS], constantFrameRate: true, sampleRate: 48000, samplesPerFrameAt60: 800, codec: "h264 yuv420p BT.709", audioCodec: "aac 48 kHz stereo" },
       instabox: {
         configured: Boolean(instabox.configured), blocked: Boolean(instabox.blocked), cardRequired: instabox.cardRequired ?? null, actionUrl: instabox.actionUrl, docsUrl: instabox.docsUrl, message: instabox.message, machineCount: instabox.machineCount, runningCount: instabox.runningCount, planLimit: instabox.limits?.maxMachines ?? null,
