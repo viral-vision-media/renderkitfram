@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:05:39.745Z",
+  "updatedAt": "2027-01-01T08:21:43.933Z",
   "videos": [
+    {
+      "jobId": "job_5y1o3i635v4z3e1k",
+      "title": "Motion Design in 60 Seconds",
+      "brief": "A bold typography and motion-design showcase: words snap into place, icons tell a story, cards flip in 3D, bars race and a city of kinetic type rises. Punchy, playful, fast cuts, lots of energy.",
+      "topic": "Motion Design in 60 Seconds",
+      "genre": "explainer",
+      "visualSystem": "paper",
+      "durationSeconds": 24,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:21:43.933Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5y1o3i635v4z3e1k/landscape_1080p60__prj_5y1o3i635v4z3e1k_landscape_1080p60.mp4",
+          "sizeBytes": 6547498,
+          "sha256": "64fda3fe32c51a71d5016c2b53c9ac784c0861ce9c4c377f8aff6402b33e6fc5",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5y1o3i635v4z3e1k/landscape_1080p60__prj_5y1o3i635v4z3e1k_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_5y1o3i635v4z3e1k",
+      "galleryPublishedAt": "2027-01-01T08:21:43.933Z"
+    },
     {
       "jobId": "job_6o2y4w33023k3g0c",
       "title": "Startup Journey Map",
@@ -28,33 +55,6 @@
       "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6o2y4w33023k3g0c/landscape_1080p60__prj_6o2y4w33023k3g0c_landscape_1080p60_thumb.jpg",
       "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_6o2y4w33023k3g0c",
       "galleryPublishedAt": "2027-01-01T08:05:39.745Z"
-    },
-    {
-      "jobId": "job_5y1o3i635v4z3e1k",
-      "title": "Motion Design in 60 Seconds",
-      "brief": "A bold typography and motion-design showcase: words snap into place, icons tell a story, cards flip in 3D, bars race and a city of kinetic type rises. Punchy, playful, fast cuts, lots of energy.",
-      "topic": "Motion Design in 60 Seconds",
-      "genre": "explainer",
-      "visualSystem": "paper",
-      "durationSeconds": 24,
-      "fps": 60,
-      "executor": "instabox",
-      "createdAt": "2027-01-01T07:39:44.462Z",
-      "profiles": [
-        {
-          "profileId": "landscape_1080p60",
-          "aspect": "16:9",
-          "width": 1920,
-          "height": 1080,
-          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5y1o3i635v4z3e1k/landscape_1080p60__prj_5y1o3i635v4z3e1k_landscape_1080p60.mp4",
-          "sizeBytes": 6547498,
-          "sha256": "64fda3fe32c51a71d5016c2b53c9ac784c0861ce9c4c377f8aff6402b33e6fc5",
-          "qcScore": 100
-        }
-      ],
-      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5y1o3i635v4z3e1k/landscape_1080p60__prj_5y1o3i635v4z3e1k_landscape_1080p60_thumb.jpg",
-      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_5y1o3i635v4z3e1k",
-      "galleryPublishedAt": "2027-01-01T07:39:44.462Z"
     },
     {
       "jobId": "job_showcase3min_v31",
