@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T10:06:42.760Z",
+  "updatedAt": "2027-01-01T10:08:25.306Z",
   "videos": [
+    {
+      "jobId": "job_324o5p1x4m4l6v5p",
+      "title": "Space Debris",
+      "brief": "An explainer on the 36,500 tracked objects of space debris and why orbits must stay clean.",
+      "topic": "Space Debris",
+      "genre": "explainer",
+      "visualSystem": "cinema",
+      "durationSeconds": 22,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T10:08:25.306Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_324o5p1x4m4l6v5p/landscape_1080p60__prj_324o5p1x4m4l6v5p_landscape_1080p60.mp4",
+          "sizeBytes": 8294109,
+          "sha256": "72d0688c4e3dd0f568efe451d97c77e5687d6545f4744836c98c0400548a1fbd",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_324o5p1x4m4l6v5p/landscape_1080p60__prj_324o5p1x4m4l6v5p_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_324o5p1x4m4l6v5p",
+      "galleryPublishedAt": "2027-01-01T10:08:25.306Z"
+    },
     {
       "jobId": "job_433p1i2q4s1t6q1z",
       "title": "Ship in a Weekend",
