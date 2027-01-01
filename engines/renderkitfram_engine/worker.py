@@ -213,6 +213,11 @@ class WorkerDaemon:
                 pass
             print(json.dumps({"ts": time.time(), "level": "error", "msg": f"job not started: {err}", "jobId": job_id}), flush=True)
             return
+        # a retried job resumes in the same directory: a CANCEL marker left by an earlier cancellation must not
+        # cancel the new attempt the moment it starts
+        for stale in list(job_dir.rglob("CANCEL")):
+            try: stale.unlink()
+            except OSError: pass
         (job_dir / ".running").write_text(str(os.getpid()), encoding="utf-8")  # marker: tells a storage purge this directory is in use
         log_path = job_dir / "worker.log"
         cancel_event = threading.Event()
