@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:25:13.247Z",
+  "updatedAt": "2027-01-01T08:25:28.527Z",
   "videos": [
+    {
+      "jobId": "job_1r0j6y0d6b653k4c",
+      "title": "Space Debris",
+      "brief": "An explainer on the 36,500 debris objects in orbit: isotype grid, bar race by country, icon story of a collision.",
+      "topic": "Space Debris",
+      "genre": "brand_story",
+      "visualSystem": "paper",
+      "durationSeconds": 18,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:25:28.527Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_1r0j6y0d6b653k4c/landscape_1080p60__prj_1r0j6y0d6b653k4c_landscape_1080p60.mp4",
+          "sizeBytes": 4533831,
+          "sha256": "56a786048bf3370c3f9e5cd0509e2172e601338ee097b5da52c47c93acae19d2",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_1r0j6y0d6b653k4c/landscape_1080p60__prj_1r0j6y0d6b653k4c_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_1r0j6y0d6b653k4c",
+      "galleryPublishedAt": "2027-01-01T08:25:28.527Z"
+    },
     {
       "jobId": "job_6g5j343g2c6m2921",
       "title": "Bedtime Story: The Fox",
