@@ -288,7 +288,7 @@ def _synthesize_piper(text: str, voice: str, speed: float, language: str, out_wa
     raw.unlink(missing_ok=True)
 
 
-_ESPEAK_VOICE_RE = re.compile(r"^(mb-[a-z0-9]+|[a-z]{2,3}(-[a-z0-9]+){0,3}\+m?)$")
+_ESPEAK_VOICE_RE = re.compile(r"^(mb-[a-z0-9]+|[a-z]{2,3}(-[a-z0-9]+)*(\+[a-z]{2})?m?)$")
 _KOKORO_VOICES = {"af_heart", "af_alloy", "af_aoede", "af_bella", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah", "af_sky",
                   "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck", "am_santa",
                   "bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis"}

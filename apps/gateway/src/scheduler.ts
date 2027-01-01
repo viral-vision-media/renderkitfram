@@ -7,6 +7,8 @@ import { ControlPlaneDb, iso, jobFromRow, parse } from "./db.ts";
 import { InstaboxKeyStore, summarizeKeys, type InstaboxKeyPublicView, type InstaboxKeySummary } from "./instabox-keys.ts";
 import type { DbJobRow } from "./types.ts";
 import { BOOTSTRAP_SCRIPT } from "./bootstrap-script.ts";
+/** Engine version a sandbox must be bootstrapped with (bump to roll out engine code to existing sandboxes). */
+const ENGINE_VERSION = "3.2.1";
 import { GitHubClient, releaseTagForJob, type ReleaseInfo } from "./github.ts";
 import type { Env, QueueMessage } from "./types.ts";
 
@@ -238,15 +240,15 @@ export class Scheduler {
     await this.keys.noteMachine(workerId, keyId, machine);
     // Keep the sandbox awake while a job is pending (renewed by heartbeats; best effort).
     await client.putActivityLease(machine.id, job.jobId, 900).catch(() => undefined);
-    if (!(await pool.isBootstrapped(machine))) {
+    if (!(await pool.isBootstrapped(machine, ENGINE_VERSION))) {
       await this.db.appendEvent(job.jobId, job.tenantId, null, "sandbox.bootstrap", "gateway", `Bootstrapping Instabox sandbox ${machine.name} (FFmpeg, Chromium, audio engines)…`);
       const script = await this.loadBootstrapScript();
-      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.2.0", repoUrl: this.github.repoUrl(), installKokoro: true }, script);
+      await pool.bootstrap(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: ENGINE_VERSION, repoUrl: this.github.repoUrl(), installKokoro: true }, script);
       const result = await pool.waitBootstrap(machine, 9 * 60_000);
       if (!result.ok) throw new RenderKitError("SANDBOX_TIMEOUT", `Sandbox ${machine.name} bootstrap did not complete: ${result.log.slice(-300)}`, { retryable: true });
       await pool.snapshotIfMissing(machine, bootstrapTag).catch(() => null);
     }
-    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: "3.2.0", workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
+    await pool.ensureDaemon(machine, { gatewayUrl: gatewayBaseUrl(this.env), workerKey, engineVersion: ENGINE_VERSION, workerId, jobsDir: `${WORKER_HOME}/jobs`, cacheDir: `${WORKER_HOME}/cache` });
     await this.db.updateWorkerState(workerId, "idle", 0);
     return (await this.db.getWorker(workerId)) ?? null;
   }
