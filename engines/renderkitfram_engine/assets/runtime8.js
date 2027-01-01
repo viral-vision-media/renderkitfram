@@ -17,8 +17,7 @@
   const TAU = Math.PI * 2;
   const num = (v, d) => (v == null || isNaN(Number(v)) ? d : Number(v));
   const clampv = (v, lo, hi, d) => (v == null || isNaN(Number(v)) ? d : Math.max(lo, Math.min(hi, Number(v))));
-  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "sans-serif";
-  const FONTS = { display: () => css("--display"), body: () => css("--body"), mono: () => css("--mono") };
+  const FONTS = { display: () => "var(--display)", body: () => "var(--body)", mono: () => "var(--mono)" }; // attribute-safe: no computed-value round trip per frame
   const SCRIM = LIGHT ? "rgba(255,255,255," : "rgba(0,0,0,";
   const ic = () => window.__RKF_ICONS__;
   const st8 = (x) => Math.max(0, Math.min(1, x)).toFixed(3);

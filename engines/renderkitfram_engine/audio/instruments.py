@@ -744,3 +744,11 @@ def instrument_gain(name: str) -> float:
         rms = float(np.sqrt(np.mean(np.square(ref, dtype=np.float64)))) + 1e-9
         _GAIN_CACHE[name] = float(np.clip(dsp.db_to_lin(-18.0) / rms, 0.2, 12.0))
     return _GAIN_CACHE[name]
+
+
+# volume 2 (v3.5): 32 more timbres, registered into this module's registry at import time
+import sys as _sys  # noqa: E402
+
+from . import instruments_extra as _instruments_extra  # noqa: E402
+
+_instruments_extra.register(_sys.modules[__name__])

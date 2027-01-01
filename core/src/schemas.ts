@@ -17,10 +17,12 @@ const chartSpec = z.object({
 });
 /** Classic visual payloads are typed; every other key passes straight to the generative runtime (see list_scene_kinds). */
 const iconItem = z.object({ icon: z.string().max(40).optional(), label: z.string().max(80), text: z.string().max(160).optional() });
+// v3.5: HUD readouts (hud_scifi: label + value) and orbit nodes (orbit_system: label + color) travel in visual.items too
+const readoutItem = z.object({ icon: z.string().max(40).optional(), label: z.string().max(80).optional(), text: z.string().max(160).optional(), value: z.union([z.string().max(48), z.number()]).optional(), color: z.string().max(40).optional() }).refine((x) => x.label !== undefined || x.icon !== undefined || x.text !== undefined || x.value !== undefined, { message: "item needs a label, an icon, a text or a value" });
 const isoRow = z.object({ label: z.string().max(60), icon: z.string().max(40).optional(), count: z.number().int().min(1).max(40).optional(), filled: z.number().int().min(0).max(40).optional(), value: z.number().optional(), unit: z.string().max(12).optional() });
 const raceSeries = z.object({ name: z.string().max(40).default(""), values: z.array(z.number()).min(1).max(24).default([50]) });
 const sceneVisual = z.object({
-  metrics: z.array(metricItem).max(6).optional(), items: z.array(z.union([z.string().max(400), iconItem])).max(24).optional(), steps: z.array(z.union([z.string().max(80), z.object({ svg: z.string().max(60000).optional(), label: z.string().max(160).optional(), text: z.string().max(400).optional(), icon: z.string().max(40).optional(), opts: z.record(z.string(), z.unknown()).optional() }).passthrough()])).max(12).optional(),
+  metrics: z.array(metricItem).max(6).optional(), items: z.array(z.union([z.string().max(400), readoutItem])).max(24).optional(),   // a zod union keeps the first match, so one item schema carries every key steps: z.array(z.union([z.string().max(80), z.object({ svg: z.string().max(60000).optional(), label: z.string().max(160).optional(), text: z.string().max(400).optional(), icon: z.string().max(40).optional(), opts: z.record(z.string(), z.unknown()).optional() }).passthrough()])).max(12).optional(),
   milestones: z.array(z.union([z.string().max(40), iconItem])).max(6).optional(), chart: chartSpec.optional(), attribution: z.string().max(80).optional(),
   pictoRows: z.array(isoRow).max(8).optional(), series: z.array(raceSeries).max(10).optional(), cards: z.array(z.union([z.string().max(80), iconItem])).max(8).optional(), icons: z.array(z.string().max(40)).max(24).optional(),
   left: z.object({ title: z.string().max(60).optional(), items: z.array(z.string().max(80)).max(5).optional() }).optional(),
@@ -62,6 +64,7 @@ export const sceneInputSchema = z.object({
 const sfxDesignSchema = z.object({
   pitchSemitones: z.number().min(-24).max(24), brightnessDb: z.number().min(-18).max(18), drive: z.number().min(0).max(4), reverse: z.boolean(), reverb: z.number().min(0).max(1),
   intensity: z.number().min(0.3).max(2), keepDuration: z.boolean(), lowCutHz: z.number().min(20).max(8000), tailSeconds: z.number().min(0).max(4),
+  width: z.number().min(0).max(2), punch: z.number().min(0.5).max(2.5), space: z.enum(["room", "plate", "chamber", "hall", "cathedral"]), distortion: z.enum(["soft", "hard", "tube", "bitcrush"]),
 }).partial();
 
 export const sfxCueInputSchema = z.object({

@@ -318,7 +318,7 @@ def test_engine_adapters_generate_real_programs_and_fall_back():
 
 
 def test_engine_version_is_reported():
-    assert ENGINE_VERSION == "3.4.0"
+    assert ENGINE_VERSION == "3.5.0"
 
 
 # ------------------------------------------------------------------ v3: creative audio, score analysis, new scene kinds
@@ -330,10 +330,10 @@ def test_sfx_design_library_synthesizes_every_kind_with_design_stage():
     for k in kinds:
         clip = synthesize_designed(k, 0.2, seed=3)
         assert clip.shape == (round(0.2 * SAMPLE_RATE), 2), k
-        assert np.isfinite(clip).all() and 0.02 < float(np.max(np.abs(clip))) <= 0.98 + 1e-6, k
+        assert np.isfinite(clip).all() and 0.002 < float(np.max(np.abs(clip))) <= 0.98 + 1e-6, k  # loudness-levelled: beds are quiet by design
     designed = synthesize_designed("whoosh", 0.5, 1, 0.2, {"pitchSemitones": 7, "reverse": True, "reverb": 0.6, "drive": 2, "keepDuration": True, "lowCutHz": 300})
     assert designed.shape == (round(0.5 * SAMPLE_RATE), 2) and np.isfinite(designed).all() and float(np.max(np.abs(designed))) <= 0.98 + 1e-6
-    assert set(DESIGN_RANGES) == {"pitchSemitones", "brightnessDb", "drive", "reverse", "reverb", "intensity", "keepDuration", "lowCutHz", "tailSeconds"}
+    assert set(DESIGN_RANGES) == {"pitchSemitones", "brightnessDb", "drive", "reverse", "reverb", "intensity", "keepDuration", "lowCutHz", "tailSeconds", "width", "punch", "space", "distortion"}
     assert len(catalogue()) == 244 and all("description" in c for c in catalogue() if c["group"] == "designed")
 
 
@@ -342,13 +342,13 @@ def test_every_instrument_and_drum_voice_plays_cleanly():
     from renderkitfram_engine.audio.instruments import list_instruments, play
 
     insts = list_instruments()
-    assert len(insts) == 41 and len({i["name"] for i in insts}) == 41
+    assert len(insts) >= 76 and len({i["name"] for i in insts}) == len(insts)
     for inst in insts:
         clip = play(inst["name"], (inst["range"][0] + inst["range"][1]) // 2, 0.3, seed=1)
         assert clip.shape[1] == 2 and np.isfinite(clip).all(), inst["name"]
         assert 0.01 < float(np.max(np.abs(clip))) <= 1.0, inst["name"]
     drums = list_drums()
-    assert len(drums) == 36
+    assert len(drums) >= 64
     for d in drums:
         clip = hit(d["name"], 0.9, 1)
         assert np.isfinite(clip).all() and 0.05 < float(np.max(np.abs(clip))) <= 1.0, d["name"]
@@ -403,6 +403,53 @@ def test_bgm_report_carries_beats_envelope_and_many_instruments(tmp_path: Path):
 
 
 @pytest.mark.skipif(not HAS_CHROMIUM, reason="Chromium/Playwright not available")
+def test_4d_polytopes_are_regular(tmp_path: Path):
+    """The six 4D shapes are exact: the right vertex and edge counts and one edge length throughout (v3.5 shipped
+    a 120-cell with 248 vertices and unequal chords, and a 5-cell without edges — both caught by this test's numbers)."""
+    from playwright.sync_api import sync_playwright
+
+    from renderkitfram_engine.browser_renderer import CHROMIUM_ARGS
+    from renderkitfram_engine.creative import build_composition_html
+
+    m = ProductionManifest.model_validate({
+        "projectId": "proj_4d", "title": "4D", "brief": "geometry", "fps": 60, "durationSeconds": 1, "totalFrames": 60,
+        "profiles": [{"width": 320, "height": 180, "bitrateKbps": 1500}],
+        "scenes": [{"id": "s0", "index": 0, "kind": "hyperdimensional", "title": "4D", "startFrame": 0, "durationFrames": 60, "endFrame": 60, "visual": {"shape": "tesseract"}}],
+        "audio": {"bgm": {"enabled": False}, "sfx": [], "narration": {"enabled": False}}, "output": {"generateThumbnail": False, "generatePreview": False},
+    })
+    path = tmp_path / "composition.html"
+    path.write_text(build_composition_html(m, m.profiles[0]), encoding="utf-8")
+    expected = {"tesseract": (16, 32), "16cell": (8, 24), "24cell": (24, 96), "120cell": (600, 1200), "5cell": (5, 10)}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=CHROMIUM_ARGS)
+        page = browser.new_page(viewport={"width": 320, "height": 180})
+        page.goto(path.resolve().as_uri(), wait_until="load", timeout=120_000)
+        page.wait_for_function("() => window.__RKF_READY__ === true", timeout=60_000)
+        for name, (nv, ne) in expected.items():
+            geo = page.evaluate("(n) => { const { V, E } = window.__RKF_CORE__.build4(n); const L = E.map(([i, j]) => Math.hypot(V[i][0] - V[j][0], V[i][1] - V[j][1], V[i][2] - V[j][2], V[i][3] - V[j][3])); return { v: V.length, e: E.length, lo: Math.min(...L), hi: Math.max(...L), r: Math.max(...V.map((p) => Math.hypot(...p))) }; }", name)
+            assert (geo["v"], geo["e"]) == (nv, ne), (name, geo)
+            assert geo["hi"] / geo["lo"] < 1.0001, (name, geo)   # every edge the same length
+            assert abs(geo["r"] - 1) < 1e-6, (name, geo)          # vertices on the unit 3-sphere
+        browser.close()
+
+
+CANVAS_INK_JS = """
+() => { const out = [];
+  for (const sc of document.querySelectorAll(".scene")) {
+    if (!(parseFloat(getComputedStyle(sc).opacity) > 0.05)) continue;
+    for (const c of sc.querySelectorAll("canvas")) {
+      let g = null; try { g = c.getContext("2d"); } catch (e) { /* WebGL canvas */ }
+      if (!g || !c.width || !c.height) continue;
+      const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      out.push({ cls: c.className, w: c.width, h: c.height, opaque: n });
+    }
+  }
+  return out; }
+"""
+
+
+@pytest.mark.skipif(not HAS_CHROMIUM, reason="Chromium/Playwright not available")
 def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
     from playwright.sync_api import sync_playwright
 
@@ -431,6 +478,16 @@ def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
         "text_scramble": {"text": "DECODE"}, "news_ticker": {"items": ["Item one", "Item two"]}, "radar_sweep": {"blips": 3}, "terrain_wire": {"rows": 6, "cols": 10}, "orbit_diagram": {"orbits": 3}, "dna_helix": {"pairs": 8},
         "particle_cosmos": {}, "geometric_morph": {"shape": "6"}, "wave_visualizer": {}, "parallax_scene": {}, "editorial_quote": {"attribution": "Someone"}, "headline_statement": {}, "lower_third": {"speed": 1}, "outro_cta": {"ctaText": "Start now"},
         "custom": {"speed": 1},
+        "hyperdimensional": {"shape": "tesseract", "spin": ["zw", "xy"], "trails": True, "react": True},
+        "fractal_3d": {"fractal": "mandelbulb", "power": 8, "glow": 1.2, "renderScale": 0.4},
+        "kinetic_captions": {"text": "One idea per scene", "style": "boxed", "highlight": ["idea"], "progress": True},
+        "hud_scifi": {"items": [{"label": "DIMENSIONS", "value": "4"}, {"label": "PLANES", "value": "6"}], "rings": 2, "sweep": True, "react": True, "coreLabel": "R4"},
+        "logo_sting": {"logoText": "RENDERKITFRAM", "monogram": "R", "tagline": "Make it move", "particles": True, "sweep": True, "ring": True},
+        "split_flap_board": {"text": "AVAILABLE NOW", "columns": 12, "stagger": 0.04, "flips": 2},
+        "extrude_text": {"text": "4D", "depth": 0.4, "sweep": True, "rotate": True, "react": True},
+        "shape_choreography": {"pattern": "ripple", "cols": 12, "react": True},
+        "orbit_system": {"items": [{"label": "Plan"}, {"label": "Render"}, {"label": "Ship"}], "orbits": 3, "trails": True, "react": True, "coreLabel": "RKF"},
+        "marquee_wall": {"items": ["MOTION", "4D", "FRACTALS"], "rows": 5, "angle": -6},
         "stat_burst": {"statValue": 92, "statUnit": "%", "statLabel": "ON TIME", "arc": 0.8, "mini": [{"value": 3, "unit": "×", "label": "faster"}, {"value": 48, "unit": "k", "label": "users"}]},
         "device_mock": {"device": "browser", "url": "example.com", "headline": "Ship faster", "blocks": [{"label": "Speed", "value": "×9"}, {"label": "Teams", "value": "4.2k"}], "chartBars": [30, 55, 44, 70, 62, 88]},
         "counter_wall": {"counters": [{"value": 48, "unit": "k", "label": "people"}, {"value": 9.4, "unit": "/10", "label": "score"}, {"value": 172, "unit": "%", "label": "growth"}, {"value": 12, "unit": "s", "label": "setup"}]},
@@ -440,7 +497,7 @@ def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
         "hero_statement": {"ctaText": "Try it"},
     }
     kinds = sorted(scene_docs())
-    assert len(kinds) == 79  # v3.2: +8 concept; v3.3: +4 freehand; v3.4: +7 pro archetypes
+    assert len(kinds) == 89  # v3.2: +8 concept; v3.3: +4 freehand; v3.4: +7 pro archetypes; v3.5: +10 motion-design / 4D / fractal
     frames_per = 6
     scenes = []
     for i, kind in enumerate(kinds):
@@ -481,6 +538,12 @@ def test_every_scene_kind_renders_a_frame_without_js_errors(tmp_path: Path):
                 failures.append(f"{kind}: {errors[0][:120]}")
             shot = np.frombuffer(page.screenshot(type="jpeg", quality=60), dtype=np.uint8)
             assert shot.size > 1200, kind  # a non-trivial JPEG for every kind (something was painted)
+            # a visible scene that owns a 2D canvas must have drawn on it (a backdrop alone would pass the JPEG
+            # check above — this caught a 4D scene whose rotation planes were parsed into NaN angles)
+            canvases = page.evaluate(CANVAS_INK_JS)
+            empty = [c for c in canvases if c["opaque"] == 0 and c["w"] * c["h"] > 0]
+            if empty:
+                failures.append(f"{kind}: empty canvas {empty[0]['cls']!r}")
         browser.close()
     assert not failures, failures
     assert not page_errors, page_errors

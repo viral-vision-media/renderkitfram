@@ -5,7 +5,7 @@ renderkitfram has two planes joined by one protocol:
 ```text
 ┌──────────────────────────── CONTROL PLANE ────────────────────────────┐
 │ AI agent ──MCP──▶ Cloudflare Worker gateway (apps/gateway)            │
-│   • MCP Streamable HTTP server (60 tools, read-only creative catalogue)│
+│   • MCP Streamable HTTP server (61 tools, read-only creative catalogue + playbook)│
 │   • Agent registry (SHA-256 key hashes, scopes, rate limits, tenants)│
 │   • Planner (core): ProductionManifest — scenes on an integer frame   │
 │     grid, generated palette, narration, designed SFX cues, multi-track  │
@@ -21,8 +21,8 @@ renderkitfram has two planes joined by one protocol:
 ┌──────────────────── PRODUCTION PLANE (worker daemon) ───────────────────────────┐
 │ Instabox sandbox (bootstrapped + snapshotted)   or   self-hosted machine          │
 │   Python engine (engines/renderkitfram_engine)                                 │
-│   1 validate manifest  2 audio (arrangement engine + 41 instruments / 36 drum    │
-│   voices, 64 designed SFX, Kokoro voice direction, analysis, mix/master)          │
+│   1 validate manifest  2 audio (arrangement engine + 76 instruments / 64 drum    │
+│   voices, 244 designed SFX kinds, Kokoro voice direction, analysis, mix/master)  │
 │   3 render chunks (Chromium + Playwright, seek(frame), CDP capture → FFmpeg,      │
 │   parallel pages, chunk cache)                                                   │
 │   4 assemble + mux (CFR concat, AAC 48 kHz, captions)                           │
@@ -47,7 +47,7 @@ renderkitfram has two planes joined by one protocol:
 - `creative.py` + `assets/runtime{,3,4}.js` + `runtime.css` — builds one HTML document per profile; the runtime exposes `window.__RKF_SEEK__(frame)`, a **pure function** of the frame index (seeded PRNG, no timers, no wall-clock, no network). 60 scene kinds (19 classic components, three.js WebGL + GLSL shaders, physics, ECharts, d3, KaTeX, highlight.js, rough.js, Zdog, 33 generative canvas systems, mind maps, custom HTML/canvas), parametrized transitions, audio-reactive hooks (`AUDIO.level/band/beat`), bundled OFL fonts as data URIs. Vendor libraries live in `assets/vendor/` as IIFE globals (`RKF_VENDOR_*`), built by `engines/renderkitfram_engine/vendor` (pinned versions, esbuild) and inlined only when a manifest needs them.
 - `catalogue.py` — the single source of truth for what the engine can do (scene docs parsed from the runtime, instruments, drums, SFX + design stage, voices, moods, transitions, manifest JSON schema); exported to `core/src/engine-catalogue.json` so the gateway never hard-codes engine facts.
 - `browser_renderer.py` — Playwright + bundled Chromium: fonts readiness, chunk rendering (min 1 s), crash recovery (`BrowserCrash`), capture via CDP `Page.captureScreenshot` (`optimizeForSpeed`, ≈10 % faster than Playwright screenshots), `maxParallelPages` browser pages per profile (clamped by CPU/memory), x264 `veryfast` (≈17 % faster than `medium` at equal CRF), JPEG pipe → FFmpeg (limited-range BT.709 `yuv420p`, CRF 20 with a bitrate cap, GOP 2 s), spawn-based profile workers. WebGL runs on SwiftShader in headless Chromium.
-- `audio/` — `dsp.py` (filters, envelopes, reverb IRs, compressors, distortion), `instruments.py` (41 synthesised instruments), `drums.py` (36 drum voices), `arrangement.py` (style-aware arrangement engine: instrumentation, register, density, humanise), `bgm.py` (streaming bar-by-bar composer, 8 moods, multi-track `tracks[]`, drum/bass styles, energy arc — a 10-minute score in ~40 s), `sfx.py` + `sfxdesign.py` (64 synthesised kinds with a 9-parameter design stage), `narration.py` + `voicefx.py` (Kokoro-82M ONNX with 54 voices and real timings, eSpeak-NG fallback, Piper optional; voice-direction chain: high-pass, presence, air, de-esser, compressor, width, room; pitch shift; `atempo` fit), `mixer.py` (sidechain ducking, LUFS normalisation, silence, `analyze_score` per-frame features), `adapters.py` (Csound / SuperCollider / FAUST score generation + native CLI execution, procedural fallback).
+- `audio/` — `dsp.py` (filters, envelopes, reverb IRs, compressors, distortion), `instruments.py` + `instruments_extra.py` (76 synthesised instruments), `drums.py` (64 drum voices, levelled by loudness), `arrangement.py` (style-aware arrangement engine: instrumentation, register, density, humanise, 28 moods, 30 drum styles), `bgm.py` (streaming bar-by-bar composer, 28 moods, multi-track `tracks[]`, voice-led chords, per-role mix buses with EQ carving, sidechain pump, studio reverbs and ping-pong delay, drum/bass styles, energy arc — a 10-minute score in ~40 s), `sfx.py` + `sfxdesign.py` (244 synthesised kinds with a 13-parameter design stage: pitch, drive, reverb, tail, reverse, filters, brightness, intensity, width, punch, space, distortion), `narration.py` + `voicefx.py` (Kokoro-82M ONNX with 54 voices and real timings, eSpeak-NG fallback, Piper optional; voice-direction chain: high-pass, presence, air, de-esser, compressor, width, room; pitch shift; `atempo` fit), `mixer.py` (sidechain ducking, LUFS normalisation, silence, `analyze_score` per-frame features), `adapters.py` (Csound / SuperCollider / FAUST score generation + native CLI execution, procedural fallback).
 - `media_engine.py` — concat + AAC 48 kHz mux with a decoded-frame-count assertion, thumbnails, previews, QA frames, contact sheets, `framemd5`.
 - `qc_engine.py` — QC v2 with a weighted score and hard-fail rules.
 - `checkpoint.py`, `cache.py` — per-format checkpoints and a content-addressed chunk cache.

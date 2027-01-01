@@ -4,6 +4,10 @@
       "root_syncopated",
       "root_eighths"
     ],
+    "amapiano": [
+      "octave_bounce",
+      "root_syncopated"
+    ],
     "boom_bap": [
       "root_syncopated",
       "walking",
@@ -17,9 +21,21 @@
       "sustained",
       "root_pulse"
     ],
+    "city_pop": [
+      "walking",
+      "root_pulse"
+    ],
     "dance_pop": [
       "root_eighths",
       "octave_bounce"
+    ],
+    "dnb": [
+      "sustained",
+      "root_syncopated"
+    ],
+    "drill": [
+      "root_syncopated",
+      "sustained"
     ],
     "epic": [
       "root_eighths",
@@ -48,6 +64,11 @@
       "root_syncopated",
       "octave_bounce"
     ],
+    "gospel": [
+      "walking",
+      "root_pulse",
+      "root_syncopated"
+    ],
     "half_time": [
       "root_syncopated",
       "sustained"
@@ -64,6 +85,14 @@
       "sustained"
     ],
     "none": [
+      "sustained"
+    ],
+    "phonk": [
+      "root_syncopated",
+      "sustained"
+    ],
+    "reggaeton": [
+      "root_syncopated",
       "sustained"
     ],
     "retro_eight": [
@@ -84,6 +113,10 @@
       "octave_bounce",
       "sustained"
     ],
+    "tech_house": [
+      "root_eighths",
+      "octave_bounce"
+    ],
     "trap": [
       "root_syncopated",
       "octave_bounce"
@@ -96,225 +129,322 @@
   "drumStyles": {
     "afro": {
       "gains": {
-        "bongo_hi": -12,
-        "cabasa": -15,
-        "conga_hi": -11,
-        "conga_mid": -11,
-        "djembe": -9,
-        "kick_soft": -8,
-        "shaker": -13
+        "bongo_hi": -8,
+        "cabasa": -9,
+        "conga_hi": -8,
+        "conga_mid": -8,
+        "djembe": -6,
+        "kick_soft": -4,
+        "shaker": -9
       },
       "pattern": "afro"
     },
+    "amapiano": {
+      "gains": {
+        "clap": -6,
+        "hat_closed": -9,
+        "kick": -6,
+        "rim_808": -9,
+        "shaker": -9,
+        "tom_808_lo": -5
+      },
+      "pattern": "amapiano"
+    },
     "boom_bap": {
       "gains": {
-        "hat_closed": -12,
-        "hat_open": -16,
-        "kick": -7,
-        "snare": -8
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4,
+        "snare": -5
       },
       "pattern": "boombap"
     },
     "boom_bap_light": {
       "gains": {
-        "hat_closed": -12,
-        "kick": -8,
-        "snare_soft": -13,
-        "woodblock": -17
+        "hat_closed": -9,
+        "kick": -4,
+        "snare_soft": -6,
+        "woodblock": -8
       },
       "pattern": "boombap"
     },
     "cinematic": {
       "gains": {
-        "hat_closed": -22,
-        "kick_soft": -9,
-        "taiko": -9,
-        "timpani": -11
+        "hat_closed": -8,
+        "kick_soft": -4,
+        "taiko": -5,
+        "timpani": -5
       },
       "pattern": "cinematic"
     },
+    "city_pop": {
+      "gains": {
+        "hat_closed": -7,
+        "hat_open": -8,
+        "kick_soft": -5,
+        "rimshot": -8,
+        "shaker_soft": -7,
+        "snare_soft": -6
+      },
+      "pattern": "citypop"
+    },
     "dance_pop": {
       "gains": {
-        "clap": -10,
-        "hat_closed": -12,
-        "hat_open": -16,
-        "kick": -6,
-        "shaker": -14
+        "clap": -5,
+        "hat_closed": -9,
+        "hat_open": -9,
+        "kick": -4,
+        "shaker": -9
       },
       "pattern": "dancepop"
     },
+    "dnb": {
+      "gains": {
+        "crash": -11,
+        "hat_closed": -8,
+        "hat_open": -10,
+        "kick": -4,
+        "ride": -11,
+        "snare": -5
+      },
+      "pattern": "dnb"
+    },
+    "drill": {
+      "gains": {
+        "hat_closed": -8,
+        "hat_open": -10,
+        "hat_tight": -9,
+        "kick_808": -4,
+        "snare_trap": -5
+      },
+      "pattern": "drill"
+    },
     "epic": {
       "gains": {
-        "crash": -13,
-        "hat_closed": -14,
-        "kick": -6,
-        "snare": -10,
-        "taiko": -7,
-        "timpani": -12
+        "crash": -11,
+        "hat_closed": -9,
+        "kick": -4,
+        "snare": -5,
+        "taiko": -5,
+        "timpani": -5
       },
       "pattern": "epic"
     },
     "folk_kit": {
       "gains": {
-        "kick_soft": -9,
-        "shaker": -14,
-        "snare_soft": -13,
-        "stomp": -11,
-        "tambourine": -15
+        "kick_soft": -4,
+        "shaker": -7,
+        "snare_soft": -6,
+        "stomp": -5,
+        "tambourine": -7
       },
       "pattern": "folk"
     },
     "four_on_floor": {
       "gains": {
-        "clap": -11,
-        "hat_closed": -16,
-        "hat_open": -14,
-        "kick": -6,
-        "snare": -30
+        "clap": -5,
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4
       },
       "pattern": "house"
     },
     "four_on_floor_soft": {
       "gains": {
-        "hat_closed": -14,
-        "kick": -8,
-        "shaker": -16,
-        "snare_soft": -15
+        "hat_closed": -7,
+        "kick_soft": -4,
+        "shaker": -7,
+        "snare_soft": -6
       },
       "pattern": "pop"
     },
     "funk": {
       "gains": {
-        "conga_hi": -16,
-        "hat_closed": -11,
-        "hat_open": -16,
-        "kick": -7,
-        "snare": -9
+        "conga_hi": -8,
+        "hat_closed": -8,
+        "hat_open": -10,
+        "kick": -4,
+        "snare": -5
       },
       "pattern": "funk"
     },
     "future_bass": {
       "gains": {
-        "clap": -12,
-        "hat_closed": -13,
-        "hat_open": -16,
-        "kick_808": -5,
-        "snare": -8
+        "clap": -5,
+        "hat_closed": -8,
+        "hat_open": -10,
+        "kick_808": -4,
+        "snare": -5
       },
       "pattern": "futurebass"
     },
+    "gospel": {
+      "gains": {
+        "crash": -11,
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4,
+        "snare": -5,
+        "stomp": -6,
+        "tambourine": -8
+      },
+      "pattern": "gospel"
+    },
     "half_time": {
       "gains": {
-        "hat_closed": -13,
-        "hat_open": -16,
-        "kick": -6,
-        "snare": -8
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4,
+        "snare": -5
       },
       "pattern": "halftime"
     },
     "jazz_brushes": {
       "gains": {
-        "hat_pedal": -20,
-        "kick_soft": -14,
-        "ride": -9,
-        "snare_soft": -12
+        "hat_pedal": -8,
+        "kick_soft": -5,
+        "ride": -6,
+        "snare_soft": -6
       },
       "pattern": "jazz"
     },
     "latin": {
       "gains": {
-        "bongo_hi": -12,
-        "clap": -12,
-        "conga_hi": -10,
-        "conga_mid": -11,
-        "guiro": -14,
-        "kick_soft": -10,
-        "shaker": -13
+        "bongo_hi": -8,
+        "clap": -5,
+        "conga_hi": -8,
+        "conga_mid": -8,
+        "guiro": -9,
+        "kick_soft": -4,
+        "shaker": -9
       },
       "pattern": "latin"
     },
     "noir": {
       "gains": {
-        "hat_pedal": -20,
-        "kick_soft": -13,
-        "ride": -9,
-        "snare_soft": -12
+        "hat_pedal": -8,
+        "kick_soft": -5,
+        "ride": -6,
+        "snare_soft": -6
       },
       "pattern": "noir"
     },
     "none": {
       "gains": {
-        "shaker": -22
+        "shaker": -12
       },
       "pattern": "none"
     },
+    "phonk": {
+      "gains": {
+        "cowbell": -9,
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick_808": -4,
+        "snare": -5
+      },
+      "pattern": "phonk"
+    },
+    "reggaeton": {
+      "gains": {
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4,
+        "rimshot": -9,
+        "shaker": -10,
+        "snare": -5
+      },
+      "pattern": "dembow"
+    },
     "retro_eight": {
       "gains": {
-        "hat_closed": -14,
-        "hat_open": -17,
-        "kick": -7,
-        "snare": -11,
-        "snare_soft": -20
+        "cowbell": -9,
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4,
+        "snare": -5,
+        "snare_soft": -7
       },
       "pattern": "retro"
     },
     "rock": {
       "gains": {
-        "crash": -15,
-        "hat_closed": -12,
-        "kick": -6,
-        "ride": -16,
-        "snare": -7
+        "crash": -11,
+        "hat_closed": -9,
+        "kick": -4,
+        "ride": -10,
+        "snare": -5
       },
       "pattern": "rock"
     },
     "soft_kit": {
       "gains": {
-        "hat_closed": -15,
-        "kick_soft": -10,
-        "ride": -18,
-        "shaker": -14,
-        "snare_soft": -14
+        "hat_closed": -7,
+        "kick_soft": -4,
+        "ride": -7,
+        "shaker": -7,
+        "snare_soft": -6
       },
       "pattern": "pop"
     },
     "stadium": {
       "gains": {
-        "clap": -10,
-        "crash": -13,
-        "hat_closed": -12,
-        "hat_open": -16,
-        "kick": -6,
-        "snare": -8
+        "clap": -5,
+        "crash": -11,
+        "hat_closed": -9,
+        "hat_open": -10,
+        "kick": -4,
+        "snare": -5
       },
       "pattern": "stadium"
     },
+    "tech_house": {
+      "gains": {
+        "clap": -5,
+        "hat_closed": -9,
+        "hat_open": -9,
+        "hat_tight": -9,
+        "kick": -4,
+        "rim_808": -10
+      },
+      "pattern": "techhouse"
+    },
     "trap": {
       "gains": {
-        "hat_closed": -12,
-        "hat_open": -16,
-        "hat_pedal": -18,
-        "kick_808": -5,
-        "snare": -8
+        "hat_closed": -8,
+        "hat_open": -10,
+        "hat_pedal": -9,
+        "kick_808": -4,
+        "snare": -5
       },
       "pattern": "trap"
     },
     "tropical": {
       "gains": {
-        "clap": -11,
-        "hat_closed": -16,
-        "hat_open": -13,
-        "kick": -7,
-        "shaker": -14
+        "clap": -5,
+        "hat_closed": -9,
+        "hat_open": -9,
+        "kick": -4,
+        "shaker": -9
       },
       "pattern": "tropical"
     }
   },
   "drums": [
     {
-      "description": "Punchy kick: 160→45 Hz membrane sweep with click",
+      "description": "Punchy kick: 165→46 Hz membrane with beater knock, click and a sub layer",
       "family": "kick",
       "name": "kick"
+    },
+    {
+      "description": "909-style kick: brighter beater, tighter body, more click",
+      "family": "kick",
+      "name": "kick_punch"
+    },
+    {
+      "description": "Trap kick: short, very punchy, strong low end",
+      "family": "kick",
+      "name": "kick_trap"
     },
     {
       "description": "Soft round kick for lofi / acoustic kit",
@@ -322,19 +452,34 @@
       "name": "kick_soft"
     },
     {
-      "description": "Long 808 sub kick with saturation",
+      "description": "Long 808 sub kick with saturation (tune it with the bass line)",
       "family": "kick",
       "name": "kick_808"
     },
     {
-      "description": "Concert timpani: low membrane with partials and soft mallet",
+      "description": "Cinematic sub boom: a long 38 Hz swell with a soft impact",
+      "family": "kick",
+      "name": "sub_boom"
+    },
+    {
+      "description": "Hybrid trailer impact: taiko skin + metal ring + sub drop",
+      "family": "kick",
+      "name": "impact_drum"
+    },
+    {
+      "description": "Concert timpani: bowl partials with a soft mallet and skin",
       "family": "orchestral",
       "name": "timpani"
     },
     {
-      "description": "Deep taiko drum thump with skin",
+      "description": "Deep taiko drum thump with skin slap",
       "family": "orchestral",
       "name": "taiko"
+    },
+    {
+      "description": "Tam-tam gong: swelling inharmonic bloom with a long dark tail",
+      "family": "orchestral",
+      "name": "gong"
     },
     {
       "description": "High tom",
@@ -352,6 +497,16 @@
       "name": "tom_low"
     },
     {
+      "description": "808 tom: synthetic, tight pitch drop",
+      "family": "toms",
+      "name": "tom_808"
+    },
+    {
+      "description": "808 low tom: deep synthetic drop",
+      "family": "toms",
+      "name": "tom_808_lo"
+    },
+    {
       "description": "High conga with open tone",
       "family": "hand",
       "name": "conga_hi"
@@ -365,6 +520,11 @@
       "description": "Low conga / tumba",
       "family": "hand",
       "name": "conga_low"
+    },
+    {
+      "description": "Conga slap: sharp hand slap over a short tone",
+      "family": "hand",
+      "name": "conga_slap"
     },
     {
       "description": "High bongo slap",
@@ -382,34 +542,44 @@
       "name": "djembe"
     },
     {
-      "description": "Tabla: ringing high membrane",
+      "description": "Tabla 'na': ringing tuned membrane with the syahi harmonic",
       "family": "hand",
       "name": "tabla"
     },
     {
-      "description": "Snare: tonal body + wire noise",
-      "family": "snare",
-      "name": "snare"
-    },
-    {
-      "description": "Brush / ghost snare",
-      "family": "snare",
-      "name": "snare_soft"
-    },
-    {
-      "description": "Rim click",
-      "family": "snare",
-      "name": "rimshot"
-    },
-    {
-      "description": "Hand clap: three bursts plus tail",
-      "family": "snare",
-      "name": "clap"
-    },
-    {
-      "description": "Finger snap",
+      "description": "High timbale: bright metal-shell crack",
       "family": "hand",
-      "name": "snap"
+      "name": "timbale_hi"
+    },
+    {
+      "description": "Low timbale",
+      "family": "hand",
+      "name": "timbale_lo"
+    },
+    {
+      "description": "Surdo: deep samba bass drum",
+      "family": "hand",
+      "name": "surdo"
+    },
+    {
+      "description": "Caixa: samba snare with wires",
+      "family": "hand",
+      "name": "caixa"
+    },
+    {
+      "description": "Repique: bright samba lead drum",
+      "family": "hand",
+      "name": "repique"
+    },
+    {
+      "description": "Tamborim: small sharp samba drum",
+      "family": "hand",
+      "name": "tamborim"
+    },
+    {
+      "description": "Cuica: laughing friction drum (pitch rises then falls)",
+      "family": "hand",
+      "name": "cuica"
     },
     {
       "description": "Foot stomp thud",
@@ -417,9 +587,59 @@
       "name": "stomp"
     },
     {
-      "description": "Closed hi-hat (metallic partials + noise)",
+      "description": "Snare: two-tone body with pitch drop, wire noise, crack and a short room",
+      "family": "snare",
+      "name": "snare"
+    },
+    {
+      "description": "Trap snare: tight, bright, short",
+      "family": "snare",
+      "name": "snare_trap"
+    },
+    {
+      "description": "Brush / ghost snare",
+      "family": "snare",
+      "name": "snare_soft"
+    },
+    {
+      "description": "Rim + head click",
+      "family": "snare",
+      "name": "rimshot"
+    },
+    {
+      "description": "808 rimshot: wooden synthetic 'tick' with a short tone",
+      "family": "snare",
+      "name": "rim_808"
+    },
+    {
+      "description": "Hand clap: four bursts with jitter plus a room tail",
+      "family": "snare",
+      "name": "clap"
+    },
+    {
+      "description": "909 clap: brighter, tighter electronic burst",
+      "family": "snare",
+      "name": "clap_909"
+    },
+    {
+      "description": "Finger snap",
+      "family": "hand",
+      "name": "snap"
+    },
+    {
+      "description": "Closed hi-hat (metallic square stack + noise; velocity opens the band)",
       "family": "metal",
       "name": "hat_closed"
+    },
+    {
+      "description": "Very tight closed hat (trap / house off-beats)",
+      "family": "metal",
+      "name": "hat_tight"
+    },
+    {
+      "description": "CR-78 / 808 style electric hat: softer, rounder",
+      "family": "metal",
+      "name": "hat_electric"
     },
     {
       "description": "Pedal hi-hat",
@@ -437,7 +657,7 @@
       "name": "ride"
     },
     {
-      "description": "Crash cymbal",
+      "description": "Crash cymbal: twelve inharmonic partials, shimmer and a noise burst",
       "family": "metal",
       "name": "crash"
     },
@@ -462,6 +682,26 @@
       "name": "cowbell"
     },
     {
+      "description": "Low rock cowbell",
+      "family": "metal",
+      "name": "cowbell_low"
+    },
+    {
+      "description": "High agogo bell",
+      "family": "metal",
+      "name": "agogo_hi"
+    },
+    {
+      "description": "Low agogo bell",
+      "family": "metal",
+      "name": "agogo_lo"
+    },
+    {
+      "description": "Clave: sharp hollow wooden tick",
+      "family": "wood",
+      "name": "clave"
+    },
+    {
       "description": "Wood block",
       "family": "wood",
       "name": "woodblock"
@@ -472,9 +712,19 @@
       "name": "guiro"
     },
     {
+      "description": "Triangle: long ringing partials with a slight beat",
+      "family": "metal",
+      "name": "triangle"
+    },
+    {
       "description": "Shaker (asymmetric noise envelope)",
       "family": "shaker",
       "name": "shaker"
+    },
+    {
+      "description": "Soft shaker",
+      "family": "shaker",
+      "name": "shaker_soft"
     },
     {
       "description": "Tambourine with jingles",
@@ -487,12 +737,22 @@
       "name": "cabasa"
     },
     {
-      "description": "Triangle",
+      "description": "Rainstick: a long cascade of tiny grains",
+      "family": "shaker",
+      "name": "rainstick"
+    },
+    {
+      "description": "Bell tree / mark tree: rising shimmer of tiny bells",
+      "family": "shaker",
+      "name": "bell_tree"
+    },
+    {
+      "description": "Laser zap: fast downward pitch sweep with a ring",
       "family": "metal",
-      "name": "triangle"
+      "name": "zap"
     }
   ],
-  "engineVersion": "3.4.0",
+  "engineVersion": "3.5.0",
   "instruments": [
     {
       "delaySend": 0.0,
@@ -1174,6 +1434,596 @@
       "tags": [
         "ambient",
         "texture"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Detuned saw 'reese' with a wobbling resonant filter (drum & bass / dubstep)",
+      "family": "bass",
+      "name": "reese_bass",
+      "pan": 0.0,
+      "range": [
+        24,
+        64
+      ],
+      "reverbSend": 0.04,
+      "tags": [
+        "synth",
+        "electronic",
+        "dark"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "808 bass: driven sine with a pitch drop, sub-heavy",
+      "family": "bass",
+      "name": "sub_808",
+      "pan": 0.0,
+      "range": [
+        24,
+        55
+      ],
+      "reverbSend": 0.02,
+      "tags": [
+        "synth",
+        "deep",
+        "trap"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "2-operator FM bass with a bright attack (DX style)",
+      "family": "bass",
+      "name": "fm_bass",
+      "pan": 0.0,
+      "range": [
+        24,
+        67
+      ],
+      "reverbSend": 0.03,
+      "tags": [
+        "electric",
+        "groove",
+        "80s"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Dubstep wobble: resonant filter opened by an LFO",
+      "family": "bass",
+      "name": "wobble_bass",
+      "pan": 0.0,
+      "range": [
+        24,
+        60
+      ],
+      "reverbSend": 0.05,
+      "tags": [
+        "synth",
+        "electronic",
+        "dubstep"
+      ]
+    },
+    {
+      "delaySend": 0.25,
+      "description": "303-style acid lead through a resonant sweep",
+      "family": "lead",
+      "name": "acid_lead",
+      "pan": 0.05,
+      "range": [
+        36,
+        96
+      ],
+      "reverbSend": 0.2,
+      "tags": [
+        "synth",
+        "electronic",
+        "acid"
+      ]
+    },
+    {
+      "delaySend": 0.1,
+      "description": "Dense hoover stack with a pitch swoop",
+      "family": "lead",
+      "name": "hoover_lead",
+      "pan": 0.0,
+      "range": [
+        36,
+        84
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "synth",
+        "rave",
+        "electronic"
+      ]
+    },
+    {
+      "delaySend": 0.2,
+      "description": "Seven-voice supersaw main-stage lead",
+      "family": "lead",
+      "name": "supersaw_lead",
+      "pan": 0.0,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "synth",
+        "edm",
+        "uplifting"
+      ]
+    },
+    {
+      "delaySend": 0.1,
+      "description": "Pure sine theremin with glide and vibrato",
+      "family": "lead",
+      "name": "theremin",
+      "pan": 0.1,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.5,
+      "tags": [
+        "vintage",
+        "sci-fi",
+        "expressive"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Pulse-wave chip lead with an arpeggio shimmer",
+      "family": "lead",
+      "name": "chiptune_lead",
+      "pan": 0.0,
+      "range": [
+        60,
+        108
+      ],
+      "reverbSend": 0.1,
+      "tags": [
+        "chip",
+        "playful",
+        "retro"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Bright glockenspiel",
+      "family": "mallet",
+      "name": "glockenspiel",
+      "pan": 0.12,
+      "range": [
+        72,
+        108
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "bright",
+        "magical",
+        "orchestral"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Thumb piano with a tine click",
+      "family": "mallet",
+      "name": "kalimba",
+      "pan": -0.1,
+      "range": [
+        60,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "organic",
+        "gentle",
+        "world"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Toy piano: small, bright, slightly out of tune",
+      "family": "keys",
+      "name": "toy_piano",
+      "pan": 0.0,
+      "range": [
+        60,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "playful",
+        "quirky"
+      ]
+    },
+    {
+      "delaySend": 0.15,
+      "description": "Cascaded FM bells with a glassy decay",
+      "family": "mallet",
+      "name": "fm_bells",
+      "pan": 0.0,
+      "range": [
+        60,
+        108
+      ],
+      "reverbSend": 0.45,
+      "tags": [
+        "crystalline",
+        "dreamy"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Hammered dulcimer",
+      "family": "pluck",
+      "name": "dulcimer",
+      "pan": 0.0,
+      "range": [
+        55,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "acoustic",
+        "folk",
+        "world"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Santur: struck strings with shimmer",
+      "family": "pluck",
+      "name": "santur",
+      "pan": 0.1,
+      "range": [
+        60,
+        100
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "acoustic",
+        "world",
+        "persian"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Woody upright piano",
+      "family": "keys",
+      "name": "upright_piano",
+      "pan": 0.0,
+      "range": [
+        28,
+        100
+      ],
+      "reverbSend": 0.2,
+      "tags": [
+        "acoustic",
+        "lofi",
+        "jazz"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Wurlitzer electric piano with a barky tine",
+      "family": "keys",
+      "name": "wurlitzer",
+      "pan": 0.05,
+      "range": [
+        28,
+        96
+      ],
+      "reverbSend": 0.2,
+      "tags": [
+        "electric",
+        "soul",
+        "vintage"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Koto: bright plucked string with a twang",
+      "family": "pluck",
+      "name": "koto",
+      "pan": 0.15,
+      "range": [
+        48,
+        96
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "world",
+        "japan",
+        "plucked"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Sitar with buzzing jawari and sympathetic strings",
+      "family": "pluck",
+      "name": "sitar",
+      "pan": 0.0,
+      "range": [
+        48,
+        84
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "world",
+        "india",
+        "hypnotic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Bright snappy banjo",
+      "family": "pluck",
+      "name": "banjo",
+      "pan": -0.1,
+      "range": [
+        48,
+        91
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "acoustic",
+        "folk",
+        "bluegrass"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Soft classical nylon guitar",
+      "family": "pluck",
+      "name": "nylon_guitar",
+      "pan": 0.0,
+      "range": [
+        40,
+        88
+      ],
+      "reverbSend": 0.25,
+      "tags": [
+        "acoustic",
+        "gentle",
+        "spanish"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Paired-string mandolin",
+      "family": "pluck",
+      "name": "mandolin",
+      "pan": 0.1,
+      "range": [
+        55,
+        100
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "acoustic",
+        "folk"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Breathy alto saxophone",
+      "family": "wind",
+      "name": "saxophone",
+      "pan": 0.08,
+      "range": [
+        49,
+        84
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "jazz",
+        "soul",
+        "expressive"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Warm slide trombone",
+      "family": "brass",
+      "name": "trombone",
+      "pan": -0.05,
+      "range": [
+        40,
+        72
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "jazz",
+        "brass",
+        "cinematic"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Deep round tuba",
+      "family": "brass",
+      "name": "tuba",
+      "pan": 0.0,
+      "range": [
+        28,
+        60
+      ],
+      "reverbSend": 0.2,
+      "tags": [
+        "brass",
+        "orchestral",
+        "oompah"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Hollow breathy vessel flute",
+      "family": "wind",
+      "name": "ocarina",
+      "pan": 0.1,
+      "range": [
+        60,
+        91
+      ],
+      "reverbSend": 0.4,
+      "tags": [
+        "world",
+        "gentle"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Pure chiffy recorder",
+      "family": "wind",
+      "name": "recorder",
+      "pan": 0.12,
+      "range": [
+        60,
+        96
+      ],
+      "reverbSend": 0.35,
+      "tags": [
+        "baroque",
+        "school",
+        "gentle"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Detuned-reed harmonica",
+      "family": "wind",
+      "name": "harmonica",
+      "pan": 0.0,
+      "range": [
+        48,
+        84
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "folk",
+        "blues",
+        "country"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Musette accordion with wet detune",
+      "family": "wind",
+      "name": "accordion",
+      "pan": 0.0,
+      "range": [
+        48,
+        84
+      ],
+      "reverbSend": 0.3,
+      "tags": [
+        "folk",
+        "french",
+        "tango"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Breathy bamboo flute",
+      "family": "wind",
+      "name": "shakuhachi",
+      "pan": 0.08,
+      "range": [
+        50,
+        84
+      ],
+      "reverbSend": 0.45,
+      "tags": [
+        "world",
+        "japan",
+        "zen"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Formant choir 'ooh'",
+      "family": "voices",
+      "name": "choir_ooh",
+      "pan": 0.0,
+      "range": [
+        48,
+        84
+      ],
+      "reverbSend": 0.55,
+      "tags": [
+        "vocal",
+        "cinematic",
+        "warm"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Crystalline sine partials with chorus shimmer",
+      "family": "pad",
+      "name": "glass_pad",
+      "pan": 0.0,
+      "range": [
+        36,
+        84
+      ],
+      "reverbSend": 0.5,
+      "tags": [
+        "ambient",
+        "sparkle",
+        "synth"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Bell partials washed in a hall reverb",
+      "family": "pad",
+      "name": "crystal_pad",
+      "pan": 0.0,
+      "range": [
+        36,
+        84
+      ],
+      "reverbSend": 0.6,
+      "tags": [
+        "ambient",
+        "dreamy"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Comb-filtered pulse pad with filter drift",
+      "family": "pad",
+      "name": "hollow_pad",
+      "pan": 0.0,
+      "range": [
+        24,
+        72
+      ],
+      "reverbSend": 0.5,
+      "tags": [
+        "organ",
+        "cathedral",
+        "synth"
+      ]
+    },
+    {
+      "delaySend": 0.0,
+      "description": "Nine-voice chorus-washed pad",
+      "family": "pad",
+      "name": "lush_pad",
+      "pan": 0.0,
+      "range": [
+        24,
+        84
+      ],
+      "reverbSend": 0.45,
+      "tags": [
+        "warm",
+        "wide",
+        "cinematic"
       ]
     }
   ],
@@ -2668,6 +3518,9 @@
                     },
                     {
                       "type": "boolean"
+                    },
+                    {
+                      "type": "string"
                     }
                   ]
                 },
@@ -3177,6 +4030,89 @@
       "sevenths": false,
       "swing": 0.08
     },
+    "amapiano": {
+      "bpm_range": [
+        108,
+        116
+      ],
+      "density": 0.7,
+      "drums": "amapiano",
+      "humanize_ms": 10,
+      "instruments": {
+        "arp": [
+          "marimba",
+          "kalimba"
+        ],
+        "bass": [
+          "sub_808",
+          "fm_bass"
+        ],
+        "counter": [
+          "pluck",
+          "kalimba"
+        ],
+        "keys": [
+          "upright_piano",
+          "grand_piano",
+          "warm_sine_keys"
+        ],
+        "lead": [
+          "flute",
+          "kalimba",
+          "recorder"
+        ],
+        "pad": [
+          "soft_pad",
+          "lush_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -12,
+        "bass": -6,
+        "counter": -13,
+        "drums": -8,
+        "keys": -8,
+        "lead": -9,
+        "pad": -11,
+        "perc": -12,
+        "texture": -22
+      },
+      "modes": [
+        "major",
+        "lydian"
+      ],
+      "perc": [
+        "conga_slap",
+        "snap",
+        "shaker"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          3,
+          4,
+          3
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ]
+      ],
+      "reverb_s": 1.9,
+      "sevenths": true,
+      "swing": 0.08
+    },
     "ambient_drone": {
       "bpm_range": [
         60,
@@ -3438,6 +4374,93 @@
       "sevenths": true,
       "swing": 0.3
     },
+    "city_pop": {
+      "bpm_range": [
+        104,
+        112
+      ],
+      "density": 0.72,
+      "drums": "city_pop",
+      "humanize_ms": 8,
+      "instruments": {
+        "arp": [
+          "marimba",
+          "vibraphone",
+          "kalimba"
+        ],
+        "bass": [
+          "bass_electric",
+          "fm_bass"
+        ],
+        "counter": [
+          "vibraphone",
+          "marimba"
+        ],
+        "keys": [
+          "electric_piano",
+          "wurlitzer",
+          "grand_piano"
+        ],
+        "lead": [
+          "flute",
+          "saxophone",
+          "square_lead",
+          "recorder"
+        ],
+        "pad": [
+          "lush_pad",
+          "soft_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -11,
+        "bass": -7,
+        "counter": -13,
+        "drums": -8,
+        "keys": -8,
+        "lead": -8,
+        "pad": -11,
+        "perc": -12,
+        "texture": -22
+      },
+      "modes": [
+        "major",
+        "lydian",
+        "dorian"
+      ],
+      "perc": [
+        "rimshot",
+        "shaker_soft",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          0,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          5,
+          3,
+          4
+        ]
+      ],
+      "retro": true,
+      "reverb_s": 1.7,
+      "sevenths": true,
+      "swing": 0.12
+    },
     "corporate_clean": {
       "bpm_range": [
         100,
@@ -3698,6 +4721,167 @@
         ]
       ],
       "reverb_s": 3.6,
+      "sevenths": true,
+      "swing": 0.0
+    },
+    "drill": {
+      "bpm_range": [
+        138,
+        146
+      ],
+      "density": 0.7,
+      "drums": "drill",
+      "humanize_ms": 5,
+      "instruments": {
+        "arp": [
+          "pluck",
+          "fm_bells"
+        ],
+        "bass": [
+          "sub_808"
+        ],
+        "counter": [
+          "fm_bells"
+        ],
+        "keys": [
+          "bell",
+          "music_box",
+          "upright_piano"
+        ],
+        "lead": [
+          "choir_ooh",
+          "theremin",
+          "saxophone"
+        ],
+        "pad": [
+          "analog_pad",
+          "choir_ooh"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -13,
+        "bass": -6,
+        "counter": -15,
+        "drums": -7,
+        "keys": -12,
+        "lead": -10,
+        "pad": -9,
+        "perc": -14,
+        "texture": -22
+      },
+      "modes": [
+        "minor",
+        "phrygian"
+      ],
+      "perc": [
+        "rim_808",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          6,
+          5
+        ],
+        [
+          0,
+          1,
+          0,
+          5
+        ],
+        [
+          0,
+          6,
+          5,
+          3
+        ]
+      ],
+      "reverb_s": 2.0,
+      "sevenths": true,
+      "swing": 0.05
+    },
+    "drum_n_bass": {
+      "bpm_range": [
+        170,
+        178
+      ],
+      "density": 0.8,
+      "drums": "dnb",
+      "humanize_ms": 4,
+      "instruments": {
+        "arp": [
+          "arp_synth",
+          "pluck"
+        ],
+        "bass": [
+          "reese_bass",
+          "sub_808"
+        ],
+        "counter": [
+          "bell",
+          "pluck"
+        ],
+        "keys": [
+          "warm_sine_keys",
+          "electric_piano"
+        ],
+        "lead": [
+          "saw_lead",
+          "supersaw_lead"
+        ],
+        "pad": [
+          "lush_pad",
+          "analog_pad",
+          "string_ensemble"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -11,
+        "bass": -6,
+        "counter": -14,
+        "drums": -7,
+        "keys": -12,
+        "lead": -9,
+        "pad": -9,
+        "perc": -14,
+        "texture": -22
+      },
+      "modes": [
+        "minor",
+        "dorian"
+      ],
+      "perc": [
+        "rimshot",
+        "shaker"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          3,
+          5,
+          6
+        ],
+        [
+          0,
+          6,
+          5,
+          4
+        ]
+      ],
+      "reverb_s": 2.2,
       "sevenths": true,
       "swing": 0.0
     },
@@ -4058,6 +5242,97 @@
       "sevenths": true,
       "swing": 0.0
     },
+    "gospel_soul": {
+      "bpm_range": [
+        76,
+        90
+      ],
+      "density": 0.68,
+      "drums": "gospel",
+      "humanize_ms": 12,
+      "instruments": {
+        "arp": [
+          "harp",
+          "guitar_acoustic"
+        ],
+        "bass": [
+          "bass_electric",
+          "bass_acoustic"
+        ],
+        "counter": [
+          "choir_aah",
+          "harp"
+        ],
+        "keys": [
+          "grand_piano",
+          "wurlitzer",
+          "organ"
+        ],
+        "lead": [
+          "choir_ooh",
+          "solo_violin",
+          "trombone",
+          "saxophone"
+        ],
+        "pad": [
+          "string_ensemble",
+          "lush_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -12,
+        "bass": -8,
+        "counter": -12,
+        "drums": -8,
+        "keys": -8,
+        "lead": -8,
+        "pad": -9,
+        "perc": -12,
+        "texture": -22
+      },
+      "modes": [
+        "major",
+        "lydian",
+        "mixolydian"
+      ],
+      "perc": [
+        "tambourine",
+        "stomp",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          3,
+          4,
+          3
+        ],
+        [
+          1,
+          4,
+          0,
+          5
+        ],
+        [
+          0,
+          4,
+          5,
+          3
+        ],
+        [
+          5,
+          3,
+          0,
+          4
+        ]
+      ],
+      "reverb_s": 2.4,
+      "sevenths": true,
+      "swing": 0.14
+    },
     "heroic_orchestral": {
       "bpm_range": [
         104,
@@ -4323,6 +5598,83 @@
       "sevenths": true,
       "swing": 0.3
     },
+    "phonk": {
+      "bpm_range": [
+        120,
+        150
+      ],
+      "density": 0.7,
+      "drums": "phonk",
+      "humanize_ms": 6,
+      "instruments": {
+        "arp": [
+          "bell",
+          "fm_bells"
+        ],
+        "bass": [
+          "sub_808"
+        ],
+        "counter": [
+          "bell"
+        ],
+        "keys": [
+          "upright_piano",
+          "toy_piano"
+        ],
+        "lead": [
+          "theremin",
+          "choir_ooh"
+        ],
+        "pad": [
+          "analog_pad"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -14,
+        "bass": -6,
+        "counter": -16,
+        "drums": -8,
+        "keys": -9,
+        "lead": -12,
+        "pad": -10,
+        "perc": -16,
+        "texture": -22
+      },
+      "modes": [
+        "harmonic_minor",
+        "minor"
+      ],
+      "perc": [
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          3,
+          4
+        ],
+        [
+          0,
+          1,
+          0,
+          5
+        ],
+        [
+          0,
+          6,
+          5,
+          4
+        ]
+      ],
+      "retro": true,
+      "reverb_s": 1.6,
+      "sevenths": true,
+      "swing": 0.0
+    },
     "playful_tech": {
       "bpm_range": [
         100,
@@ -4412,6 +5764,88 @@
       "reverb_s": 1.5,
       "sevenths": false,
       "swing": 0.12
+    },
+    "reggaeton": {
+      "bpm_range": [
+        92,
+        100
+      ],
+      "density": 0.75,
+      "drums": "reggaeton",
+      "humanize_ms": 6,
+      "instruments": {
+        "arp": [
+          "pluck",
+          "marimba"
+        ],
+        "bass": [
+          "sub_808",
+          "synth_bass"
+        ],
+        "counter": [
+          "pluck"
+        ],
+        "keys": [
+          "electric_piano",
+          "synth_keys"
+        ],
+        "lead": [
+          "square_lead",
+          "flute",
+          "saw_lead"
+        ],
+        "pad": [
+          "analog_pad",
+          "soft_pad"
+        ],
+        "texture": [
+          "shimmer"
+        ]
+      },
+      "mix": {
+        "arp": -11,
+        "bass": -6,
+        "counter": -14,
+        "drums": -7,
+        "keys": -12,
+        "lead": -8,
+        "pad": -10,
+        "perc": -11,
+        "texture": -22
+      },
+      "modes": [
+        "minor",
+        "harmonic_minor"
+      ],
+      "perc": [
+        "rimshot",
+        "shaker",
+        "conga_slap"
+      ],
+      "progressions": [
+        [
+          0,
+          5,
+          6,
+          5
+        ],
+        [
+          0,
+          3,
+          0,
+          4
+        ],
+        [
+          0,
+          1,
+          0,
+          5
+        ]
+      ],
+      "pump": true,
+      "reverb_s": 1.5,
+      "sevenths": false,
+      "swing": 0.0
     },
     "sports_energy": {
       "bpm_range": [
@@ -4592,6 +6026,88 @@
       "sevenths": false,
       "swing": 0.0
     },
+    "tech_house": {
+      "bpm_range": [
+        122,
+        130
+      ],
+      "density": 0.82,
+      "drums": "tech_house",
+      "humanize_ms": 4,
+      "instruments": {
+        "arp": [
+          "acid_lead",
+          "pluck"
+        ],
+        "bass": [
+          "fm_bass",
+          "sub_808",
+          "synth_bass"
+        ],
+        "counter": [
+          "pluck"
+        ],
+        "keys": [
+          "synth_keys",
+          "warm_sine_keys"
+        ],
+        "lead": [
+          "acid_lead",
+          "square_lead"
+        ],
+        "pad": [
+          "analog_pad"
+        ],
+        "texture": [
+          "air_texture"
+        ]
+      },
+      "mix": {
+        "arp": -10,
+        "bass": -6,
+        "counter": -15,
+        "drums": -7,
+        "keys": -13,
+        "lead": -9,
+        "pad": -11,
+        "perc": -12,
+        "texture": -24
+      },
+      "modes": [
+        "minor",
+        "dorian",
+        "phrygian"
+      ],
+      "perc": [
+        "clap",
+        "rim_808",
+        "snap"
+      ],
+      "progressions": [
+        [
+          0,
+          0,
+          5,
+          6
+        ],
+        [
+          0,
+          3,
+          0,
+          5
+        ],
+        [
+          0,
+          5,
+          6,
+          5
+        ]
+      ],
+      "pump": true,
+      "reverb_s": 1.4,
+      "sevenths": false,
+      "swing": 0.06
+    },
     "tropical_house": {
       "bpm_range": [
         108,
@@ -4766,6 +6282,910 @@
       "sevenths": false,
       "swing": 0.0
     }
+  },
+  "playbook": {
+    "formats": [
+      {
+        "bestFor": "explainers, brand stories, documentaries, most social videos",
+        "durationSeconds": [
+          15,
+          90
+        ],
+        "id": "hook_story_payoff",
+        "name": "Hook → Story → Payoff",
+        "sound": {
+          "moods": [
+            "warm_inspirational",
+            "electronic_pulse",
+            "corporate_clean"
+          ],
+          "rule": "Riser into Story, impact on Proof, logo_hit on Payoff."
+        },
+        "structure": [
+          {
+            "beat": "Hook",
+            "goal": "The claim or the question. No preamble.",
+            "kinds": [
+              "kinetic_captions",
+              "extrude_text",
+              "hero_statement",
+              "marquee_wall"
+            ],
+            "share": 0.1
+          },
+          {
+            "beat": "Stakes",
+            "goal": "Why it matters: one picture and one number.",
+            "kinds": [
+              "icon_story",
+              "stat_burst",
+              "big_stat",
+              "isotype_chart"
+            ],
+            "share": 0.15
+          },
+          {
+            "beat": "Story",
+            "goal": "Three to five steps or events, one per scene, in order.",
+            "kinds": [
+              "step_story",
+              "svg_story",
+              "motion_paths",
+              "journey_map",
+              "bullet_list",
+              "process_diagram"
+            ],
+            "share": 0.5
+          },
+          {
+            "beat": "Proof",
+            "goal": "Evidence the viewer can check at a glance.",
+            "kinds": [
+              "data_infographic",
+              "bar_race",
+              "comparison_wipe",
+              "counter_wall",
+              "animated_chart"
+            ],
+            "share": 0.15
+          },
+          {
+            "beat": "Payoff",
+            "goal": "One sentence of meaning + one action.",
+            "kinds": [
+              "outro_cta",
+              "logo_sting",
+              "hero_statement"
+            ],
+            "share": 0.1
+          }
+        ]
+      },
+      {
+        "bestFor": "tips, mistakes, reasons, features",
+        "durationSeconds": [
+          12,
+          45
+        ],
+        "id": "listicle",
+        "name": "Numbered list",
+        "sound": {
+          "moods": [
+            "playful_tech",
+            "dance_pop",
+            "funky_groove"
+          ],
+          "rule": "A 'pop' or 'ui_confirm' on every item, pitched up by one semitone per item."
+        },
+        "structure": [
+          {
+            "beat": "Promise",
+            "goal": "'5 things that…' — the number is the hook.",
+            "kinds": [
+              "kinetic_captions",
+              "extrude_text",
+              "headline_statement"
+            ],
+            "share": 0.12
+          },
+          {
+            "beat": "Items",
+            "goal": "One item per scene, numbered, in descending importance; alternate layouts.",
+            "kinds": [
+              "icon_grid",
+              "card_deck_3d",
+              "panel_magazine",
+              "counter_wall",
+              "bullet_list",
+              "split_flap_board"
+            ],
+            "share": 0.75
+          },
+          {
+            "beat": "Recap + CTA",
+            "goal": "All items in one frame, then the action.",
+            "kinds": [
+              "counter_wall",
+              "outro_cta"
+            ],
+            "share": 0.13
+          }
+        ]
+      },
+      {
+        "bestFor": "comparisons, product value, myths",
+        "durationSeconds": [
+          10,
+          30
+        ],
+        "id": "versus",
+        "name": "Before / After / Versus",
+        "sound": {
+          "moods": [
+            "electronic_pulse",
+            "tech_house",
+            "funky_groove"
+          ],
+          "rule": "whoosh at the wipe, impact on the verdict."
+        },
+        "structure": [
+          {
+            "beat": "The contest",
+            "goal": "Name both sides in one sentence.",
+            "kinds": [
+              "kinetic_captions",
+              "comparison_wipe"
+            ],
+            "share": 0.15
+          },
+          {
+            "beat": "Side A",
+            "goal": "The old way, with one cost.",
+            "kinds": [
+              "device_mock",
+              "icon_story",
+              "bullet_list"
+            ],
+            "share": 0.3
+          },
+          {
+            "beat": "Side B",
+            "goal": "The new way, with the gain as a number.",
+            "kinds": [
+              "device_mock",
+              "card_deck_3d",
+              "stat_burst"
+            ],
+            "share": 0.35
+          },
+          {
+            "beat": "Verdict",
+            "goal": "Both sides in one frame; the winner is obvious.",
+            "kinds": [
+              "comparison_wipe",
+              "counter_wall",
+              "outro_cta"
+            ],
+            "share": 0.2
+          }
+        ]
+      },
+      {
+        "bestFor": "reports, trends, research, market stories",
+        "durationSeconds": [
+          15,
+          60
+        ],
+        "id": "data_story",
+        "name": "Data story",
+        "sound": {
+          "moods": [
+            "corporate_clean",
+            "lofi_study",
+            "city_pop"
+          ],
+          "rule": "counter ticks (loading_tick, slider_tick) while numbers count."
+        },
+        "structure": [
+          {
+            "beat": "The surprising number",
+            "goal": "One number, huge, with a comparison.",
+            "kinds": [
+              "stat_burst",
+              "big_stat",
+              "kinetic_captions"
+            ],
+            "share": 0.15
+          },
+          {
+            "beat": "How it changed",
+            "goal": "Motion over time, categories labelled.",
+            "kinds": [
+              "bar_race",
+              "animated_chart",
+              "journey_map"
+            ],
+            "share": 0.4
+          },
+          {
+            "beat": "Why",
+            "goal": "The mechanism behind the number.",
+            "kinds": [
+              "process_diagram",
+              "icon_story",
+              "svg_story"
+            ],
+            "share": 0.3
+          },
+          {
+            "beat": "What next",
+            "goal": "Three takeaways as numbers.",
+            "kinds": [
+              "data_infographic",
+              "counter_wall",
+              "outro_cta"
+            ],
+            "share": 0.15
+          }
+        ]
+      },
+      {
+        "bestFor": "how-to, product tours, recipes",
+        "durationSeconds": [
+          20,
+          120
+        ],
+        "id": "tutorial",
+        "name": "Step-by-step tutorial",
+        "sound": {
+          "moods": [
+            "lofi_study",
+            "corporate_clean",
+            "playful_tech"
+          ],
+          "rule": "keyboard_burst / ui_tap on each step; a soft 'success_chime' at the end."
+        },
+        "structure": [
+          {
+            "beat": "Result first",
+            "goal": "Show the finished result before the steps.",
+            "kinds": [
+              "device_mock",
+              "hero_statement",
+              "logo_sting"
+            ],
+            "share": 0.1
+          },
+          {
+            "beat": "Steps",
+            "goal": "One action per scene, numbered, with the screen or the illustration.",
+            "kinds": [
+              "step_story",
+              "device_mock",
+              "split_flap_board",
+              "process_diagram",
+              "code_block"
+            ],
+            "share": 0.7
+          },
+          {
+            "beat": "Recap",
+            "goal": "The steps in one frame.",
+            "kinds": [
+              "bullet_list",
+              "counter_wall"
+            ],
+            "share": 0.1
+          },
+          {
+            "beat": "Try it",
+            "goal": "The action.",
+            "kinds": [
+              "outro_cta"
+            ],
+            "share": 0.1
+          }
+        ]
+      },
+      {
+        "bestFor": "launches, events, sales, trailers",
+        "durationSeconds": [
+          6,
+          20
+        ],
+        "id": "announce",
+        "name": "Announcement / launch",
+        "sound": {
+          "moods": [
+            "epic_trailer",
+            "dance_pop",
+            "phonk",
+            "drum_n_bass"
+          ],
+          "rule": "Riser → silence → logo_hit with the reveal; sub_boom on the date."
+        },
+        "structure": [
+          {
+            "beat": "Tease",
+            "goal": "Motion and mystery, one word.",
+            "kinds": [
+              "marquee_wall",
+              "shape_choreography",
+              "hyperdimensional",
+              "fractal_3d"
+            ],
+            "share": 0.25
+          },
+          {
+            "beat": "Reveal",
+            "goal": "The name, huge, on the biggest hit of the track.",
+            "kinds": [
+              "extrude_text",
+              "logo_sting",
+              "hero_statement",
+              "kinetic_captions"
+            ],
+            "share": 0.35
+          },
+          {
+            "beat": "Promise",
+            "goal": "One benefit, one number.",
+            "kinds": [
+              "stat_burst",
+              "icon_grid",
+              "device_mock"
+            ],
+            "share": 0.25
+          },
+          {
+            "beat": "Date + CTA",
+            "goal": "When and where.",
+            "kinds": [
+              "split_flap_board",
+              "outro_cta"
+            ],
+            "share": 0.15
+          }
+        ]
+      },
+      {
+        "bestFor": "technology, science, maths, systems, philosophy",
+        "durationSeconds": [
+          15,
+          60
+        ],
+        "id": "concept_explainer",
+        "name": "Abstract concept made visible",
+        "sound": {
+          "moods": [
+            "cinematic_ambient",
+            "dark_tension",
+            "drum_n_bass",
+            "synthwave_retro"
+          ],
+          "rule": "energy_hum or air bed under the model; 'portal' when it opens; a riser before the mapping."
+        },
+        "structure": [
+          {
+            "beat": "The question",
+            "goal": "The thing nobody explains.",
+            "kinds": [
+              "kinetic_captions",
+              "headline_statement"
+            ],
+            "share": 0.15
+          },
+          {
+            "beat": "Visual model",
+            "goal": "A moving model of the idea; one parameter changes at a time.",
+            "kinds": [
+              "hyperdimensional",
+              "fractal_3d",
+              "orbit_system",
+              "hud_scifi",
+              "flow_field",
+              "plexus",
+              "dna_helix",
+              "three_scene",
+              "shader_scene"
+            ],
+            "share": 0.5
+          },
+          {
+            "beat": "Plain-language mapping",
+            "goal": "Name what each part of the model is.",
+            "kinds": [
+              "icon_story",
+              "bullet_list",
+              "type_director"
+            ],
+            "share": 0.2
+          },
+          {
+            "beat": "So what",
+            "goal": "Why it matters to the viewer.",
+            "kinds": [
+              "stat_burst",
+              "outro_cta"
+            ],
+            "share": 0.15
+          }
+        ]
+      },
+      {
+        "bestFor": "brand values, inspirational posts, thought leadership",
+        "durationSeconds": [
+          6,
+          15
+        ],
+        "id": "quote_card",
+        "name": "Quote / manifesto",
+        "sound": {
+          "moods": [
+            "cinematic_noir",
+            "jazz_cafe",
+            "acoustic_folk",
+            "gospel_soul"
+          ],
+          "rule": "pen_scratch under the highlight; piano_hit on the last word."
+        },
+        "structure": [
+          {
+            "beat": "Attribution",
+            "goal": "Who is speaking.",
+            "kinds": [
+              "lower_third",
+              "split_flap_board"
+            ],
+            "share": 0.15
+          },
+          {
+            "beat": "The quote",
+            "goal": "Word by word, the key phrase highlighted.",
+            "kinds": [
+              "quote_marker",
+              "kinetic_captions",
+              "type_director",
+              "editorial_quote"
+            ],
+            "share": 0.7
+          },
+          {
+            "beat": "Mark",
+            "goal": "The brand.",
+            "kinds": [
+              "logo_sting"
+            ],
+            "share": 0.15
+          }
+        ]
+      }
+    ],
+    "hooks": [
+      {
+        "example": "73% of viewers decide in the first 3 seconds.",
+        "formula": "The surprising number",
+        "kinds": [
+          "kinetic_captions",
+          "stat_burst",
+          "big_stat"
+        ]
+      },
+      {
+        "example": "You're editing videos the slow way. Here's the fast way.",
+        "formula": "The mistake",
+        "kinds": [
+          "kinetic_captions",
+          "comparison_wipe"
+        ]
+      },
+      {
+        "example": "By the end of this, you'll render a video with one sentence.",
+        "formula": "The promise with a deadline",
+        "kinds": [
+          "kinetic_captions",
+          "extrude_text",
+          "hero_statement"
+        ]
+      },
+      {
+        "example": "What does a 4D object look like when it turns?",
+        "formula": "The question nobody asks",
+        "kinds": [
+          "kinetic_captions",
+          "hyperdimensional"
+        ]
+      },
+      {
+        "example": "More features don't make a better video. Fewer, louder ones do.",
+        "formula": "The contrarian claim",
+        "kinds": [
+          "extrude_text",
+          "marquee_wall",
+          "headline_statement"
+        ]
+      },
+      {
+        "example": "(the finished video) — here's how it was made in one call.",
+        "formula": "Show the result first",
+        "kinds": [
+          "device_mock",
+          "logo_sting",
+          "hero_statement"
+        ]
+      },
+      {
+        "example": "Five sounds that make a video feel expensive.",
+        "formula": "The list",
+        "kinds": [
+          "kinetic_captions",
+          "counter_wall",
+          "icon_grid"
+        ]
+      },
+      {
+        "example": "(a 4D shape folding inside-out) This is not an animation trick.",
+        "formula": "The pattern interrupt",
+        "kinds": [
+          "hyperdimensional",
+          "fractal_3d",
+          "shape_choreography"
+        ]
+      }
+    ],
+    "howToUse": [
+      "1. Pick a format below from the intent of the brief (teach, prove, announce, compare, list, story).",
+      "2. Write the hook first: one sentence a stranger would stop scrolling for. It is scene 1.",
+      "3. Give every scene ONE job and ONE idea; 3–6 s per scene (snappy), never more than 10 s without a visual change.",
+      "4. Choose kinds from kindGuide by job, set a backdrop and a camera move per scene, and alternate visual families.",
+      "5. Pick the BGM mood from the emotion, not the topic; let the planner place SFX and add 3–6 designed cues on the beats that matter.",
+      "6. Render a 9:16 and a 16:9 cut from the same brief; captions on for social; narration only when it adds information."
+    ],
+    "kindGuide": {
+      "backdrops": "halftone, contour, nebula, grid_floor, ribbons, paper_cut, rain, starfield — set visual.backdrop per scene and vary it; add a camera move (push_in, pan_left, orbit) to every static scene.",
+      "closers": [
+        "outro_cta",
+        "logo_sting",
+        "counter_wall",
+        "hero_statement"
+      ],
+      "explainers": [
+        "process_diagram",
+        "timeline_flow",
+        "journey_map",
+        "motion_paths",
+        "orbit_system",
+        "hud_scifi",
+        "shape_choreography",
+        "split_flap_board",
+        "bullet_list",
+        "comparison_wipe"
+      ],
+      "eyeCandy": [
+        "hyperdimensional",
+        "fractal_3d",
+        "three_scene",
+        "shader_scene",
+        "particle_text",
+        "flow_field",
+        "plexus",
+        "starfield_warp",
+        "liquid_blobs",
+        "kaleidoscope",
+        "shape_choreography"
+      ],
+      "numbers": [
+        "stat_burst",
+        "big_stat",
+        "counter_wall",
+        "data_infographic",
+        "isotype_chart",
+        "bar_race",
+        "animated_chart"
+      ],
+      "openers": [
+        "kinetic_captions",
+        "extrude_text",
+        "hero_statement",
+        "marquee_wall",
+        "headline_statement",
+        "hyperdimensional",
+        "fractal_3d"
+      ],
+      "pictures": [
+        "icon_story",
+        "icon_grid",
+        "svg_story",
+        "step_story",
+        "blob_mascot",
+        "device_mock",
+        "card_deck_3d"
+      ]
+    },
+    "mistakes": [
+      "Opening with a logo or 'Welcome to…' (the hook goes first; the logo goes last).",
+      "A 12-second scene with five bullet points (split it).",
+      "The same kind three scenes in a row (alternate families).",
+      "Music chosen by topic instead of emotion ('corporate' is not an emotion).",
+      "Narration reading the on-screen text word for word (the voice adds what the text does not say).",
+      "SFX on every single word (sound the entrances, the landings and the reveals only).",
+      "A 16:9 video reposted to 9:16 with the sides cropped (render each ratio; the engine re-lays out every scene)."
+    ],
+    "pacing": {
+      "cinematic": {
+        "bpm": [
+          70,
+          100
+        ],
+        "sceneSeconds": [
+          6,
+          10
+        ],
+        "use": "brand films, documentaries, manifestos"
+      },
+      "rules": [
+        "A 15-second video has 4–6 scenes, a 60-second video 12–18, a 3-minute film 40–60.",
+        "Longer films need a chapter card about every 35 seconds.",
+        "Never let a single sentence stay on screen longer than it takes to read it twice."
+      ],
+      "snappy": {
+        "bpm": [
+          110,
+          142
+        ],
+        "sceneSeconds": [
+          2.5,
+          5
+        ],
+        "use": "social clips, lists, announcements, anything under 60 s"
+      },
+      "standard": {
+        "bpm": [
+          96,
+          124
+        ],
+        "sceneSeconds": [
+          4,
+          7
+        ],
+        "use": "explainers, tutorials, product tours"
+      }
+    },
+    "platforms": {
+      "instagram_reels": {
+        "aspectRatio": "9:16",
+        "captions": "always",
+        "hookSeconds": 2,
+        "lengthSeconds": [
+          7,
+          30
+        ],
+        "notes": "Cover frame = the hook; the grid crops the bottom 20 %.",
+        "pacing": "snappy"
+      },
+      "linkedin": {
+        "aspectRatio": "1:1 or 16:9",
+        "captions": "recommended",
+        "hookSeconds": 3,
+        "lengthSeconds": [
+          30,
+          120
+        ],
+        "notes": "Numbers and captions win; keep the brand mark on the last frame.",
+        "pacing": "standard"
+      },
+      "tiktok": {
+        "aspectRatio": "9:16",
+        "captions": "always (kinetic_captions or burn-in)",
+        "hookSeconds": 1.5,
+        "lengthSeconds": [
+          9,
+          34
+        ],
+        "notes": "Safe zones: keep text between 12 % and 78 % of the height; UI covers the bottom 20 % and the right 15 %.",
+        "pacing": "snappy"
+      },
+      "x": {
+        "aspectRatio": "16:9 or 1:1",
+        "captions": "always",
+        "hookSeconds": 1.5,
+        "lengthSeconds": [
+          10,
+          140
+        ],
+        "notes": "Autoplay is muted: the picture must work without sound.",
+        "pacing": "snappy"
+      },
+      "youtube": {
+        "aspectRatio": "16:9",
+        "captions": "optional (burn-in for silence)",
+        "hookSeconds": 5,
+        "lengthSeconds": [
+          60,
+          900
+        ],
+        "notes": "Chapter cards every ~35 s; thumbnails come from the QC frames.",
+        "pacing": "cinematic for stories, snappy for lists"
+      },
+      "youtube_shorts": {
+        "aspectRatio": "9:16",
+        "captions": "always",
+        "hookSeconds": 2,
+        "lengthSeconds": [
+          15,
+          60
+        ],
+        "notes": "Loops that restart seamlessly get rewatched; end on the first frame's image.",
+        "pacing": "snappy"
+      }
+    },
+    "principles": [
+      {
+        "name": "The first second is the whole video",
+        "rule": "Open on the most interesting image or sentence you have — never on a logo, a title card or an introduction.",
+        "why": "Retention curves are decided in the first 1–3 seconds; everything later is multiplied by that number."
+      },
+      {
+        "name": "One idea per scene",
+        "rule": "A scene shows one number, one step, one comparison or one sentence. Split anything that needs two.",
+        "why": "Viewers read at ~3 words per second on screen; two ideas means neither lands."
+      },
+      {
+        "name": "Change something every 2–4 seconds",
+        "rule": "Cut, move the camera, change the backdrop, start a sound, or animate a new element at least every 4 s — even inside a long scene.",
+        "why": "Motion is the signal that the video is still going somewhere."
+      },
+      {
+        "name": "Type you can read on a phone",
+        "rule": "The main statement of a scene at 8–15 % of the frame height, captions ≥ 4 % (the engine's type scale is tuned for this; use visual.size only to go bigger).",
+        "why": "Most video is watched on a phone at arm's length, often without sound."
+      },
+      {
+        "name": "Show, then tell",
+        "rule": "Put a picture, a number or a shape on screen first; the sentence that explains it arrives after the picture has landed.",
+        "why": "Pictures are understood in ~100 ms, sentences in seconds; the picture makes the sentence faster to read."
+      },
+      {
+        "name": "Numbers need a face",
+        "rule": "Every statistic gets a hero number (stat_burst, big_stat, counter_wall) and a comparison the viewer already understands.",
+        "why": "A number alone has no size; '3× faster than making coffee' does."
+      },
+      {
+        "name": "Sound is half of the design",
+        "rule": "Every entrance, reveal and cut has a sound; music changes energy at every section; silence before the biggest hit.",
+        "why": "Sound tells the viewer how to feel about what they see and hides small visual imperfections."
+      },
+      {
+        "name": "End with one action",
+        "rule": "The last 2–3 s are a single call to action (outro_cta, logo_sting) over a resolving chord.",
+        "why": "A clear ending is what converts attention into a follow, a click or a decision."
+      },
+      {
+        "name": "Alternate the visual family",
+        "rule": "Do not put two text scenes, two chart scenes or two 3D scenes next to each other; alternate text ↔ picture ↔ number ↔ motion.",
+        "why": "Variety keeps the eye awake; sameness reads as a slide deck."
+      },
+      {
+        "name": "Cut on the beat",
+        "rule": "Choose the BPM so a bar is a whole number of scene lengths (100 BPM → 2.4 s per bar; 120 BPM → 2 s), or let scenes be 2 or 4 bars long.",
+        "why": "Cuts that land on the beat feel intentional and 'produced'."
+      }
+    ],
+    "sound": {
+      "byJob": {
+        "confirm": [
+          "ui_confirm",
+          "success_chime",
+          "badge_unlock",
+          "notification"
+        ],
+        "cta": [
+          "success_chime",
+          "logo_soft",
+          "chord_swell"
+        ],
+        "entrance": [
+          "whoosh",
+          "swipe",
+          "whoosh_fast"
+        ],
+        "hook": [
+          "impact",
+          "braam",
+          "logo_hit",
+          "sub_boom"
+        ],
+        "landing": [
+          "thud",
+          "impact_soft",
+          "pop",
+          "punch"
+        ],
+        "nature": [
+          "wind_bed",
+          "rain_bed",
+          "forest_birds",
+          "ocean_waves"
+        ],
+        "number": [
+          "loading_tick",
+          "slider_tick",
+          "coin",
+          "jackpot"
+        ],
+        "reveal": [
+          "riser",
+          "reveal_chime",
+          "sparkle",
+          "cymbal_swell"
+        ],
+        "scifi": [
+          "portal",
+          "teleport",
+          "energy_hum",
+          "sonar_ping",
+          "warp_in"
+        ],
+        "transition": [
+          "riser_tonal",
+          "reverse_cymbal",
+          "downlifter",
+          "glitch_burst"
+        ]
+      },
+      "moodByEmotion": {
+        "cool": [
+          "phonk",
+          "drum_n_bass",
+          "synthwave_retro"
+        ],
+        "energetic": [
+          "electronic_pulse",
+          "tech_house",
+          "sports_energy",
+          "amapiano"
+        ],
+        "happy": [
+          "tropical_house",
+          "dance_pop",
+          "city_pop"
+        ],
+        "inspiring": [
+          "warm_inspirational",
+          "heroic_orchestral",
+          "gospel_soul"
+        ],
+        "playful": [
+          "playful_tech",
+          "funky_groove",
+          "reggaeton"
+        ],
+        "premium": [
+          "cinematic_ambient",
+          "ambient_drone",
+          "epic_trailer"
+        ],
+        "tense": [
+          "dark_tension",
+          "drill",
+          "cinematic_noir"
+        ],
+        "warm": [
+          "acoustic_folk",
+          "jazz_cafe",
+          "lofi_study"
+        ]
+      },
+      "rules": [
+        "Pick the mood by emotion (inspiring → warm_inspirational or gospel_soul; tense → dark_tension or drill; fun → playful_tech or amapiano; premium → cinematic_ambient or city_pop).",
+        "One sound per visual event: entrances (whoosh, swipe), landings (impact, thud, pop), reveals (riser + logo_hit / reveal_chime), confirmations (ui_confirm, success_chime).",
+        "Leave 0.5–1 s of silence or a filtered drop before the biggest hit (the reveal).",
+        "Narration sits at −16 LUFS over music ducked by 9–12 dB; the master is normalised automatically.",
+        "Use the design stage to make a sound yours: pitchSemitones ±4, space (room → cathedral), punch 1.4 for clicks, distortion 'tube' for warmth.",
+        "Trap, drill, phonk and amapiano want the 808 tuned to the key (drumStyle + bassStyle)."
+      ]
+    },
+    "version": "3.5"
   },
   "scenes": [
     {
@@ -5874,6 +8294,158 @@
       ]
     },
     {
+      "description": "True 4D geometry: a tesseract (hypercube), 16-cell, 24-cell, 120-cell, 5-cell or hypersphere rotated through the six rotation planes of four-dimensional space and projected 4D → 3D → 2D with depth-graded glow, motion trails and beat-synced rotation. The shape continuously turns 'inside out' — a rotation only possible in 4D.",
+      "kind": "hyperdimensional",
+      "libs": [],
+      "params": [
+        "visual.shape=tesseract|16cell|24cell|120cell|5cell|hypersphere",
+        "visual.spin=[xy",
+        "zw",
+        "xw",
+        "yz] (the planes to rotate in) or four speeds",
+        "visual.size",
+        "visual.glow",
+        "visual.trails",
+        "visual.points",
+        "visual.react",
+        "visual.colorMode=depth|palette|mono",
+        "renderScale"
+      ]
+    },
+    {
+      "description": "Raymarched 3D fractal in GLSL: a mandelbulb, a 4D quaternion Julia set or a Menger sponge, orbit-lit with rim glow and palette from the film. Heavy: renders at renderScale 0.4 by default (lower it for speed, raise it for crispness).",
+      "kind": "fractal_3d",
+      "libs": [
+        "three"
+      ],
+      "params": [
+        "visual.fractal=mandelbulb|julia|menger",
+        "visual.power",
+        "visual.julia=[x",
+        "y",
+        "z]",
+        "visual.glow",
+        "renderScale"
+      ]
+    },
+    {
+      "description": "Word-by-word pop captions — the social-video format: big bold words arrive one by one through the scene with a spring pop, highlighted key words in the accent colour, optional progress bar, beat-synced pulse. Styles: boxed (each word on a dark pill), plain, outline.",
+      "kind": "kinetic_captions",
+      "libs": [],
+      "params": [
+        "title",
+        "body",
+        "visual.text",
+        "visual.style=boxed|plain|outline",
+        "visual.highlight[word]",
+        "visual.size",
+        "visual.wordsPerLine",
+        "visual.lead",
+        "visual.position=center|bottom|top",
+        "visual.progress",
+        "visual.react"
+      ]
+    },
+    {
+      "description": "Animated sci-fi HUD: rotating dashed rings with tick marks, a radar sweep with fading trail, corner brackets that converge, leader-line labels from items with live readouts and a beat-reactive core.",
+      "kind": "hud_scifi",
+      "libs": [],
+      "params": [
+        "visual.items[{label",
+        "value}]",
+        "visual.rings",
+        "visual.sweep",
+        "visual.readouts",
+        "visual.react",
+        "visual.coreLabel"
+      ]
+    },
+    {
+      "description": "Brand reveal: a wordmark or monogram wipes in through a mask, a gradient light sweep crosses it, particles burst from the centre and a shine ring expands — with a tagline rising underneath.",
+      "kind": "logo_sting",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.logoText",
+        "visual.monogram",
+        "visual.tagline",
+        "visual.particles",
+        "visual.sweep",
+        "visual.ring"
+      ]
+    },
+    {
+      "description": "Airport split-flap departure board: every cell mechanically flips through the alphabet and settles on its letter, left to right, with a stagger — a tactile, very 'designed' way to announce a title or a list.",
+      "kind": "split_flap_board",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.text",
+        "visual.columns",
+        "visual.size",
+        "visual.stagger",
+        "visual.flips"
+      ]
+    },
+    {
+      "description": "Pseudo-3D extruded display type: dozens of stacked layers give the letters real depth with side shading, a specular light sweep travels across the face and the whole block drifts in 3D; beats punch the scale.",
+      "kind": "extrude_text",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.text",
+        "visual.depth",
+        "visual.sweep",
+        "visual.rotate",
+        "visual.color",
+        "visual.react"
+      ]
+    },
+    {
+      "description": "Motion-graphics statement: a grid of shapes (circle, square, triangle, ring, plus, diamond) dancing to a field — wave, ripple, spiral, pulse or checkers — with beat-synced accents and a palette gradient.",
+      "kind": "shape_choreography",
+      "libs": [],
+      "params": [
+        "visual.pattern=wave|ripple|spiral|pulse|checkers",
+        "visual.shape",
+        "visual.cols",
+        "visual.speed",
+        "visual.react",
+        "visual.colorMode"
+      ]
+    },
+    {
+      "description": "2.5D orbital system: a glowing core, tilted elliptical orbits, nodes travelling along them with fading trails, leader-line labels from items and soft connection lines to the core — the explainer's 'ecosystem / platform / solar system' picture.",
+      "kind": "orbit_system",
+      "libs": [],
+      "params": [
+        "visual.items[{label",
+        "color}]",
+        "visual.orbits",
+        "visual.speed",
+        "visual.tilt",
+        "visual.trails",
+        "visual.coreLabel",
+        "visual.react"
+      ]
+    },
+    {
+      "description": "Rows of giant type (filled and outlined) scrolling in alternating directions on a tilted wall behind a centred statement — the hype / announcement look. Items repeat along each row.",
+      "kind": "marquee_wall",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.items[word]",
+        "visual.rows",
+        "visual.size",
+        "visual.speed",
+        "visual.angle",
+        "visual.titleSize"
+      ]
+    },
+    {
       "description": "Vendor libraries available to scenes and customJs via ctx.lib(name)",
       "kind": "@libs",
       "libs": {
@@ -5900,6 +8472,13 @@
         "min": -18,
         "type": "float"
       },
+      "distortion": {
+        "default": "soft",
+        "doc": "Drive character: soft (saturation), hard (clip), tube (warm tape) or bitcrush (retro digital).",
+        "max": null,
+        "min": null,
+        "type": "str"
+      },
       "drive": {
         "default": 0.0,
         "doc": "Soft saturation amount (0..4).",
@@ -5916,7 +8495,7 @@
       },
       "keepDuration": {
         "default": false,
-        "doc": "Keep the requested duration after pitching.",
+        "doc": "Keep the requested duration after pitching (a true pitch shift instead of a speed change).",
         "max": null,
         "min": null,
         "type": "bool"
@@ -5935,6 +8514,13 @@
         "min": -24,
         "type": "float"
       },
+      "punch": {
+        "default": 1.0,
+        "doc": "Transient punch: > 1 sharpens the attack, < 1 softens it (0.5..2.5).",
+        "max": 2.5,
+        "min": 0.5,
+        "type": "float"
+      },
       "reverb": {
         "default": 0.08,
         "doc": "Short room reverb send (0..1).",
@@ -5949,10 +8535,24 @@
         "min": null,
         "type": "bool"
       },
+      "space": {
+        "default": "room",
+        "doc": "Reverb character: room (small, close), plate (dense, bright), chamber (smooth, wooden), hall (wide, deep) or cathedral (long, grand).",
+        "max": null,
+        "min": null,
+        "type": "str"
+      },
       "tailSeconds": {
         "default": 0.0,
         "doc": "Extra reverb tail length (0..4 s).",
         "max": 4,
+        "min": 0,
+        "type": "float"
+      },
+      "width": {
+        "default": 1.0,
+        "doc": "Stereo width (0 = mono, 1 = as synthesised, 2 = very wide).",
+        "max": 2,
         "min": 0,
         "type": "float"
       }

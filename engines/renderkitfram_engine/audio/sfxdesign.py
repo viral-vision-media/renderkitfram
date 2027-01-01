@@ -35,13 +35,21 @@ NEW_KINDS: tuple[str, ...] = (
     "tape_stop", "rewind_tape", "vinyl_scratch", "snare_roll_build", "riser_tight", "deep_rumble",
 )
 
-DESIGN_DEFAULT: dict = {"pitchSemitones": 0.0, "brightnessDb": 0.0, "drive": 0.0, "reverse": False, "reverb": 0.08, "intensity": 1.0, "keepDuration": False, "lowCutHz": 0.0, "tailSeconds": 0.0}
-DESIGN_RANGES: dict = {"pitchSemitones": (-24, 24, "float"), "brightnessDb": (-18, 18, "float"), "drive": (0, 4, "float"), "reverse": (None, None, "bool"), "reverb": (0, 1, "float"), "intensity": (0.3, 2, "float"), "keepDuration": (None, None, "bool"), "lowCutHz": (20, 8000, "float"), "tailSeconds": (0, 4, "float")}
+DESIGN_DEFAULT: dict = {"pitchSemitones": 0.0, "brightnessDb": 0.0, "drive": 0.0, "reverse": False, "reverb": 0.08, "intensity": 1.0, "keepDuration": False, "lowCutHz": 0.0, "tailSeconds": 0.0,
+    "width": 1.0, "punch": 1.0, "space": "room", "distortion": "soft"}
+SPACES = ("room", "plate", "chamber", "hall", "cathedral")
+DISTORTIONS = ("soft", "hard", "tube", "bitcrush")
+DESIGN_RANGES: dict = {"width": (0, 2, "float"), "punch": (0.5, 2.5, "float"), "pitchSemitones": (-24, 24, "float"), "brightnessDb": (-18, 18, "float"), "drive": (0, 4, "float"), "reverse": (None, None, "bool"), "reverb": (0, 1, "float"), "intensity": (0.3, 2, "float"), "keepDuration": (None, None, "bool"), "lowCutHz": (20, 8000, "float"), "tailSeconds": (0, 4, "float"), "space": (None, None, "str"), "distortion": (None, None, "str")}
 DESIGN_DOC: dict = {
     "pitchSemitones": "Shift pitch and speed (-24..24 semitones).", "brightnessDb": "High-shelf gain (-18..18 dB).", "drive": "Soft saturation amount (0..4).",
     "reverse": "Play the clip backwards.", "reverb": "Short room reverb send (0..1).", "intensity": "Energy multiplier for noise/impact (0.3..2).",
-    "keepDuration": "Keep the requested duration after pitching.", "lowCutHz": "High-pass at this frequency.", "tailSeconds": "Extra reverb tail length (0..4 s).",
+    "keepDuration": "Keep the requested duration after pitching (a true pitch shift instead of a speed change).", "lowCutHz": "High-pass at this frequency.", "tailSeconds": "Extra reverb tail length (0..4 s).",
+    "width": "Stereo width (0 = mono, 1 = as synthesised, 2 = very wide).", "punch": "Transient punch: > 1 sharpens the attack, < 1 softens it (0.5..2.5).",
+    "space": "Reverb character: room (small, close), plate (dense, bright), chamber (smooth, wooden), hall (wide, deep) or cathedral (long, grand).", "distortion": "Drive character: soft (saturation), hard (clip), tube (warm tape) or bitcrush (retro digital).",
 }
+# Loudness target per family (RMS dBFS of the loudest 200 ms): every effect of a family is *heard* at the same level
+# instead of merely peaking at the same level (a noise whoosh and a tonal chime at one peak are not equally loud).
+_GROUP_LEVEL_DB = {"impact": -12.0, "sub_bass": -12.0, "stinger": -13.0, "transition": -16.0, "whoosh": -16.0, "scifi": -16.0, "mechanical": -16.0, "foley": -17.0, "creature": -17.0, "ui": -20.0, "designed": -16.0, "nature_bed": -26.0}
 
 
 def _t(n: int) -> np.ndarray:
@@ -458,14 +466,33 @@ SHORT_DOC: dict[str, str] = {
     "riser_tight": "Short tight riser", "deep_rumble": "Very low rumble",
 }
 
-_ROOM_IR: dict[float, np.ndarray] = {}
+_ROOM_IR: dict[tuple[float, str], np.ndarray] = {}
 
 
-def _room_ir(seconds: float) -> np.ndarray:
-    key = round(seconds, 2)
+def _room_ir(seconds: float, kind: str = "room") -> np.ndarray:
+    """Studio impulse for the design stage's reverb (early reflections + a tail that builds up and darkens)."""
+    key = (round(seconds, 2), kind)
     if key not in _ROOM_IR:
-        _ROOM_IR[key] = dsp.make_ir(seconds, predelay_ms=6.0, brightness_hz=5500.0, rng=np.random.default_rng(5))
+        _ROOM_IR[key] = dsp.make_ir_v2(max(0.25, seconds), kind, rng=np.random.default_rng(5))
     return _ROOM_IR[key]
+
+
+def loudness_fit(clip: np.ndarray, target_db: float) -> np.ndarray:
+    """Scale a clip so its loudest 200 ms window has the target RMS; the peak never exceeds 0.98."""
+    y = np.asarray(clip, dtype=np.float32)
+    if y.size == 0:
+        return y
+    mono = y if y.ndim == 1 else y.mean(axis=1)
+    w = min(len(mono), int(0.2 * SR))
+    sq = np.square(mono.astype(np.float64))
+    csum = np.concatenate([[0.0], np.cumsum(sq)])
+    loudest = float((csum[w:] - csum[:-w]).max() / w) if len(mono) > w else float(sq.mean())
+    rms = math.sqrt(loudest + 1e-12)
+    y = y * (10 ** (target_db / 20) / rms)
+    pk = float(np.max(np.abs(y)))
+    if pk > 0.98:
+        y = y * (0.98 / pk)
+    return y.astype(np.float32)
 
 
 def normalize_design(design: dict | None) -> dict:
@@ -480,6 +507,8 @@ def normalize_design(design: dict | None) -> dict:
             out[k] = float(min(max(float(out[k]), lo), hi))
     out["reverse"] = bool(out["reverse"])
     out["keepDuration"] = bool(out["keepDuration"])
+    out["space"] = str(out.get("space") or "room") if str(out.get("space") or "room") in SPACES else "room"
+    out["distortion"] = str(out.get("distortion") or "soft") if str(out.get("distortion") or "soft") in DISTORTIONS else "soft"
     return out
 
 
@@ -493,21 +522,37 @@ def apply_design(clip: np.ndarray, design: dict | None, seed: int = 1, rng: np.r
     y = clip.astype(np.float32)
     p = float(d["pitchSemitones"])
     if abs(p) > 0.01:
-        y = np.stack([dsp.resample_ratio(y[:, c], 2 ** (p / 12)) for c in range(2)], axis=1) if y.ndim == 2 else dsp.resample_ratio(y, 2 ** (p / 12))
-        if d["keepDuration"]:
-            y = np.stack([dsp.fit_length(y[:, c], n) for c in range(2)], axis=1)
+        if d["keepDuration"]:  # a true pitch shift (the duration is kept by construction, not by truncating the tail)
+            y = dsp.pitch_shift(y, p)
+        else:
+            y = np.stack([dsp.resample_ratio(y[:, c], 2 ** (p / 12)) for c in range(2)], axis=1) if y.ndim == 2 else dsp.resample_ratio(y, 2 ** (p / 12))
     if d["lowCutHz"] > 20:
         y = np.stack([dsp.highpass(y[:, c], float(d["lowCutHz"])) for c in range(2)], axis=1)
     if abs(d["brightnessDb"]) > 0.05:
         y = np.stack([dsp.shelf(y[:, c], 4000.0, float(d["brightnessDb"])) for c in range(2)], axis=1)
     if d["drive"] > 0.05:
-        y = dsp.drive(y, 1.0 + float(d["drive"]), 0.8)
+        amt, kind = float(d["drive"]), d["distortion"]
+        if kind == "hard":
+            y = np.clip(y * (1.0 + amt), -0.7, 0.7)
+        elif kind == "tube":
+            y = dsp.tape_sat(y, 1.0 + amt * 0.9, 0.8, 1.5)
+        elif kind == "bitcrush":
+            steps = max(2, int(round(16 - amt * 3)))
+            y = np.round(y * (1.0 + amt * 0.5) * steps) / steps
+            hold = max(1, int(1 + amt))
+            y = np.repeat(y[::hold], hold, axis=0)[: len(y)]
+        else:
+            y = dsp.drive(y, 1.0 + amt, 0.8)
+    if float(d["punch"]) != 1.0:
+        y = dsp.transient(y, float(d["punch"]), 1.0)
+    if float(d["width"]) != 1.0 and y.ndim == 2:
+        y = dsp.stereo_width(y, float(d["width"]), 1.0, 200.0)
     if d["reverse"]:
         y = y[::-1].copy()
     if d["intensity"] != 1.0:
         y = y * float(np.clip(d["intensity"], 0.3, 2.0)) ** 0.5
     if d["reverb"] > 0.005:
-        ir = _room_ir(0.35 + float(d["tailSeconds"]))
+        ir = _room_ir(0.35 + float(d["tailSeconds"]), d["space"])
         wet = np.stack([dsp.convolve(y[:, c].astype(np.float64), ir[:, c])[: len(y)] for c in range(2)], axis=1)
         y = (y * (1 - 0.5 * d["reverb"]) + wet * (d["reverb"] * 0.6)).astype(np.float32)
     return y
@@ -549,10 +594,8 @@ def synthesize_designed(kind: str, duration_s: float | None = None, seed: int = 
             fo = min(len(clip) // 2, int(0.004 * SR))
             if fo > 2:
                 clip[-fo:] *= (0.5 + 0.5 * np.cos(np.linspace(0.0, np.pi, fo, dtype=np.float32)))[:, None]
-    pk = float(np.max(np.abs(clip))) if clip.size else 0.0
-    if pk > 0.98:
-        clip = (clip / pk * 0.98).astype(np.float32)
-    return clip
+    group = _group_of(base) if base in GENERATORS else CLASSIC_GROUPS.get(base, "designed")
+    return loudness_fit(clip, _GROUP_LEVEL_DB.get(group, -16.0))
 
 
 # ---- v3.2 families (UI, stingers, transitions, mechanical, sci-fi, nature beds, creatures, foley, impacts, whooshes)

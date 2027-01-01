@@ -24,6 +24,7 @@ export interface EngineCatalogue {
   bassStyles: string[];
   transitions: Array<{ type: string; params: string }>;
   visualSystems: string[];
+  playbook?: Record<string, unknown>;
 }
 
 export const ENGINE_CATALOGUE = raw as unknown as EngineCatalogue;
@@ -44,6 +45,7 @@ export const VOICE_STYLES = (ENGINE_CATALOGUE.voiceStyles || []).map((v) => Stri
 export const KOKORO_VOICES = ENGINE_CATALOGUE.voices?.kokoro || [];
 export const TRANSITION_TYPES = ENGINE_CATALOGUE.transitions.map((t) => t.type);
 export const VISUAL_SYSTEMS = ENGINE_CATALOGUE.visualSystems;
+export const PLAYBOOK = (ENGINE_CATALOGUE.playbook || {}) as Record<string, unknown>; // the creative direction guide (get_playbook)
 
 export function describeScene(kind: string): CatalogueEntry | undefined {
   const k = kind.trim().toLowerCase().replace(/[\s-]+/g, "_");

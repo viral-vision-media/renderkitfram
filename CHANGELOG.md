@@ -1,5 +1,131 @@
 # Changelog — renderkitfram
 
+## 3.5.0 (2027-01-01)
+
+**The fourth dimension, a rebuilt mix, and a playbook.** A new motion-design layer with true 4D geometry and
+raymarched 3D fractals, a music engine that is mixed like a record instead of summed like a spreadsheet, a
+sound-effects stage with real controls, the fix for a bug that had been shrinking the flagship scenes, and a
+creative playbook any AI agent can read over MCP.
+
+### Fixed — the pro scenes were rendering at 16 px
+- The font stack variables (`--display`, `--body`, `--mono`) contained double quotes, and the v3.4 "pro
+  motion-design" kinds interpolated them into double-quoted `style` attributes. The attribute ended early, so
+  every property after it — font size, colour, line-height, shadows — was thrown away: `stat_burst`'s hero number
+  rendered at the browser default 16 px inside a 300 px ring, `counter_wall`, `panel_magazine`, `quote_marker`
+  and `kinetic_type_pro`'s outlined echo headline were hit the same way. The stacks are single-quoted at the
+  source and the hot paths use `var(--…)` (which also removes a style recalculation per element per frame).
+- New kinds no longer clobber existing ones: `split_flap` (canvas, v3) keeps its name; the new board is
+  `split_flap_board`.
+- The echo carried across composer blocks was one window short (the last repeats before every ~17 s block
+  boundary were dropped); the regression test now compares block-wise output against a single pass.
+- The automatic planner could only open a brief-only film with six of its nine scene pools (`seed % 6` against a
+  nine-pool table), so three structures — process diagram + editorial quote, timeline + hero stat, typewriter +
+  chapter card — were unreachable from a plain brief. All nine are reachable and a test proves that nine seeds
+  yield at least seven different slates.
+- `fractal_3d` and the other new kinds were absent from the "every scene kind renders a frame without JS errors"
+  test; they now render in it with explicit parameters.
+- **Found on the showcase renders, fixed before release.** `hyperdimensional` drew nothing whenever `visual.spin`
+  was given as the documented plane names (`["zw", "xy"]`): the scene read them as four numeric speeds, the angles
+  became `NaN` and the canvas stayed empty. It now accepts plane names or four speeds. The 120-cell's vertex list
+  was wrong (248 vertices joined by 334 unequal chords — the real polytope has 600 vertices and 1,200 equal
+  edges) and the 5-cell had no edges at all; both are built from their exact constructions (the 120-cell as the
+  dual of the 600-cell) and a geometry test pins every shape's vertex count, edge count and edge regularity.
+- The job schema silently dropped `value` from `hud_scifi` readouts and `color` from `orbit_system` nodes (a zod
+  union kept the first matching item shape), so HUD readouts showed random percentages instead of the author's
+  numbers. One item schema now carries every key, with a regression test.
+- The "every scene kind renders a frame" test passed on a backdrop alone; it now also requires that a visible
+  scene which owns a 2D canvas has drawn on it.
+- On the fully automatic path (one-sentence brief): a long sentence remixed into `kinetic_type_pro` ran off the
+  frame in its tracking mode; the scene now wraps long titles, and the planner gives a display-type scene a short
+  title with the sentence as its body. `isotype_chart` and `bar_race` asked for a top caption but every 16:9
+  layout forced a left-hand one, so the rows ran underneath the title; both charts now caption on top.
+
+### Faster — fractal scenes render 3× quicker at the same quality
+- Profiling every scene kind showed where a render's time goes: composing a frame costs ≤ 10 ms everywhere; the
+  cost is the software-GPU rasterisation at capture. `fractal_3d` was the outlier at 665 ms per 1080p frame.
+- The raymarcher is now **compiled per fractal** (one small program per mode instead of one program that branches
+  between four), every ray starts at a **bounding sphere** instead of the camera, and the default Mandelbulb is
+  evaluated in its own **triplex algebra** — square roots and multiply-adds instead of `acos`, `atan`, `pow` and
+  four trigonometric calls per iteration. Same image (mean pixel difference under 1 % from sub-pixel shading
+  noise): Mandelbulb 665 → 293 ms, Julia 493 → 248 ms, Menger 334 → 164 ms per frame.
+- On a 60 fps timeline the shader already advanced at 30 fps by design, so every second frame is now reused
+  instead of raymarched again. A 3-second Mandelbulb scene renders end-to-end at **4.9 fps instead of 1.5 fps**.
+- `hyperdimensional` had the same problem in its glow: canvas `shadowBlur` on every edge cost 390 ms a frame for
+  the tesseract and 890 ms for the 24-cell in a software GPU. The glow is now an additive halo of two wide, faint
+  strokes — 58 ms and 65 ms a frame (6–14× faster), same look.
+- A planner template for `device_mock` sent its bars as `visual.chart` (a bare list), which the engine's manifest
+  rejects; it is `visual.chartBars`, as the scene reads it. Unreachable until the pool fix above, so it surfaced
+  only on the first fully automatic render.
+- `kinetic_captions` opens social clips with type sized for a phone (about 8 % of the frame height per line in
+  9:16); the outlined style has a thicker stroke, a faint fill and a soft shadow so it survives busy backdrops.
+- `hud_scifi` places its readouts in a left and a right column with the value in large type under each label,
+  inside the frame in every aspect ratio.
+
+### Changed — the automatic path directs promo and social briefs
+- A promo, an event, a social clip, a product film or an art film planned from a one-sentence brief now places
+  two pure-motion scenes (marquee wall, choreographed shapes, extruded type, an orbit system, a 4D polytope or a
+  raymarched fractal, chosen by seed and carrying the brief's own words) between the opening and the subject
+  scenes, and ends on the name as a `logo_sting` instead of a plain closing sentence (a CTA still ends the film).
+- A social clip opens on its hook word by word (`kinetic_captions`) instead of a title card.
+- `space` in the SFX design stage accepts `chamber` (room · plate · chamber · hall · cathedral).
+
+### Added — the motion-design layer (`assets/runtime9.js`, 89 scene kinds)
+- `hyperdimensional` — **true 4D geometry**: a tesseract, 16-cell, 24-cell, 120-cell, 5-cell or hypersphere
+  rotated through the six rotation planes of four-dimensional space and projected 4D → 3D → 2D with
+  depth-graded glow, deterministic motion trails and beat-synced rotation (the continuous "inside-out" turn
+  only a 4D rotation can produce).
+- `fractal_3d` — raymarched 3D fractals in GLSL: Mandelbulb (any power), quaternion Julia sets and Menger
+  sponge, orbit-lit, rim glow, palette from the film, audio-reactive camera.
+- `kinetic_captions` (word-by-word pop captions with highlighted key words and a progress bar — the social
+  format), `extrude_text` (3D display type with a specular sweep), `marquee_wall`, `logo_sting`,
+  `split_flap_board`, `hud_scifi`, `shape_choreography`, `orbit_system`.
+- Social clips planned from a brief now **open on kinetic captions** (the hook), and the new kinds join the
+  remix pools so long films restage titles, statements, cosmos and HUD scenes through them.
+- Type scale for social video: titles 20 % larger across every kind, body copy 3 % of the frame; verified
+  frame by frame in 16:9 and 9:16.
+
+### Changed — the music (76 instruments, 64 drum voices, 28 moods)
+- **Drums are balanced by loudness, not peak.** Every voice is scaled to a musical RMS target — the kick is
+  the loudest element, the snare sits 4 dB under it, hats and shakers 15 dB under — instead of every hit
+  peaking at the same level. Richer kick (beater knock, click, sub layer, 2nd harmonic), snare (pitch-drop
+  body, crack, wire grain, room), 808/909-style hi-hats (velocity opens the band), clap, crash and timpani;
+  28 new voices (trap kit, 808 toms and rim, clave, agogo, timbales, surdo, caixa, repique, tamborim, cuica,
+  gong, sub boom, trailer impact, rainstick, bell tree, zap …).
+- **A real mix bus.** Each role gets its EQ carve (chord instruments leave the bass its room; a 320 Hz mud
+  cut), stereo width, drive, and parallel drum compression; the bass is 3.5 dB forward; the master runs
+  bass-mono, a stereo imager, multiband "OTT" density for club moods, tape colour with wow for retro moods,
+  a glue compressor and limiter. Measured on the same 12 s synthwave cue: sub-bass −14.5 → −5.7 dB of total
+  energy, bass 60–150 Hz −13.3 → −9.6, mid 400–1.2 kHz −3.2 → −5.2, highs 4–10 kHz −18 → −11, air −34 → −19.
+- **Studio reverb and a true ping-pong delay**: impulse responses with early reflections and a tail that
+  builds up and darkens (plate / room / chamber / hall / cathedral, chosen per mood family), a band-limited
+  reverb send (no rumble or hiss in the tail), echoes that alternate sides and get darker per repeat.
+- **Voice-led chords**: every upper voice moves to the nearest tone of the next chord; pads use an open
+  spread, keys a compact led triad/seventh — no more root-position blocks.
+- **35 new instruments** (reese, 808 and FM basses, dubstep wobble, acid, hoover and supersaw leads, theremin,
+  glockenspiel, kalimba, toy piano, FM bells, dulcimer, santur, upright piano, Wurlitzer, koto, sitar, banjo,
+  nylon guitar, mandolin, saxophone, trombone, tuba, ocarina, recorder, harmonica, accordion, shakuhachi,
+  choir "ooh", glass, crystal, hollow and lush pads) and **8 new moods with their grooves** — phonk, amapiano
+  (log-drum bounce), drum & bass, tech house, reggaeton (dembow), drill, city pop, gospel soul — with ghost
+  notes, hat accents and a drum-style gain table retuned for the new kit.
+- "Retro" no longer means "muffled": the 4.6 kHz low-pass on retro moods is gone (only lofi keeps a deliberate
+  tape roll-off at 7.2 kHz); tape saturation, wow and a trace of hiss carry the vintage instead.
+
+### Changed — sound effects
+- Every effect is **levelled by loudness per family** (impacts loud, whooshes moderate, UI clicks 8 dB under
+  them, nature beds a quiet bed) instead of every click peaking at full scale.
+- Design stage gains `width` (stereo image), `punch` (transient shaping), `space`
+  (room / plate / hall / cathedral reverb) and `distortion` (soft / hard / tube / bitcrush); `keepDuration`
+  now performs a true pitch shift (duration kept by construction) instead of a speed change with truncation.
+
+### Added — for AI agents
+- `get_playbook` MCP tool (and `docs/playbook.md`): 10 craft principles, 8 formats with scene-by-scene
+  structure and the kinds to use, 8 hook formulas, platform rules (length, aspect, hook time, captions, safe
+  zones), pacing, sound-design rules with SFX by job and moods by emotion, a kind guide by job, and the
+  mistakes to avoid.
+- New DSP exposed to Python callers: resonant (RBJ) filters and sweeps, studio IRs, ping-pong delay,
+  Linkwitz-Riley multiband compression, bass-mono, stereo imager, tape saturation, exciter, transient
+  designer, harmoniser pitch shift, time stretch, wow & flutter.
+
 ## 3.4.0 (2027-01-01)
 
 **Pro motion-design layer + pacing + speed.** Long films cut 2.4× faster, new broadcast-grade scene

@@ -1,6 +1,6 @@
 import type { JobRecord, JobStatus, ProductionManifest, VideoProject, WorkerInfo } from "@renderkitfram/core";
 import {
-  ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, DRUM_NAMES, DRUM_STYLES, BASS_STYLES, ENGINE_CATALOGUE, GENRES, INSTRUMENT_NAMES, KOKORO_VOICES, PALETTES, PALETTE_NAMES, PLUGIN_CATEGORIES, PluginRegistry,
+  ALLOWED_FPS, BGM_MOODS, CORE_PLUGIN_CATALOGUE, DRUM_NAMES, DRUM_STYLES, BASS_STYLES, ENGINE_CATALOGUE, GENRES, PLAYBOOK, INSTRUMENT_NAMES, KOKORO_VOICES, PALETTES, PALETTE_NAMES, PLUGIN_CATEGORIES, PluginRegistry,
   RenderKitError, SCENE_DOCS, SCENE_KINDS, SFX_DESIGN, SFX_KINDS, STANDARD_RENDER_PROFILES, TRANSITION_TYPES, VOICE_STYLES, VENDOR_LIBS, VISUAL_SYSTEMS,
   createAgentSchema, createProductionManifest, createVideoProjectSchema, deleteReleaseSchema, exportFormatsSchema, batchJobSchema,
   generateStoryboardSchema, jobIdSchema, listJobsSchema, listPluginsSchema, projectIdSchema, publishVideoSchema, registerWorkerSchema, renderPreviewSchema,
@@ -556,7 +556,7 @@ export const TOOLS: ToolDef[] = [
     return { count: ENGINE_CATALOGUE.instruments.length, families: [...new Set(ENGINE_CATALOGUE.instruments.map((i) => i.family))], instruments: inst.map((i) => ({ name: i.name, family: i.family, range: i.range, tags: i.tags, description: i.description })), drums: ENGINE_CATALOGUE.drums.map((d) => d.name), drumStyles: DRUM_STYLES, bassStyles: BASS_STYLES,
       moodRoles: Object.fromEntries(Object.entries(ENGINE_CATALOGUE.moods).map(([m, d]) => [m, (d as { instruments?: Record<string, string[]> }).instruments])), usage: "bgm: { instruments: { lead: 'cello', arp: 'harp' }, tracks: [{ instrument: 'french_horn', gainDb: -14, pan: -0.3 }], drumStyle: 'epic', bassStyle: 'walking' }" };
   }, true),
-  defineTool("list_sfx_kinds", "Every synthesized sound effect (v3.2: ~244 kinds in families — ui, stinger, transition, sub_bass, mechanical, scifi, nature_bed, creature, foley, impact, whoosh, classic, designed) plus the 9-parameter sound-design stage that sculpts any cue. Filter by group or search by name/description.", z.object({ group: z.string().max(24).optional(), search: z.string().max(40).optional() }).optional(), async (a, ctx) => {
+  defineTool("list_sfx_kinds", "Every synthesized sound effect (v3.2: ~244 kinds in families — ui, stinger, transition, sub_bass, mechanical, scifi, nature_bed, creature, foley, impact, whoosh, classic, designed) plus the 13-parameter sound-design stage (pitch, drive, reverb, tail, reverse, filters, brightness, intensity, width, punch, space, distortion) that sculpts any cue. Filter by group or search by name/description.", z.object({ group: z.string().max(24).optional(), search: z.string().max(40).optional() }).optional(), async (a, ctx) => {
     requireScope(ctx.auth, "jobs:read");
     const q = String(a?.search || "").toLowerCase();
     const all = ENGINE_CATALOGUE.sfx.kinds;
@@ -569,6 +569,12 @@ export const TOOLS: ToolDef[] = [
     return { voices: KOKORO_VOICES, languages: ENGINE_CATALOGUE.voices.languages, styles: ENGINE_CATALOGUE.voiceStyles, fallbacks: ["espeak-ng (always available offline)", "piper (when configured)"],
       parameters: { style: VOICE_STYLES, pitchSemitones: "-12..12", speed: "0.6..1.5", lowCutHz: "30..300", presenceDb: "-12..12 (around 3 kHz)", airDb: "-12..12 (above 8 kHz)", compressDb: "0..12", deEssDb: "0..12", roomReverb: "0..1", stereoWidth: "0..1.5" },
       usage: "narration: { enabled: true, provider: 'kokoro', voice: 'af_heart', style: 'warm', speed: 1.05, segments: [{ sceneId: 'scene_01', text: '…' }] }" };
+  }, true),
+  defineTool("get_playbook", "The creative playbook: craft principles, 8 proven video formats with scene-by-scene structure and the scene kinds to use, hook formulas, platform rules (length, aspect, captions, safe zones), pacing, sound-design rules and SFX by job, a kind guide by job, and the mistakes to avoid. Optional `section`: principles | formats | hooks | platforms | pacing | sound | kindGuide | mistakes.", z.object({ section: z.enum(["principles", "formats", "hooks", "platforms", "pacing", "sound", "kindGuide", "mistakes"]).optional() }), async (a, ctx) => {
+    requireScope(ctx.auth, "jobs:read");
+    const pb = PLAYBOOK as Record<string, unknown>;
+    const key = a.section ? String(a.section) : "";
+    return key ? { section: key, [key]: pb[key] } : pb;
   }, true),
   defineTool("list_moods", "BGM moods with their modes, chord progressions, BPM ranges, instrument roles and mix.", noArgs, async (_a, ctx) => {
     requireScope(ctx.auth, "jobs:read");

@@ -27,17 +27,17 @@ an original 48 kHz audio mix and a quality-control report — videos stored in *
 
 - **Strict 60 FPS CFR.** Every video is exactly `D×60` frames (`r_frame_rate = 60/1`), verified by decoding the
   file (`-count_frames`). Other rates (24/25/30/50) are accepted only when a request names them explicitly.
-- **48 kHz audio, integer timeline.** 800 samples per frame at 60 FPS. A multi-track score (41 synthesised
-  instruments, 36 drum voices, 22 drum styles + 16 bass styles), **244 synthesised SFX kinds** (12 families — UI, stingers, transitions, mechanical, sci-fi, nature beds, creatures, foley, impacts, whooshes…) with a 9-parameter design stage and
+- **48 kHz audio, integer timeline.** 800 samples per frame at 60 FPS. A multi-track score (76 synthesised
+  instruments, 64 drum voices balanced by loudness, 30 drum styles, mixed on a per-role bus with voice-led chords), **244 synthesised SFX kinds** (12 families — UI, stingers, transitions, mechanical, sci-fi, nature beds, creatures, foley, impacts, whooshes…) with a 9-parameter design stage and
   Kokoro narration (54 voices, 8 voice-direction styles, real timings) are mixed, sidechain-ducked and normalised
   (EBU R128, −14 LUFS, −1.5 dBTP — the true peak is measured and re-limited until the ceiling really holds). The
   finished score is analysed per frame (RMS envelope, three bands and a 24-band spectrum) so visuals can react to the music.
 - **Multi-format from one brief.** `16:9` 1920×1080, `9:16` 1080×1920, `1:1` 1080×1080, `4:5` 1080×1350, UHD and
   custom sizes, each re-laid-out responsively (never stretched or cropped).
-- **Full creative control through MCP.** 72 generative scene kinds — **freehand layer** (v3.3: your own inline SVG illustrations animated by the engine in `svg_story` / `step_story`, flows on authored bezier routes in `motion_paths`, directed typography in `type_director`, sound effects synthesized from a layer *recipe*, your own lead melody as a BGM `motif`, eight per-scene backdrops and a per-scene camera) — **concept scenes** (v3.2: 55 self-drawing, living pictograms in `icon_story` / `icon_grid`, isotype pictograph charts, bar races, journey maps, an expressive blob mascot that talks to the score, motion-design typography with 6 modes and 3D feature cards dealt from a deck), kinetic type, charts, diagrams, three.js WebGL
+- **Full creative control through MCP.** 89 scene kinds — **the motion-design layer (v3.5: true 4D geometry — `hyperdimensional` rotates a tesseract, 24-cell, 120-cell or hypersphere through the six rotation planes of 4-space; `fractal_3d` raymarches Mandelbulbs, quaternion Julia sets and Menger sponges; `kinetic_captions`, `extrude_text`, `marquee_wall`, `logo_sting`, `split_flap_board`, `hud_scifi`, `shape_choreography`, `orbit_system`)** — **freehand layer** (v3.3: your own inline SVG illustrations animated by the engine in `svg_story` / `step_story`, flows on authored bezier routes in `motion_paths`, directed typography in `type_director`, sound effects synthesized from a layer *recipe*, your own lead melody as a BGM `motif`, eight per-scene backdrops and a per-scene camera) — **concept scenes** (v3.2: 55 self-drawing, living pictograms in `icon_story` / `icon_grid`, isotype pictograph charts, bar races, journey maps, an expressive blob mascot that talks to the score, motion-design typography with 6 modes and 3D feature cards dealt from a deck), kinetic type, charts, diagrams, three.js WebGL
   and GLSL shaders, matter-js physics, ECharts, d3 (tree, treemap, sankey, world map…), KaTeX, highlight.js,
   rough.js, Zdog, 33 generative canvas systems, mind maps, custom HTML and per-scene `customJs` canvas code — with 22
-  parametrized transitions, 20 BGM moods (synthwave, funk, folk, jazz café, afro-latin, tropical house, noir, heroic orchestral, future bass, ambient drone, dance pop, stadium …), `manifestPatch` for any manifest parameter and up to 30-minute films.
+  parametrized transitions, 28 BGM moods (synthwave, funk, folk, jazz café, afro-latin, tropical house, noir, heroic orchestral, future bass, ambient drone, dance pop, stadium, phonk, amapiano, drum & bass, tech house, reggaeton, drill, city pop, gospel soul …), `manifestPatch` for any manifest parameter and up to 30-minute films.
 - **Deterministic frames.** Chromium + Playwright call a pure `seek(frame)` function for every frame — no screen
   recording, no real-time capture — so output is bit-for-bit reproducible.
 - **Long-form reliability.** Chunked rendering, checkpoints, content-addressed chunk cache and resume.
@@ -52,9 +52,9 @@ AI agent ──MCP (Streamable HTTP)──▶ Cloudflare Worker gateway ──Qu
                                         │ GitHub API (Releases storage + gallery manifest)
                                         ▼
                                  production worker daemon  (Instabox sandbox  or  self-hosted)
-                                   ├─ plan → HTML/CSS/Canvas/WebGL composition (60 generative scene kinds)
+                                   ├─ plan → HTML/CSS/Canvas/WebGL composition (89 scene kinds)
                                    ├─ Chromium/Playwright frame-by-frame capture (parallel pages) → FFmpeg (H.264, BT.709, CFR)
-                                   ├─ audio: arrangement engine (41 instruments, 36 drums) + designed SFX + narration
+                                   ├─ audio: arrangement engine (76 instruments, 64 drums, per-role mix bus) + designed SFX + narration
                                    │         (Kokoro-82M, 54 voices, voice-direction chain / eSpeak-NG) → LUFS master
                                    ├─ assemble + FFprobe QC v2 (exact fps, frames, black/freeze, loudness, sync)
                                    └─ upload artifacts (parts → assemble for large films) → gateway publishes
@@ -75,7 +75,7 @@ curl https://renderkitfram-gateway.renderkitfram.workers.dev/mcp \
 # 3. poll get_job_status → get_video / get_artifacts → publish_video (gallery)
 ```
 
-60 tools cover a **read-only creative catalogue** (`list_scene_kinds`, `describe_scene`, `list_instruments`,
+61 tools cover a **read-only creative catalogue** (`get_playbook` — the creative direction guide, `list_scene_kinds`, `describe_scene`, `list_instruments`,
 `list_sfx_kinds`, `list_voices`, `list_moods`, `list_transitions`, `get_manifest_schema`, `list_capabilities`,
 `list_plugins`, `get_render_profiles`), projects and storyboards (`create_video_project`, `generate_storyboard`),
 jobs (`create_video` with explicit scenes, `bgm.tracks`, designed `sfx`, voice `narration`, `render`, `manifestPatch`;
@@ -103,6 +103,14 @@ Instabox keys with live validation and failover; `admin_sandbox_storage` — dis
   "narration": { "style": "warm", "segments": [{ "sceneId": "scene_01", "text": "Real-time 3D." }] },
   "render": { "maxParallelPages": 2 }, "manifestPatch": { "audio": { "master": { "targetLufs": -16 } } } }
 ```
+
+### Direction, not just a catalogue — the playbook
+
+Any connected agent can call `get_playbook` (or read [docs/playbook.md](docs/playbook.md)): ten craft principles, eight proven
+video formats with a scene-by-scene structure and the exact scene kinds to use, eight hook formulas, platform rules
+(length, aspect ratio, hook time, captions, safe zones for TikTok, Reels, Shorts, YouTube, LinkedIn, X), pacing, a
+sound-design guide (SFX by job, moods by emotion), a scene-kind guide by job and the mistakes to avoid — so the agent
+starts from judgement instead of a blank canvas.
 
 ## Repository layout
 

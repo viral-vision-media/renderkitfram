@@ -27,7 +27,9 @@
   function concept(kind, desc, params, draw, opts = {}) {
     DOC(kind, desc, params, opts.libs || []);
     R(kind, (sc, lf, lp, en, st) => {
-      const side = LAYOUT === "wide" ? (opts.cap === "right" ? "right" : "left") : "bottom";
+      // a scene that asks for a top caption gets it (isotype and bar-race charts draw across the full width below it);
+      // the old line mapped every wide layout to a left-hand caption, which the rows then ran underneath
+      const side = opts.cap === "top" ? "top" : LAYOUT === "wide" ? (opts.cap === "right" ? "right" : "left") : "bottom";
       st.capOpts = { pos: side, delay: 0.12, size: opts.capSize || fs(4.6, 5.0, 4.4, 4.6) };
       st.after = () => { st.canvas = C.content.querySelector(".full-wrap canvas"); st.ctx = st.canvas.getContext("2d"); st.capEl = C.content.querySelector(".full-wrap .cap-block"); };
       st.frame = (lf2, lp2) => {

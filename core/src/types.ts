@@ -89,7 +89,7 @@ export interface BgmSpec {
 
 export type SfxKind = string; // see SFX_KINDS / SFX_DESIGN in the engine catalogue
 /** Sound-design stage: every cue can be sculpted (pitch, brightness, drive, reverse, reverb, intensity, low cut, tail). */
-export interface SfxDesign { pitchSemitones?: number; brightnessDb?: number; drive?: number; reverse?: boolean; reverb?: number; intensity?: number; keepDuration?: boolean; lowCutHz?: number; tailSeconds?: number }
+export interface SfxDesign { pitchSemitones?: number; brightnessDb?: number; drive?: number; reverse?: boolean; reverb?: number; intensity?: number; keepDuration?: boolean; lowCutHz?: number; tailSeconds?: number; width?: number; punch?: number; space?: 'room' | 'plate' | 'chamber' | 'hall' | 'cathedral'; distortion?: 'soft' | 'hard' | 'tube' | 'bitcrush' }
 
 export interface SfxCue { id: string; kind: SfxKind; frame: number; timestampSeconds: number; durationSeconds: number; volumeDb: number; reason: string; sceneId?: string; pan?: number; design?: SfxDesign; recipe?: Record<string, unknown> }
 

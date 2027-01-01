@@ -347,8 +347,8 @@ class SfxCue(BaseModel):
     reason: str = ""
     sceneId: str | None = None
     pan: float = 0.0  # -1 left .. +1 right
-    # sound-design stage (optional): pitchSemitones, brightnessDb, drive, reverse, reverb, intensity, keepDuration, lowCutHz, tailSeconds
-    design: dict[str, float | bool] | None = None
+    # sound-design stage (optional): pitchSemitones, brightnessDb, drive, reverse, reverb, intensity, keepDuration, lowCutHz, tailSeconds, width, punch, space, distortion
+    design: dict[str, float | bool | str] | None = None
     # on-the-fly sound (kind "custom"): a layer recipe synthesized by audio.sfxrecipe — no preset involved
     recipe: dict | None = None
 

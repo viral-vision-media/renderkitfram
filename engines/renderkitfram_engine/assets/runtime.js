@@ -53,7 +53,8 @@
   const fmtNum = (v, dec = 0) => Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const dec = (s) => (s == null ? 0 : String(s).split("0.").slice(1).join("").length);
   const u = (n) => `calc(var(--u) * ${n})`;
-  function fs(wide, vertical, square, tall) { return (LAYOUT === "wide" ? wide : LAYOUT === "vertical" ? vertical : LAYOUT === "square" ? square : tall) * (TYPO.scale || 1); }
+  const TYPE_SCALE = 1.2; // v3.5: social-video type scale (a 1080p frame is watched on a phone — titles were ~20 % too small to read at arm's length)
+  function fs(wide, vertical, square, tall) { return (LAYOUT === "wide" ? wide : LAYOUT === "vertical" ? vertical : LAYOUT === "square" ? square : tall) * (TYPO.scale || 1) * TYPE_SCALE; }
   function colorFor(i) { const base = [PAL.primary, PAL.secondary, PAL.accent]; return i < base.length ? base[i] : mix(base[i % 3], PAL.text || "#ffffff", 0.25 + 0.12 * Math.floor(i / 3)); }
   const scrim = () => (LIGHT ? "rgba(255,255,255," : "rgba(0,0,0,");
   function pad(frame, salt, period) { return Math.floor(frame / (period || 3)) % 2 === 0 && hashFrame(frame, salt) < 0.25; }
@@ -511,7 +512,9 @@
     root.setProperty("--w", W + "px"); root.setProperty("--h", H + "px"); root.setProperty("--u", U + "px");
     const sm = P.safeMarginPct || { top: 6, right: 6, bottom: 8, left: 6 };
     root.setProperty("--safe-top", sm.top + "%"); root.setProperty("--safe-right", sm.right + "%"); root.setProperty("--safe-bottom", sm.bottom + "%"); root.setProperty("--safe-left", sm.left + "%");
-    const fam = { inter: '"Inter", system-ui, sans-serif', "jetbrains-mono": '"JetBrains Mono", ui-monospace, monospace', playfair: '"Playfair Display", Georgia, serif', bebas: '"Bebas Neue", "Inter", sans-serif' };
+    // Single-quoted family names: these stacks are also read back (getComputedStyle) and interpolated into
+    // double-quoted style attributes by scene kinds — double quotes here silently truncated those attributes.
+    const fam = { inter: "'Inter', system-ui, sans-serif", "jetbrains-mono": "'JetBrains Mono', ui-monospace, monospace", playfair: "'Playfair Display', Georgia, serif", bebas: "'Bebas Neue', 'Inter', sans-serif" };
     root.setProperty("--display", fam[TYPO.display] || fam.inter); root.setProperty("--body", fam[TYPO.body] || fam.inter); root.setProperty("--mono", fam[TYPO.mono] || fam["jetbrains-mono"]);
     root.setProperty("--display-weight", TYPO.displayWeight || 800); root.setProperty("--body-weight", TYPO.bodyWeight || 400); root.setProperty("--tracking", (TYPO.letterSpacingEm != null ? TYPO.letterSpacingEm : -0.02) + "em");
     hud.innerHTML = `<span></span><span></span><div class="bar"><div class="fill"></div></div>`;

@@ -1,6 +1,6 @@
 [project]
 name = "renderkitfram-engine"
-version = "3.4.0"
+version = "3.5.0"
 description = "renderkitfram production plane: Chromium/Playwright deterministic 60 FPS renderer, procedural audio engine, FFmpeg mastering, and FFprobe QC."
 readme = "README.md"
 requires-python = ">=3.11"
