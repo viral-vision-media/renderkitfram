@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:23:14.366Z",
+  "updatedAt": "2027-01-01T08:23:30.663Z",
   "videos": [
+    {
+      "jobId": "job_5a586m346f034q0v",
+      "title": "Forest Morning",
+      "brief": "A calm nature piece: birds wake, sunlight through trees, a stream, deer in the mist — pictograms tell the story.",
+      "topic": "Forest Morning",
+      "genre": "explainer",
+      "visualSystem": "paper",
+      "durationSeconds": 16,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:23:30.663Z",
+      "profiles": [
+        {
+          "profileId": "portrait_1080p60",
+          "aspect": "9:16",
+          "width": 1080,
+          "height": 1920,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5a586m346f034q0v/portrait_1080p60__prj_5a586m346f034q0v_portrait_1080p60.mp4",
+          "sizeBytes": 4216512,
+          "sha256": "825987e021ec49037f5eabb7b274fcf27577e4fab82f7d4e98d52634454c0839",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_5a586m346f034q0v/portrait_1080p60__prj_5a586m346f034q0v_portrait_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_5a586m346f034q0v",
+      "galleryPublishedAt": "2027-01-01T08:23:30.663Z"
+    },
     {
       "jobId": "job_2o2n650p07664e1r",
       "title": "The Bar Race: Top Apps",
