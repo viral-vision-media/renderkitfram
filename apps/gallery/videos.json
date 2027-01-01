@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:22:14.143Z",
+  "updatedAt": "2027-01-01T08:22:28.516Z",
   "videos": [
+    {
+      "jobId": "job_6r5326014k1j274u",
+      "title": "Ocean of Data",
+      "brief": "An isotype infographic about the ocean: thousands of pictogram fish, plastic waste, rising temperatures and what we can fix.",
+      "topic": "Ocean of Data",
+      "genre": "data_story",
+      "visualSystem": "minimal",
+      "durationSeconds": 18,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:22:28.516Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6r5326014k1j274u/landscape_1080p60__prj_6r5326014k1j274u_landscape_1080p60.mp4",
+          "sizeBytes": 1843579,
+          "sha256": "366cc52b929b584c5681b40b96e79bdfdc9f5cc901adb00234b4ae83958d0b56",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_6r5326014k1j274u/landscape_1080p60__prj_6r5326014k1j274u_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_6r5326014k1j274u",
+      "galleryPublishedAt": "2027-01-01T08:22:28.516Z"
+    },
     {
       "jobId": "job_6o2y4w33023k3g0c",
       "title": "Startup Journey Map",
