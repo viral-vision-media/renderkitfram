@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T10:21:07.979Z",
+  "updatedAt": "2027-01-01T10:24:00.665Z",
   "videos": [
+    {
+      "jobId": "job_2u320j0q6o0d4p5x",
+      "title": "How Coffee Wakes You Up",
+      "brief": "An illustrated explainer of coffee: cherry, roast, brew, bloodstream and brain.",
+      "topic": "How Coffee Wakes You Up",
+      "genre": "explainer",
+      "visualSystem": "paper",
+      "durationSeconds": 53.5,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T10:24:00.665Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2u320j0q6o0d4p5x/landscape_1080p60__prj_2u320j0q6o0d4p5x_landscape_1080p60.mp4",
+          "sizeBytes": 10107686,
+          "sha256": "bb78a2ef3e40a47b109ee4c7f183dbad42f65fce11d4cfc9e25fdf815154388b",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_2u320j0q6o0d4p5x/landscape_1080p60__prj_2u320j0q6o0d4p5x_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_2u320j0q6o0d4p5x",
+      "galleryPublishedAt": "2027-01-01T10:24:00.665Z"
+    },
     {
       "jobId": "job_5g4g1c4a6g0q4r1h",
       "title": "The Water Cycle for Kids",
