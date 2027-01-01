@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:23:30.663Z",
+  "updatedAt": "2027-01-01T08:23:45.488Z",
   "videos": [
+    {
+      "jobId": "job_1t0x5w1r4p6g3j50",
+      "title": "Recipe Cards 3D",
+      "brief": "Five recipe feature cards flip in 3D: pasta, ramen, tacos, salad and pancakes.",
+      "topic": "Recipe Cards 3D",
+      "genre": "promo",
+      "visualSystem": "gradient_mesh",
+      "durationSeconds": 12,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:23:45.488Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_1t0x5w1r4p6g3j50/landscape_1080p60__prj_1t0x5w1r4p6g3j50_landscape_1080p60.mp4",
+          "sizeBytes": 9612461,
+          "sha256": "75091a6d00d83dbfcc5c9a845326f4462a7d9539aede29d94cc13ba1601a352f",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_1t0x5w1r4p6g3j50/landscape_1080p60__prj_1t0x5w1r4p6g3j50_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_1t0x5w1r4p6g3j50",
+      "galleryPublishedAt": "2027-01-01T08:23:45.488Z"
+    },
     {
       "jobId": "job_5a586m346f034q0v",
       "title": "Forest Morning",
