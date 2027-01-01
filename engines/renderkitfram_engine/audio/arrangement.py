@@ -198,6 +198,7 @@ class Arrangement:
     bass_style: str = "root"
     arp_rate: int = 8  # notes per bar (8 or 16)
     intro_bars: int = 0
+    motif_every: int = 0  # authored motif cadence in bars (0 = every lead bar)
     outro_bars: int = 0
     bar_energy: list[float] = field(default_factory=list)
 
@@ -272,6 +273,26 @@ def _sections(total_bars: int, rng: np.random.Generator) -> list[Section]:
             break
     out[-1].bars += total_bars - cursor
     return out
+
+
+def _motif_phrase(motif) -> list[tuple[int, int, int, float]] | None:
+    """An authored melody → one 2-bar phrase on the 16th-note grid. Items: {at|step, degree|deg, len, vel}
+    or [at, degree, len, vel]. Degrees are scale indices around 7 (the 5th above the tonic octave)."""
+    if not motif or not isinstance(motif, list):
+        return None
+    out: list[tuple[int, int, int, float]] = []
+    for i, item in enumerate(motif[:48]):
+        if isinstance(item, dict):
+            at = item.get("at", item.get("step", i * 4)); deg = item.get("degree", item.get("deg", 7)); ln = item.get("len", item.get("length", 2)); vel = item.get("vel", 1.0)
+        elif isinstance(item, (list, tuple)) and len(item) >= 2:
+            at, deg = item[0], item[1]; ln = item[2] if len(item) > 2 else 2; vel = item[3] if len(item) > 3 else 1.0
+        else:
+            continue
+        try:
+            out.append((int(np.clip(float(at), 0, 31)), int(np.clip(float(deg), 0, 15)), int(np.clip(float(ln), 1, 16)), float(np.clip(float(vel), 0.2, 1.0))))
+        except (TypeError, ValueError):
+            continue
+    return out or None
 
 
 def _phrases(scale: list[int], rng: np.random.Generator, density: float, n: int, *, center_degree: int = 7, wide: bool = False) -> list[list[tuple[int, int, int, float]]]:
@@ -374,6 +395,9 @@ def plan_arrangement(mood: str, total_seconds: float, key: str, bpm: int, seed: 
         lead_register=int(override.get("leadRegister", 72)),
     )
     arr.phrases = _phrases(scale, rng, density, 6, center_degree=7, wide=mood in ("epic_trailer", "warm_inspirational"))
+    authored = _motif_phrase(override.get("motif"))
+    if authored:  # the agent's melody is THE lead line; the generated counter-melody answers it
+        arr.phrases = [authored]
     arr.counter_phrases = _phrases(scale, rng, density * 0.7, 4, center_degree=11)
     arr.arp_pattern = _arp_pattern(max(3, len(chords[0].tones)), rng)
     arr.bass_style = override.get("bassStyle") or str(rng.choice(BASS_STYLES[drum_style]))

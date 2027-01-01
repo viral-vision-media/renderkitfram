@@ -83,13 +83,15 @@ export interface BgmSpec {
   /** multi-track arrangement controls (procedural composer): role → instrument override, extra layers, mode, chord progression, grooves, density, humanisation */
   instruments?: Record<string, string>; tracks?: BgmTrackSpec[]; mode?: string; progression?: Array<number | number[]>; drumStyle?: string; bassStyle?: string;
   density?: number; humanize?: boolean; leadRegister?: number; seed?: number;
+  /** v3.3 authored lead melody: [{at (16th step), degree (7 = centre), len, vel}] on a 2-bar grid */
+  motif?: Array<Record<string, unknown> | number[]>; motifEvery?: number;
 }
 
 export type SfxKind = string; // see SFX_KINDS / SFX_DESIGN in the engine catalogue
 /** Sound-design stage: every cue can be sculpted (pitch, brightness, drive, reverse, reverb, intensity, low cut, tail). */
 export interface SfxDesign { pitchSemitones?: number; brightnessDb?: number; drive?: number; reverse?: boolean; reverb?: number; intensity?: number; keepDuration?: boolean; lowCutHz?: number; tailSeconds?: number }
 
-export interface SfxCue { id: string; kind: SfxKind; frame: number; timestampSeconds: number; durationSeconds: number; volumeDb: number; reason: string; sceneId?: string; pan?: number; design?: SfxDesign }
+export interface SfxCue { id: string; kind: SfxKind; frame: number; timestampSeconds: number; durationSeconds: number; volumeDb: number; reason: string; sceneId?: string; pan?: number; design?: SfxDesign; recipe?: Record<string, unknown> }
 
 export interface NarrationSegment { id: string; sceneId: string; text: string; startFrame: number; endFrame: number; voice: string; speed: number; pauseAfterSeconds: number; pitchSemitones?: number; gainDb?: number }
 

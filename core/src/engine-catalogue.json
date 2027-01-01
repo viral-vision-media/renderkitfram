@@ -1469,6 +1469,44 @@
             "title": "Mood",
             "type": "string"
           },
+          "motif": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Motif"
+          },
+          "motifEvery": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Motifevery"
+          },
           "outroSeconds": {
             "default": 0.0,
             "title": "Outroseconds",
@@ -2590,7 +2628,15 @@
             "anyOf": [
               {
                 "items": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ]
                 },
                 "type": "array"
               },
@@ -2655,6 +2701,19 @@
             "default": "",
             "title": "Reason",
             "type": "string"
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Recipe"
           },
           "sceneId": {
             "anyOf": [
@@ -5613,6 +5672,102 @@
       ]
     },
     {
+      "description": "Your own inline SVG illustration, written on the fly (no preset art), animated by the engine. Element directives: data-anim=draw|pop|rise|drop|slide_l|slide_r|zoom|spin|type|flicker|shake (groups pass it to children), data-in (0..1 of the scene), data-dur, data-stagger, data-loop=pulse|float|spin|glow|swing|dash|blink, data-depth (parallax), data-c=primary|secondary|accent|text|muted (colour slot), data-beat. Camera keyframes, push-in, contain/cover fit, glass frame. Strokes with data-anim=draw are line-drawn.",
+      "kind": "svg_story",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.svg",
+        "visual.viewBox",
+        "visual.size",
+        "visual.maxH",
+        "visual.pos[x",
+        "y]",
+        "visual.fit",
+        "visual.cam[{at",
+        "x",
+        "y",
+        "zoom}]",
+        "visual.push",
+        "visual.frame{opacity",
+        "color}",
+        "visual.stagger",
+        "visual.dur",
+        "visual.strokeScale",
+        "visual.parallax",
+        "visual.caption",
+        "visual.font",
+        "visual.anim",
+        "visual.auto"
+      ]
+    },
+    {
+      "description": "A mini storyboard made on the fly: up to 12 authored SVG illustrations (visual.steps[{svg,label,text,icon,opts}]) shown one after another with cross-fade, progress dots and a caption per step.",
+      "kind": "step_story",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.steps[{svg",
+        "label",
+        "text",
+        "icon",
+        "opts}]",
+        "visual.svg",
+        "visual.size",
+        "visual.holdSeconds"
+      ]
+    },
+    {
+      "description": "Explainer flows made on the fly: travellers (dots, sparks, dashes, rings) with trails ride agent-authored bezier routes (visual.paths[{d in a 1000×(1000·H/W) grid, color, width, count, speed, shape, trail, drawTime}]) between nodes that pop in with labels (visual.nodes[{x,y,text,label,at,color}]).",
+      "kind": "motion_paths",
+      "libs": [],
+      "params": [
+        "title",
+        "subtitle",
+        "body",
+        "visual.paths",
+        "visual.nodes",
+        "visual.size",
+        "visual.grid",
+        "visual.gridSize"
+      ]
+    },
+    {
+      "description": "Directed typography made on the fly: up to 14 lines, each its own text, size, weight, colour slot, tracking, font, position offset, rotation, start time (at) and motion — rise, drop, slide_l, slide_r, snap, zoom, spin, stamp, mask, expand, drift, marquee, pulse, cascade (letters), split, wave (letters), flip (3D letters); loops wave/pulse/shimmer; outline, 3D extrude, shadow, beat sync.",
+      "kind": "type_director",
+      "libs": [],
+      "params": [
+        "title",
+        "visual.lines[{text",
+        "size",
+        "at",
+        "anim",
+        "loop",
+        "color",
+        "accent",
+        "weight",
+        "tracking",
+        "font",
+        "dx",
+        "dy",
+        "rotate",
+        "outline",
+        "extrude",
+        "shadow",
+        "caps",
+        "italic",
+        "wrap",
+        "maxCh",
+        "opacity",
+        "beat}]",
+        "visual.gap",
+        "visual.align",
+        "visual.base"
+      ]
+    },
+    {
       "description": "Vendor libraries available to scenes and customJs via ctx.lib(name)",
       "kind": "@libs",
       "libs": {
@@ -5630,6 +5785,7 @@
     }
   ],
   "sfx": {
+    "customRecipe": "layers[≤16]: {type: tone|noise|fm|click|pluck|impulse, wave, freq (Hz | A4 | midi), endFreq, attack, hold, decay(s), start, gainDb, pan, detune, lowCutHz, highCutHz, q, noiseColor, fmRatio, fmIndex, vibratoHz, rate (clicks/s), repeats, repeatEvery, drive, tremoloHz}; normalize",
     "design": {
       "brightnessDb": {
         "default": 0.0,

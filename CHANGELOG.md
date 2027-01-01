@@ -1,5 +1,41 @@
 # Changelog — renderkitfram
 
+## 3.3.0 (2027-01-01)
+
+**Freehand creative layer** — assets authored on the fly instead of picked from presets (72 scene kinds, +4), sound
+and music authored from a recipe, eight per-scene backdrops, a per-scene camera, and a long-form planner.
+
+### Added — visuals made on the fly (`assets/runtime7.js`)
+- `svg_story`: any inline SVG the agent writes (illustration, diagram, character, map) animated generically — per
+  element `data-anim` (draw with `pathLength`, pop, rise, drop, slide, zoom, spin, type, flicker, shake), `data-in`
+  / `data-dur` / `data-stagger`, `data-loop` (pulse, float, spin, glow, swing, dash, blink), `data-depth`
+  parallax, `data-c` colour slots, `data-beat`; camera keyframes or push-in, contain/cover fit, glass frame.
+  Scripts, handlers, `<use>`, `<style>` and `url(#…)` are stripped.
+- `step_story`: up to 12 such illustrations as a mini storyboard with cross-fade, progress dots, per-step caption.
+- `motion_paths`: travellers with trails ride agent-authored bezier routes between popping, labelled nodes.
+- `type_director`: up to 14 directed typography lines (own size, colour, tracking, font, offset, rotation, time
+  and motion: rise, drop, slide, snap, zoom, spin, stamp, mask, expand, drift, marquee, cascade/split/wave/flip
+  letters; outline, 3D extrude, shadow, beat sync).
+- Eight per-scene backdrops on the canvas layer (`visual.backdrop`): halftone, contour, nebula, grid_floor,
+  ribbons, paper_cut, rain, starfield; a per-scene flat background colour (`visual.bg`, captions switch ink on light
+  backgrounds) and a per-scene camera move (`visual.camera`: push_in, pull_out, pan_left/right, orbit, handheld).
+
+### Added — sound and music made on the fly
+- SFX cue `kind: "custom"` with a `recipe` of up to 16 layers (tone/noise/fm/click/pluck/impulse; sweeps,
+  envelopes, filters, FM, vibrato, tremolo, repeats, drive) synthesized by `audio/sfxrecipe.py`; the design stage
+  still applies. Peaks are always bounded ≤ −0.3 dBFS.
+- BGM `motif`: the agent's own lead melody `[{at, degree, len, vel}]` on a 2-bar 16th grid (the generated
+  counter-melody answers it), plus `motifEvery`.
+
+### Changed — planner for longer films
+- Directed typography enters brief-only films (kinetic titles and headlines remix to `type_director`).
+- Chapter cards are time-based (≈ every 35 s) instead of every sixth scene; brief-only films vary backdrops and
+  camera moves per scene.
+- `inferKind` recognises the freehand payloads (`visual.svg`, `steps[{svg}]`, `paths/nodes`, `lines`); auto SFX for
+  the new kinds.
+- Fix from 3.2.1 rolled in: narration voice ids are mapped onto real voices (unknown ids no longer silence a film);
+  `isBootstrapped` compares the engine version so a bump re-bootstraps existing sandboxes (now 3.3.0).
+
 ## 3.2.0 (2027-01-01)
 
 Creative release: **the picture layer stops being text-only**, the sound library grows four-fold, the score gets

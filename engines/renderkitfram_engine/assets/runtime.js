@@ -89,7 +89,8 @@
   function grainTileUrl() { if (grainTile) return grainTile; const c = document.createElement("canvas"); c.width = c.height = 160; const g = c.getContext("2d"); const img = g.createImageData(160, 160); const r = mulberry32(99); for (let i = 0; i < img.data.length; i += 4) { const v = 90 + Math.floor(r() * 120); img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; } g.putImageData(img, 0, 0); grainTile = c.toDataURL(); return grainTile; }
 
   // ================================================================ BACKGROUNDS
-  function bgFill(color) { ctx.fillStyle = color || PAL.background; ctx.fillRect(0, 0, bg.width, bg.height); }
+  let SCENE_BG = null; // per-scene flat background colour (scene.visual.bg) over the film palette
+  function bgFill(color) { ctx.fillStyle = color || SCENE_BG || PAL.background; ctx.fillRect(0, 0, bg.width, bg.height); }
   let AUDIO_PULSE = 0;
   function glow(x, y, r, color, a) { const react = Number(STYLE.audioReactivity) || 0; if (react > 0 && AUDIO.has) a *= 1 + react * (0.7 * AUDIO_PULSE + 0.5 * audioLevel(Math.round(window.__RKF_FRAME__ || 0))); const g = ctx.createRadialGradient(x * BG_SCALE, y * BG_SCALE, 0, x * BG_SCALE, y * BG_SCALE, r * BG_SCALE); g.addColorStop(0, rgba(color, a)); g.addColorStop(1, rgba(color, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, bg.width, bg.height); }
   function wU() { return U * BG_SCALE; }
@@ -206,6 +207,24 @@
       svg = `<polygon points="${poly}" fill="none" stroke="${PAL.secondary}" stroke-width="2.5" opacity="0.55"/><polygon points="${poly}" fill="none" stroke="${PAL.accent}" stroke-width="6" opacity="0.18"/>`;
     }
     geo.innerHTML = svg ? `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">${svg}</svg>` : "";
+  }
+
+  /** Per-scene camera move (scene.visual.camera: {move, amount}) on every DOM scene: push_in, pull_out, pan_left,
+   *  pan_right, drift, orbit (slow push + pan), handheld, none. Always ≥ 1 scale so no edge shows. */
+  function sceneCamera(sc, lp) {
+    const cam = sc.visual && sc.visual.camera; if (!cam || typeof cam !== "object") return "";
+    const move = String(cam.move || "push_in"), a = clamp(Number(cam.amount == null ? 0.6 : cam.amount) || 0, 0, 1.5);
+    if (a <= 0) return "";
+    const e = easeInOutQuad(lp), f = window.__RKF_FRAME__ || 0;
+    switch (move) {
+      case "push_in": return `scale(${(1 + 0.10 * a * e).toFixed(5)}) `;
+      case "pull_out": return `scale(${(1.10 * a - 0.10 * a * e + (1 - a) * 0.001).toFixed(5)}) `;
+      case "pan_left": return `scale(${(1 + 0.05 * a).toFixed(5)}) translateX(${(2.5 * a * (1 - 2 * e)).toFixed(3)}%) `;
+      case "pan_right": return `scale(${(1 + 0.05 * a).toFixed(5)}) translateX(${(-2.5 * a * (1 - 2 * e)).toFixed(3)}%) `;
+      case "orbit": return `scale(${(1 + 0.08 * a * e).toFixed(5)}) translate(${(-2 * a * Math.sin(Math.PI * lp)).toFixed(2)}%,${(1.2 * a * Math.sin(Math.PI * lp)).toFixed(2)}%) `;
+      case "handheld": return `scale(${(1 + 0.02 * a).toFixed(5)}) translate(${((hashFrame(f, 3) - 0.5) * 0.6 * a).toFixed(2)}%,${((hashFrame(f, 4) - 0.5) * 0.4 * a).toFixed(2)}%) rotate(${((hashFrame(f, 5) - 0.5) * 0.5 * a).toFixed(2)}deg) `;
+      default: return "";
+    }
   }
 
   // ================================================================ COMPONENTS
@@ -452,12 +471,13 @@
       AUDIO_PULSE = beatPulse(f);
       if (ACTIVE !== sc.id) { const prev = ACTIVE ? STATE[ACTIVE] : null; if (prev && prev.dispose) { try { prev.dispose(); } catch (e) { window.__RKF_ERRORS__.push("scene dispose: " + (e && e.message)); } } if (ACTIVE) STATE[ACTIVE] = null; ACTIVE = sc.id; custom.innerHTML = ""; custom.appendChild(cc); }
       const st = STATE[sc.id] || (STATE[sc.id] = { id: sc.id, scene: sc, lf: -1 });
-      (BG[STYLE.visualSystem] || drawAurora)(f, sc, lp, motion);
+      const SV = sc.visual || {}; SCENE_BG = SV.bg || null;
+      (BG[SV.backdrop] || BG[STYLE.visualSystem] || drawAurora)(f, sc, lp, motion);
       geoLayer(sc, f, lf, lp);
       const comp = COMPONENTS[sc.kind] || COMPONENTS.kinetic_title;
       const en = easeOutCubic(lf / T);
       const live = comp.live !== false; // canvas/framework kinds register with { live: false } and mount once
-      if (live) { content.innerHTML = `<div class="scene" style="transform:translateY(${((0.5 - lp) * U * 1.4).toFixed(2)}px)">${comp(sc, lf, lp, en, st)}</div>`; if (sc.kind === "custom") applyDeclarative(content, lp); } // slow rise: an entrance-only scene never freezes
+      if (live) { content.innerHTML = `<div class="scene" style="transform:${sceneCamera(sc, lp)}translateY(${((0.5 - lp) * U * 1.4).toFixed(2)}px)">${comp(sc, lf, lp, en, st)}</div>`; if (sc.kind === "custom") applyDeclarative(content, lp); } // slow rise: an entrance-only scene never freezes
       else if (!st.built) { content.innerHTML = `<div class="scene">${comp(sc, lf, lp, en, st)}</div>`; st.built = true; if (st.after) st.after(); }
       st.frameNow = lf; st.lf = lf;
       if (st.frame) st.frame(lf, lp, en);
@@ -497,7 +517,7 @@
     const customs = M.scenes.filter((s) => s.customCss || s.customJs || s.customHtml);
     for (const s of customs) { if (s.customCss) { const st = document.createElement("style"); st.textContent = s.customCss; document.head.appendChild(st); } if (s.customJs) { let fn = null, err = null; try { fn = compileCustomJs(String(s.customJs)); } catch (e) { err = e; } if (typeof fn !== "function") { window.__RKF_ERRORS__.push("customJs compile: " + (err && (err.message || err)) + " — write `function (frame, ctx) { … }`, `(frame, ctx) => { … }` or a bare body using ctx"); CUSTOM_JS[s.id] = null; } else { if (!window.__RKF_CUSTOM__) window.__RKF_CUSTOM__ = fn; CUSTOM_JS[s.id] = fn; } } }
     window.__RKF_SEEK__ = seek;
-    window.__RKF_CORE__ = { M, P, W, H, U, FPS, TOTAL, PAL, STYLE, TYPO, LAYOUT, LIGHT, BG_SCALE, clamp, lerp, easeOutCubic, easeInOutQuad, easeOutExpo, easeOutBack, easeInOutCubic, mulberry32, hashFrame, hexToRgb, rgba, mix, esc, fmtNum, u, fs, colorFor, scrim, splitWords, splitChars, splitSentences, highlightTitle, kineticWords, fadeUp, particlesFor, makeParticles, glow, bg, ctx, content, custom, customCanvas, eyebrow, bodyText, AUDIO, lib: libByName, COMPONENTS, STATE,
+    window.__RKF_CORE__ = { M, P, W, H, U, FPS, TOTAL, PAL, STYLE, TYPO, LAYOUT, LIGHT, BG_SCALE, BG, bgFill, clamp, lerp, easeOutCubic, easeInOutQuad, easeOutExpo, easeOutBack, easeInOutCubic, mulberry32, hashFrame, hexToRgb, rgba, mix, esc, fmtNum, u, fs, colorFor, scrim, splitWords, splitChars, splitSentences, highlightTitle, kineticWords, fadeUp, particlesFor, makeParticles, glow, bg, ctx, content, custom, customCanvas, eyebrow, bodyText, AUDIO, lib: libByName, COMPONENTS, STATE,
       register(kind, fn, opts) { fn.live = !(opts && opts.live === false); COMPONENTS[kind] = fn; },
       doc(kind, description, params, libs) { window.__RKF_SCENE_DOCS__ = window.__RKF_SCENE_DOCS__ || {}; window.__RKF_SCENE_DOCS__[kind] = { description, params: params || [], libs: libs || [] }; },
       stateFor: (sc) => STATE[sc.id] || (STATE[sc.id] = { id: sc.id, scene: sc }) };

@@ -15,8 +15,9 @@ from renderkitfram_engine.audio import arrangement as A  # noqa: E402
 from renderkitfram_engine.audio import sfxdesign as D  # noqa: E402
 from renderkitfram_engine.creative import RUNTIME_FILES  # noqa: E402
 from renderkitfram_engine.creative import scene_docs  # noqa: E402
+from renderkitfram_engine.audio import synthesize_sfx_stem  # noqa: E402
 
-NEW_SCENES = ("icon_story", "icon_grid", "isotype_chart", "bar_race", "journey_map", "blob_mascot", "kinetic_type_pro", "card_deck_3d")
+NEW_SCENES = ("icon_story", "icon_grid", "isotype_chart", "bar_race", "journey_map", "blob_mascot", "kinetic_type_pro", "card_deck_3d", "svg_story", "step_story", "motion_paths", "type_director")
 NEW_MOODS = ("synthwave_retro", "funky_groove", "acoustic_folk", "jazz_cafe", "afro_latin", "tropical_house", "cinematic_noir", "heroic_orchestral", "future_bass", "ambient_drone", "dance_pop", "sports_energy")
 
 
@@ -96,3 +97,32 @@ def test_voice_ids_map_onto_real_kokoro_and_espeak_voices():
     assert N._kokoro_voice("am_bear") == "am_adam" and N._kokoro_voice("bf_lily") == "bf_lily" and N._kokoro_voice(None) == "af_heart"
     assert N._kokoro_voice("zf_xilu") == "af_heart" and N._kokoro_voice("bm_george") == "bm_george"
     assert N._ESPEAK_VOICE_RE.match("en-us") and N._ESPEAK_VOICE_RE.match("mb-en1") and not N._ESPEAK_VOICE_RE.match("am_bear")
+
+
+def test_freehand_audio_recipe_cues_and_authored_motif():
+    from renderkitfram_engine.audio.sfxrecipe import RECIPE_DOC, synthesize_recipe
+    import numpy as np
+    from renderkitfram_engine import SAMPLE_RATE as SR
+    for recipe in ({"layers": [{"type": "tone", "wave": "sine", "freq": "A4", "endFreq": 1800, "attack": 0.002, "hold": 0.01, "decay": 0.07}]},
+                   {"layers": [{"type": "noise", "noiseColor": "pink", "lowCutHz": 300, "highCutHz": 2500, "q": 3, "decay": 0.3, "pan": -0.5}, {"type": "fm", "freq": 880, "fmRatio": 3.5, "fmIndex": 4, "decay": 0.5, "start": 0.05}]},
+                   {"layers": [{"type": "pluck", "freq": "E5", "decay": 0.9}, {"type": "impulse", "rate": 10, "lowCutHz": 1800}, {"type": "click", "rate": 16, "freq": 2200, "repeats": 2, "repeatEvery": 0.1}]},
+                   {"layers": [{"type": "bogus", "freq": "zz"}, {"type": 1}], "normalize": False}):
+        clip = synthesize_recipe(recipe, 0.7, seed=5, pan=0.2)
+        assert clip.shape == (int(round(0.7 * SR)), 2) and np.all(np.isfinite(clip)) and 0 < float(np.abs(clip).max()) <= 1.0
+    assert "layers" in RECIPE_DOC
+    arr = A.plan_arrangement("synthwave_retro", 12, "Amin", 110, 3, override={"motif": [{"at": 0, "degree": 7, "len": 3}, [4, 9, 3], [8, 10, 4, 0.8]]})
+    assert arr.phrases == [[(0, 7, 3, 1.0), (4, 9, 3, 1.0), (8, 10, 4, 0.8)]]
+
+
+def test_recipe_sfx_and_camera_backdrop_survive_the_manifest():
+    from renderkitfram_engine.manifest import ProductionManifest
+    m = ProductionManifest.model_validate({"projectId": "p", "title": "T", "brief": "b", "durationSeconds": 2, "totalFrames": 120, "totalAudioSamples": 800 * 120, "aspectRatios": ["16:9"], "scenes": [
+        {"id": "a", "index": 0, "kind": "svg_story", "title": "x", "startFrame": 0, "endFrame": 60, "durationFrames": 60, "visual": {"svg": "<rect width='10' height='10' data-anim='pop'/>", "backdrop": "halftone", "bg": "#fefefe", "camera": {"move": "push_in"}}},
+        {"id": "b", "index": 1, "kind": "step_story", "title": "y", "startFrame": 60, "endFrame": 120, "durationFrames": 60, "visual": {"steps": [{"svg": "<circle r='5'/>", "label": "L", "text": "t"}]}}],
+        "audio": {"bgm": {"motif": [{"at": 0, "degree": 7, "len": 4}]}, "sfx": [{"id": "c1", "kind": "custom", "frame": 30, "recipe": {"layers": [{"type": "tone", "freq": 660, "decay": 0.2}]}}]}})
+    assert m.scenes[0].visual.camera["move"] == "push_in" and m.scenes[1].visual.steps[0]["label"] == "L"
+    assert m.audio.sfx[0].recipe and m.audio.bgm.motif
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        report = synthesize_sfx_stem(m, Path(d) / "sfx.wav")
+    assert "custom" in report["kinds"] and not report.get("unknownKinds") and report["cues"] == 1

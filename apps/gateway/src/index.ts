@@ -11,7 +11,7 @@ export { RenderKitError };
 
 /** Minimal public health: no credentials, no internal topology. */
 function health(env: Env, executorMode: string): Response {
-  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.2.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  return Response.json({ ok: true, service: "renderkitfram-gateway", version: "3.3.0", time: new Date().toISOString(), executorMode, mcp: `${gatewayBase(env)}/mcp`, standards: { fps: 60, sampleRate: 48000 } }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 }
 function gatewayBase(env: Env): string { return (env.BASE_URL || "https://renderkitfram-gateway.renderkitfram.workers.dev").replace(/\/+$/, ""); }
 
@@ -30,7 +30,7 @@ export default {
     try {
       if (path === "/" && request.method === "GET") {
         return securityHeaders(Response.json({
-          name: "renderkitfram", version: "3.2.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
+          name: "renderkitfram", version: "3.3.0", description: "Zero-install, pure-generative, AI-agent-operated cloud video production system.",
           mcp: { transport: "streamable-http", endpoint: `${gatewayBase(env)}/mcp`, auth: "Authorization: Bearer <rkf_agent_… key from admin_create_agent>" },
           health: "/health", files: "/files/{jobId}/{filename} (public downloads; large films streamed as one file from release parts, HTTP Range supported)", repository: `https://github.com/${env.GITHUB_OWNER}/${env.GITHUB_REPO}`, gallery: env.GALLERY_URL || "https://viral-vision-media.github.io/renderkitfram/",
           standards: { fps: 60, allowedFps: [24, 25, 30, 50, 60], sampleRate: 48000, pixelFormat: "yuv420p", codec: "h264" }

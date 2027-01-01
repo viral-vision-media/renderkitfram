@@ -129,3 +129,18 @@ every sound is synthesised from numeric parameters, and every scene is drawn for
 | `RATE_LIMITED` | Concurrency or requests/minute limit | Wait, then `retry_job` / retry the call |
 | `VALIDATION_ERROR` | Invalid input (unknown scene/SFX kinds name the nearest valid options) | Fix the arguments |
 | `CONFLICT` | Illegal transition (e.g. cancel a COMPLETED job) | Check `get_job_status` |
+
+## v3.3 — freehand layer (made on the fly)
+
+| Tool / input | What it gives |
+| --- | --- |
+| `create_video` scene `kind: "svg_story"`, `visual.svg` | your own inline SVG, animated by the engine (`data-anim`, `data-in`, `data-loop`, `data-depth`, `data-c`) |
+| `kind: "step_story"`, `visual.steps[{svg,label,text}]` | a storyboard of authored illustrations |
+| `kind: "motion_paths"`, `visual.paths[{d,…}]`, `visual.nodes[{x,y,label}]` | flows with travellers between nodes |
+| `kind: "type_director"`, `visual.lines[{text,size,at,anim,…}]` | directed typography |
+| any scene: `visual.backdrop`, `visual.bg`, `visual.camera` | halftone/contour/nebula/grid_floor/ribbons/paper_cut/rain/starfield, flat background colour, camera move |
+| `sfx: [{ kind: "custom", recipe: { layers: […] } }]` | a sound effect synthesized from your layers (`list_sfx_kinds` → `customRecipe`) |
+| `bgm: { motif: [{at, degree, len, vel}] }` | your own lead melody |
+
+Use `generate_storyboard` with explicit `scenes` to author a film end to end; `list_scene_kinds` / `describe_scene`
+document every parameter.

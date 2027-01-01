@@ -224,7 +224,7 @@ class SceneVisual(BaseModel):
     model_config = ConfigDict(extra="allow")
     """Kind-specific payload. Everything is optional; components fall back to title/body."""
     metrics: list[SceneMetricItem] | None = None
-    steps: list[str] | None = None          # process_diagram
+    steps: list[str | dict[str, Any]] | None = None  # process_diagram (strings) / step_story ({svg, label, text, icon, opts})
     items: list[str | dict[str, Any]] | None = None  # bullet_list (strings) / icon_grid & card_deck_3d ({icon, label, text})
     icons: list[str] | None = None          # icon_grid / card_deck_3d: pictogram names
     milestones: list[str | dict[str, Any]] | None = None  # timeline_flow (strings) / journey_map ({label, icon})
@@ -332,6 +332,8 @@ class BgmSpec(BaseModel):
     density: float | None = Field(default=None, ge=0.0, le=1.0)
     humanize: bool = True
     leadRegister: int | None = Field(default=None, ge=48, le=96)
+    motif: list[dict | list[float]] | None = None  # authored lead melody: [{at (16th step), degree (7 = centre), len, vel}] (2-bar grid)
+    motifEvery: int | None = None  # play the motif every n bars (default from the mood)
 
 
 class SfxCue(BaseModel):
@@ -346,6 +348,8 @@ class SfxCue(BaseModel):
     pan: float = 0.0  # -1 left .. +1 right
     # sound-design stage (optional): pitchSemitones, brightnessDb, drive, reverse, reverb, intensity, keepDuration, lowCutHz, tailSeconds
     design: dict[str, float | bool] | None = None
+    # on-the-fly sound (kind "custom"): a layer recipe synthesized by audio.sfxrecipe — no preset involved
+    recipe: dict | None = None
 
 
 class NarrationSegment(BaseModel):

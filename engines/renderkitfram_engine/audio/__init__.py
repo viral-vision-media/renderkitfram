@@ -14,6 +14,7 @@ from .bgm import MOODS, compose_bgm, resolve_mood
 from .mixer import analyze_score, measure_loudness, measure_silence, mix_stems, normalize_loudness
 from .narration import choose_provider, ensure_kokoro_model, provider_availability, synthesize_narration
 from .sfx import DEFAULT_DURATIONS, SFX_KINDS, resolve_kind, synthesize_sfx
+from .sfxrecipe import synthesize_recipe
 from .sfxdesign import DESIGN_DEFAULT, DESIGN_DOC, DESIGN_RANGES, EXTRA_KINDS, NEW_KINDS, all_kinds, catalogue as sfx_catalogue, groups as sfx_groups, resolve_any, synthesize_designed
 from .voicefx import STYLE_PARAMS as VOICE_STYLES, PARAM_BOUNDS as VOICE_PARAM_BOUNDS, style_catalogue as voice_style_catalogue
 
@@ -80,10 +81,19 @@ def synthesize_sfx_stem(manifest: ProductionManifest, out_wav: Path) -> dict:
         if start >= n:
             continue
         kind = resolve_any(cue.kind)
+        if kind is None and cue.kind == "custom" and cue.recipe:
+            kind = "custom"
         if kind is None:
             unknown.append(str(cue.kind))
             kind = "whoosh"
-        clip = synthesize_designed(kind, float(cue.durationSeconds), seed=int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17, pan=cue.pan, design=cue.design)
+        if kind == "custom" and cue.recipe:
+            clip = synthesize_recipe(cue.recipe, float(cue.durationSeconds), seed=int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17, pan=cue.pan)
+            clip = apply_design(np.asarray(clip, dtype=np.float32), cue.design, int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17) if cue.design else clip
+            clip = np.asarray(clip, dtype=np.float32)
+            if len(clip) != int(round(float(cue.durationSeconds) * SR)):
+                clip = fit_length(clip, int(round(float(cue.durationSeconds) * SR)))
+        else:
+            clip = synthesize_designed(kind, float(cue.durationSeconds), seed=int(np.clip(cue.frame, 0, 2**31 - 1)) + idx * 17, pan=cue.pan, design=cue.design)
         clip = clip * 10 ** (cue.volumeDb / 20)
         end = min(n, start + len(clip))
         bus[start:end] += clip[: end - start]
