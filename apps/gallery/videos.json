@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T09:37:45.736Z",
+  "updatedAt": "2027-01-01T09:41:10.395Z",
   "videos": [
+    {
+      "jobId": "job_3x5v4r4e491i243j",
+      "title": "Nimbus: A 45-Second Pitch",
+      "brief": "A startup pitch film: problem, solution, traction, market, ask.",
+      "topic": "Nimbus: A 45-Second Pitch",
+      "genre": "presentation",
+      "visualSystem": "neon",
+      "durationSeconds": 44,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T09:41:10.395Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3x5v4r4e491i243j/landscape_1080p60__prj_3x5v4r4e491i243j_landscape_1080p60.mp4",
+          "sizeBytes": 18786165,
+          "sha256": "b632b86910ce3541fdd61be5c1f2ffa9eb9410455f32f0efa73ac7542dc9ce61",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3x5v4r4e491i243j/landscape_1080p60__prj_3x5v4r4e491i243j_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_3x5v4r4e491i243j",
+      "galleryPublishedAt": "2027-01-01T09:41:10.395Z"
+    },
     {
       "jobId": "job_2d2w162e1m3k1e3j",
       "title": "Why the Ocean Matters",
