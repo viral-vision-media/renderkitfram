@@ -1,7 +1,34 @@
 {
   "project": "renderkitfram",
-  "updatedAt": "2027-01-01T08:21:43.933Z",
+  "updatedAt": "2027-01-01T08:21:58.999Z",
   "videos": [
+    {
+      "jobId": "job_3r0z5r2d2r4r1t60",
+      "title": "Neon City Type",
+      "brief": "Kinetic typography over a neon night city: big words snap and cascade, buildings made of letters rise, light trails sweep across.",
+      "topic": "Neon City Type",
+      "genre": "explainer",
+      "visualSystem": "paper",
+      "durationSeconds": 16,
+      "fps": 60,
+      "executor": "instabox",
+      "createdAt": "2027-01-01T08:21:58.999Z",
+      "profiles": [
+        {
+          "profileId": "landscape_1080p60",
+          "aspect": "16:9",
+          "width": 1920,
+          "height": 1080,
+          "url": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3r0z5r2d2r4r1t60/landscape_1080p60__prj_3r0z5r2d2r4r1t60_landscape_1080p60.mp4",
+          "sizeBytes": 4944490,
+          "sha256": "4a754b62b4511331d2a82f600f235d37d7f3d58728ae043083a675fcab5c8e13",
+          "qcScore": 100
+        }
+      ],
+      "thumbnail": "https://github.com/viral-vision-media/renderkitfram/releases/download/video-job_3r0z5r2d2r4r1t60/landscape_1080p60__prj_3r0z5r2d2r4r1t60_landscape_1080p60_thumb.jpg",
+      "releaseUrl": "https://github.com/viral-vision-media/renderkitfram/releases/tag/video-job_3r0z5r2d2r4r1t60",
+      "galleryPublishedAt": "2027-01-01T08:21:58.999Z"
+    },
     {
       "jobId": "job_5y1o3i635v4z3e1k",
       "title": "Motion Design in 60 Seconds",
